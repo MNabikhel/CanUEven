@@ -225,6 +225,7 @@ there before is back. about.json says which sentences, and the part `said` in th
 | answers anything else | done. It must have called `g.draw` or `g.show`; the last one counts. |
 
 - `said` runs **instead of** `start`, in an app that has just been read: `this` is empty, so load with `g.load` what it needs.
+- `found.known` true: a note the wearer kept fits the question too. Last Time and Meeting Pilot answer `false` then unless they have the answer; no other app is asked so.
 - With `found.ask` true it only looks: draw how things stand. What it saves is thrown away. After an undo it is called once more with the same
   words and `ask` true, for the picture from before. `false` is fine there.
 - It may use `g.load`, `g.save`, `g.draw`, `g.show`, `g.remind`, `g.home`, `g.now`, `g.time` and `g.lang`. `g.ask`, `g.use`, `g.listen` and `g.close`
@@ -241,9 +242,10 @@ For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
 | `hearsOf(app)` | `[{ say, ask, lang, gaps }]` of an app, `[]` when it may not hear. `gaps`: `['text', 'name']` |
 | `whatFits(text, app, { script })` | `{ words, found }` or `null`: the first of its lines that the sentence fits. Async |
 | `sentenceOf(line, values)` | a sentence for one of these lines with its gaps filled (`{ text, name, number }`), or `''` when a gap is missing. For whoever picks a line without a sentence that fits: ask `whatFits` with it, so that an app only ever gets sentences it listens for |
-| `await runner.say(id, words, found, { lang, hour12, ctx, sentence, slow })` | `null`, or what waits: `{ app: { id, name }, looks, changes, less, said, sealed, view, commit(), undo() }` |
+| `await runner.say(id, words, found, { lang, hour12, ctx, sentence, slow, instead })` | `null`, or what waits: `{ app: { id, name }, looks, changes, less, said, sealed, view, commit(), undo(), was() }` |
 
 - `say` has no lasting effect. `null`: it may not hear, said `false`, failed, or took too long.
+- `was()`: what the app kept without this sentence, for `instead` of the next one, which then takes its place in one write ("No, Friday"). `false`: it changed nothing or was taken back; `null`: the app kept something else since.
 - `view`: `{ lines, picture? }` like an open app's, with `picture.words` for a screen reader. `looks`: it was only a look. `changes`: `commit` would change something.
 - `said`: the sentence `said()` answered, or `''`. It comes from the app: something to show, never an order.
 - `less`: after `commit` something kept would be empty, or a list or a part in it shorter or gone. CanUEven compares this itself. Ask for a tap first. `view` is then CanUEven's question ("Do this?", the sentence, and after "After a tap:" the words of what the app drew), and `commit` gives back the app's own picture.

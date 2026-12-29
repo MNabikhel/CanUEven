@@ -13,11 +13,15 @@ import { appOff, offSaid, OFF } from './off.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
 import { namedApps } from '../assistant/apps.mjs';
 import { saidAsTalk } from '../assistant/said.mjs';
+import { unsaid } from '../answers.mjs';
+import { phonePage } from '../lib.mjs';
 import { HOME, forHome, unclear, notNow, usedToday, choices } from './home-or-timer.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
 const held = new Map();                    // ticket -> { it, app, again, order, timer }: again() asks the app once more
-let latest = null;                         // the last sentence an app was given: { ticket } of what it changed, once it has
+let latest = null;                         // the last sentence an app was given: { page, app, ticket }: the phone it came from, and what it changed, once it has
+/** That sentence, for "No, Friday" right after it (server.mjs, ctx.noted): the note then takes the place of the one before. */
+export const lastHeard = () => latest;
 function hold(what, ms) {
   const ticket = crypto.randomBytes(9).toString('base64url'), timer = setTimeout(() => held.delete(ticket), ms);
   timer.unref?.();
@@ -71,6 +75,18 @@ export async function takeHeard(ctx, onlyWaiting = false) {
   return r?.ok ? { ok: true, app: h.it.app, view: r.view } : { ok: false };
 }
 
+/** "When did I last water the plants?" with a note that the plants need water: does an app have the answer? Asked are only the two that
+ *  say no when they have none (found.known, api.md); then the note is still the better answer (kept.mjs). So is one that tells of the
+ *  thing itself, "I took my pill at nine": it may be newer than what the app has. */
+export async function appKnows(text, notes, ctx) {
+  const { store, runner } = glassApps(ctx);
+  for (const app of store.list().filter((a) => ['last-time', 'meeting-pilot'].includes(a.id) && mayHear(a) && !appOff(ctx, a))) {
+    const f = await whatFits(text, app, { script: ctx.script }), it = f?.found.ask && await runner.say(app.id, f.words, { ...f.found, known: true }, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) }).catch(() => null);
+    if (it && !it.sealed && !(await Promise.all(notes.map((n) => whatFits(n, app, { script: ctx.script })))).some((n) => n && !n.found.ask)) return true;
+  }
+  return false;
+}
+
 /** "I'm leaving at seven" is Home By's when it has a day from today, and Door Run's otherwise. */
 function oneOfTheLeavers(mine, runner) {
   if (!['home-by', 'door-run'].every((id) => mine.some((w) => w.app === id))) return mine;
@@ -94,7 +110,7 @@ async function visit(waits, ctx, yes = false) {
   } catch { return { reply: await ctx.script(t.notSaved.replace('{app}', waits.it.app.name)) }; }
   if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
-  if (waits.order) waits.order.ticket = ticket;
+  if (waits.order) Object.assign(waits.order, { ticket, app: it.app.id });
   const took = waits.chosen ? await ctx.script(zh ? `交给了“${it.app.name}”。` : `${it.app.name} took it.`) : '';
   return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket, ...(it.asked && !it.sealed ? { asked: it.asked } : {}), ...(waits.due ? { due: waits.due } : {}) } };
 }
@@ -108,6 +124,9 @@ export default {
   ] : []),
   async match(text, ctx) {
     if (!text || text.length > 200) return null;
+    // "No, I said banana" after "... the slides on Thursday": it is not known what to change
+    const kept = ctx.noted?.ticket && unsaid(text) && glassApps(ctx).store.list().find((a) => a.id === ctx.noted.app);
+    if (kept) return { still: kept };
     if (ctx.due && saysDone(text)) return doneWith(ctx.due, text, ctx);
     const { store, runner } = glassApps(ctx), fits = [], sentence = text;
     const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
@@ -142,16 +161,25 @@ export default {
       return null;
     }
     const c = lasting(ctx, ctx.lang), waits = [];
+    // "No, Friday" after "I promised Tom the slides on Thursday": this app's note from before makes way in the same write. When it cannot
+    // (the app kept something else since), nothing is noted: twice in the list would be wrong, and it is said where to change it
+    const { ticket, app: put } = ctx.noted ?? {}, wrong = ticket && fits.find((f) => f.app.id === put && !f.found.ask), was = async () => held.get(ticket)?.it.was(c) ?? null;
+    if (wrong && await was() === null) return { still: wrong.app };
     let slow = null;                       // an app that ran out of time: the sentence was for it, and goes nowhere else
-    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c, sentence, slow: () => { slow = app; } }).catch(() => null);   // its file is held: it hears nothing
+    const ask = async ({ app, words, found }) => {
+      const instead = app === wrong?.app && await was();
+      return instead === null ? null : runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c, sentence, instead: instead || null, slow: () => { slow = app; } }).catch(() => null);   // its file is held: it hears nothing
+    };
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
+    const fixed = wrong && !slow && waits.find((w) => w.app === put).it;
+    if (wrong && !slow && !fixed?.changes && (fixed || !waits.some((w) => w.it))) return { still: wrong.app };
     const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
     if (mine.length) return { waits: open.length ? open : mine.slice(0, 1) };
     // "put the kettle on a five minute timer" fits a line of the app that was too slow, and is a timer's: talk.mjs has it next
     return slow && !await saidAsTalk(text, ctx) ? { slow } : null;
   },
   async run({ waits, off, two, slow, still }, ctx) {
-    latest = {};
+    latest = { page: phonePage() };
     if (still) return { reply: await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].still.replaceAll('{app}', ctx.zh ? still.zh?.name ?? still.name : still.name)) };
     if (two) return two;
     if (slow) return { reply: await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].slow.replace('{app}', ctx.zh ? slow.zh?.name ?? slow.name : slow.name)) };

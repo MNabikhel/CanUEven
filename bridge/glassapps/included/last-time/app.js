@@ -318,6 +318,7 @@ app({
     ready(g);
     const chinese = /[\u4e00-\u9fff]/.test(words), said = understand(found.ask ? words.replace(/[没沒]有?$/, '吗') : words, ms(g)), name = said.time === -1 ? tidy(said.name.replace(UNCLEAR, ' ')) : said.name, mine = name && known(name);
     if (!name || (said.asks && !found.ask) || (!mine && !chore(name))) return false;
+    if (found.known && !mine?.times.length) return false;                   // a note of the wearer has the answer then
     if (found.ask) { open = mine ?? { name, times: [] }; view = 'look'; }
     else if (chinese && !/[了过過完]/.test(words)) return false;            // "吃药" alone does not say that it is done
     else if (said.time === -1) tell([w.not[0], ...w.vague]);

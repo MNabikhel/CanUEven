@@ -26,6 +26,18 @@ test('a cost is shown with its new name, shared with me, and can be taken back',
   await a.down(); assert.deepEqual(plain(a.kept.table), { people: [], costs: [], paid: [], cur: '' });
 });
 
+// "Ana paid 30", "Tom paid 15": Tom shares the 15 alone, so I owe 20 and not an equal third. Nothing on the screen said so
+test('somebody who comes with a later cost: it says that the earlier ones are not theirs', async () => {
+  for (const [lang, first, second, line, foot] of [['en', 'Ana paid 30 for the wine', 'Tom paid 15 for the dessert', 'New here: Tom, only new costs', 'only new costs'], ['zh', '小李付了晚饭三十块', '小王付了打车十五块', '新加入：小王，不平摊之前的花销', '不平摊之前的花销']]) {
+    const a = open('fair-split', { lang }); await a.start(); await talk(a, first);
+    assert.doesNotMatch(a.text, /only|不平摊/, 'the first cost: there is nothing before it'); await a.tap(); await talk(a, second);
+    assert.ok(a.text.includes(line), a.text); assert.ok(a.screen.shapes.some((s) => s.text === foot));
+    const was = plain(a.kept), said = (words) => { const b = open('fair-split', { lang, kept: structuredClone({ table: was.table }) }); return b.said(words, {}); };
+    assert.doesNotMatch(await said(first), /only|不平摊/, 'somebody who was there');
+    assert.match(await said(lang === 'en' ? 'Ben paid 9 for the taxi' : '小张付了打车九块'), lang === 'en' ? /New here: Ben, only new costs$/ : /小张，不平摊之前的花销$/);
+  }
+});
+
 test('the fewest payments: paid, taken back, and all square at the end', async () => {
   const kept = { table: { people: ['Sam', 'Ben', 'Mia'], costs: [{ p: '*', a: 1500 }, { p: 'Sam', a: 3000 }, { p: 'Mia', a: 1500 }] } };
   const a = open('fair-split', { kept }); await a.start(); await settled(a);
