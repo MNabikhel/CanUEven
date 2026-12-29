@@ -56,7 +56,7 @@ export default {
     let taken = false, busy = false, notBefore = -Infinity, sentAt = -Infinity, sentWork = 0, turn = 0;   // turn: another one after "forget everything"
     let there = 'null', noted = 'null';    // what the computer has, and what was last noted in the storage
     let theirs = false;                    // another page of this phone counts: the numbers in the storage are about that one
-    let missed = [], note = '', seen = false, behind = false;               // behind: the computer has an older one, though nothing changes here any more
+    let missed = [], note = '', seen = false, at = 0, behind = false;               // behind: the computer has an older one, though nothing changes here any more
     const w = () => inLanguage(WORDS, carry.lang());
     const send = (name, body) => post(name, { mark: own.mark, wiped: carry.wiped(), work: carry.work(), ...body }, undefined, WAIT_MS);
     const later = (ms) => { notBefore = now() + ms; };
@@ -113,7 +113,7 @@ export default {
     const over = () => { if (note === 'gone' && own) { own.holds = Boolean(held()); keep(); } missed = []; note = ''; seen = false; };   // read: not said again
     const step = () => {
       if (!own) { if (!loading) load().then(step); return; }
-      if ((missed.length || note) && !isOpen()) takeOver(() => { seen = false; });
+      if ((missed.length || note) && !isOpen()) takeOver(() => { seen = false; at = 0; });
       if (taken) {
         const kept = held(), text = JSON.stringify(kept);
         if (text !== noted) {
@@ -139,13 +139,14 @@ export default {
           ...(note ? wrap(t[note], LINE_WIDTH, 4) : [])], [keys(carry.lang(), 'close')]);
       },
       words() { return [...(missed.length ? [w().up, ...missed.map((m) => `${timeText(m.end, { lang: carry.lang() })} ${m.name}`)] : []), ...(note ? [w()[note]] : [])].join('\n'); },
-      shown() { seen = true; },
+      shown() { seen = true; at ||= now(); },
       tap() { over(); return leave(); },
       close() { over(); },
       /** The app is in the background: it is still there afterwards. */
       rest() {},
-      covered(by) { if (seen && by !== 'timer') over(); },
+      covered(by) { if (by === 'timer') at = 0; else if (seen) over(); },
       away() { if (seen) over(); },
+      reminds: () => (missed.length || note ? at || now() : 0),
       empty: () => !missed.length && !note,
       /** The mark goes too: nothing from now on is known by the one from before. */
       forget() {

@@ -22,11 +22,11 @@ beforeEach(() => { dropCarried(); wiped = ''; work = 0; clock = new Date(2026, 1
 /** One phone: its storage outlasts its pages. */
 const aPhone = (way = { sealed: true }) => ({ store: '', cut: false, way, sent: [] });
 /** A page on it. Without `reload` it is simply opened. */
-async function open(phone, { seen = wiped, free = () => true } = {}) {
+async function open(phone, { seen = wiped, free = () => true, due = null } = {}) {
   const drawn = [], page = { seen, work, id: `page${++pages}` };
   const tools = makeTools({
     draw: (t) => drawn.push(t), now: () => clock, free, home: () => drawn.push('HOME'), current: () => drawn.at(-1) ?? '',
-    get: async () => ({}), hear: async () => false, deaf() {}, ask() {},
+    get: async (name) => (due && name === 'reminders-due' ? { due } : {}), hear: async () => false, deaf() {}, ask() {},
     post: async (name, body) => {
       if (!/^carried/.test(name)) return {};
       phone.sent.push([name, body]);
@@ -233,4 +233,11 @@ test('after a restart of CanUEven, or a switch of Work IQ, an open page leaves i
   const phone = aPhone(), one = await open(phone); one.tools.take(minutes(50, 'tea')); await one.pass();
   dropCarried(); await one.pass(65); assert.deepEqual((await open(phone)).names(), ['tea']);
   dropCarried(); work = 7; one.page.work = 7; await one.pass(3); assert.equal(carriedHeld(), 1, 'at once after the switch');
+});
+
+test('a missed reminder does not wipe away what is said about the time the page was closed: it waits for a tap, or a minute', async () => {
+  const due = [{ id: 'r', at: 1, label: 'Call Ann', lang: 'en', missed: true }], phone = aPhone(), one = await open(phone); one.tools.take(minutes(5, 'pasta')); await one.pass();
+  const two = await open(phone); await two.pass(); clock += 600_000;
+  const three = await open(phone, { due }); await three.pass(20); assert.match(three.screen(), /pasta/i, three.drawn.join(' | '));
+  three.tools.tap(); await three.pass(2); assert.match(three.screen(), /Call Ann/); three.tools.tap(); await three.pass(5); assert.equal(three.screen(), 'HOME');
 });
