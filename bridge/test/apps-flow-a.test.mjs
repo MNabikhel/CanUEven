@@ -71,3 +71,12 @@ test('Time Plan: minutes corrected while speaking are corrected, and "no sorry" 
     ['回邮件20分钟，不对，30分钟，然后写报告', '回邮件 30 | 写报告'], ['回郵件20分鐘，不對，30分鐘，然後寫報告', '回郵件 30 | 寫報告'],
     ['mail 20 minutes, no meetings, 30 minutes report', 'Mail 20 | No meetings | Report 30'], ['mail 20 minutes, wait 10 minutes, report 30 minutes', 'Mail 20 | Wait 10 | Report 30']]) assert.equal(heard(said), want, said);
 });
+
+// ---- Big Climb
+test('Big Climb: the name of a class is no number of tests, and the pile you are on stays', async () => {
+  const a = open('big-climb', { at: at(9), says: ['28 essays by Friday'] }); await a.start(); await a.tap(); await a.tap(); const { kept } = a;
+  for (const said of ["I have to mark 7b's tests by Friday", 'I have to mark the 9C tests by Friday', 'I have to grade 7 B papers by Friday']) assert.ok(!(await hears('big-climb', said, { at: at(9), kept }))?.mine, said);
+  assert.match((await hears('big-climb', 'I marked three essays', { at: at(9), kept })).text, /^25 essays to go/);
+  const { understand } = open('big-climb', { inside: ['understand'] }).inside, many = (s) => { const u = understand(s, +at(9), 'en'); return u && `${u.total} ${u.unit}`; };
+  for (const [said, want] of [["mark 7b's tests, there are 24, by Monday", '24 things'], ['30 tests for 10a by Monday', '30 tests'], ['3k words by Friday', '3000 words'], ['28 essays i think by Friday', '28 essays'], ['7 books by Friday', '7 books']]) assert.equal(many(said), want, said);
+});
