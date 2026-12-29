@@ -190,6 +190,7 @@ const glassapps = {
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
       if (together.of(asked.app.id)) together.end();           // said, not a new version: it ends at once
+      if (run.runsOn(asked.app.id)) return { reply: zh ? `“${asked.app.name}”已关闭，但它的提醒还会来。要停止，请打开这个应用。` : `${asked.app.name} is closed, but its reminder still comes. To stop that, open the app.` };
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {
@@ -212,11 +213,11 @@ const glassapps = {
 
   phone: {
     'POST app-open': async (ctx, { body }) => {
-      const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
+      const { runner: run } = glassApps(ctx), { id, lang, hour12, zone, asked } = need(body), l = langOf(lang);
       used(String(id));
       subject(ctx, String(id));
       together.opened(String(id)); together.back(String(id));
-      const got = await run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
+      const got = await run.open(String(id), { lang: l, hour12, asked, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
       const hint = got?.view && !got.view.closed ? howTo(glassApps(ctx).store, String(id), l) : '';
       return hint ? { ...got, view: { ...got.view, hint } } : got;
     },

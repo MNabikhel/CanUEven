@@ -401,6 +401,19 @@ test('Settings, Undo and Build with a click or a tap: the page does not jump and
   s.$('app-build').focus(); await build('pong'); assert.notEqual(s.page.activeElement, s.$('app-want'));
 });
 
+test('a note kept or forgotten by its button beside the display: the question leaves the display and nothing is taken back; a tap there tells the chat', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const { $ } = tryIt(t), posts = [], settled = [];
+  const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, tryIt() {}, build() {}, call: async () => new Promise(() => {}), post: async (name) => { posts.push(name); return { ok: true }; }, settled: (id) => settled.push(id) });
+  const item = { id: 'k', at: 1, text: 'my locker is 112' }, keep = { kind: 'kept', do: 'keep', id: 'k', text: item.text, lang: 'en' };
+  for (const [tool, entry, asks] of [[keep, keep, /Keep this/]]) {
+    look.open(tool); assert.match($('lens').textContent, asks);
+    look.confirmed({ ...entry, id: 'another' }); assert.match($('lens').textContent, asks, 'another note was answered');
+    look.confirmed(entry); await settle(); assert.doesNotMatch($('lens').textContent, /locker|Keep|Forget|kept/); assert.deepEqual(posts, []);
+  }
+  look.open(keep); t.mock.timers.tick(2000); $('t-tap').onclick(); await settle(); assert.deepEqual([posts, settled], [['do/kept-yes'], ['k']]);
+});
+
 test('Try it: an order and a question in one sentence: the timer runs on, and the answer is read, before or after the tool', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
   const { $ } = tryIt(t);

@@ -334,7 +334,8 @@ computer, keep the setting your company chose.
 
 The code uses Even's developer mode, so the app on the glasses stops when the phone
 locks or the Even app goes to the background. Scan the code again to bring it back. A
-question you were still speaking then is not answered. Timers, reminders and lists stop too.
+question you were still speaking then is not answered. Nothing rings while the app is stopped. After the scan, timers,
+today's reminders and lists come back if CanUEven kept running, and you are told what ran out meanwhile.
 
 ## When the phone is not on the same Wi-Fi
 
@@ -398,7 +399,8 @@ question is in. The answer comes back in the language of the question.
   downloads a second one (about 243 MB, once). In our test with recordings of people, 5 of 100
   Mandarin characters came out wrong instead of 16. It also shows your words while you speak: for
   that, your voice goes to your computer as you speak, not only when you send. Its licence
-  says "for reference and learning purposes only": read it before you use it for work.
+  says "for reference and learning purposes only"; on 24 December 2026 its maker added that "commercial use is
+  permitted". Read it before you use it for work.
 - Add names that are misheard under **Names** on the screen **My things**.
 - The glasses answer Mandarin in Chinese. Every screen on the computer and
   the page on the phone can be read in Chinese too. No native speaker has read the Chinese texts yet.
@@ -423,15 +425,16 @@ see [Apps](apps.md).)
    for Anthropic. A key is separate from a ChatGPT or Claude subscription, and usage is
    billed to the account that owns it.
 2. While nothing answers your questions yet, press **Choose an AI** on **Home** and paste the key under
-   **Claude or ChatGPT**. CanUEven sees whose key it is. Tick the box that confirms you
-   understand questions will leave the computer, and press **Use Claude** or **Use ChatGPT**.
+   **Claude or ChatGPT**. CanUEven sees whose key it is. Press
+   **Use Claude** or **Use ChatGPT**. A window then says what this means for your privacy. Press **Use Claude**
+   or **Use ChatGPT** there to go on, or **Stay with LM Studio** to change nothing.
    The key is tried, then saved, and you can go on with step 4. (With Work IQ on, or to choose
    the model yourself, use Settings as in step 3.)
 3. At any other time: in **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)** and paste
    the key. It is checked with the company straight away (or press **Check the key**),
    and the **Model** list then shows the models that key can use. Leave it on **The
-   usual one** if you are unsure. Tick the box that confirms you understand questions will
-   leave the computer, and save.
+   usual one** if you are unsure. Press **Save**. If this switches you to another
+   service, the same window opens first: nothing changes until you press **Use ChatGPT** or **Use Claude** there.
 4. The app now shows **Cloud model in use**, and the first screen of the glasses says **Cloud AI**. A practice
    talk, steps or a quiz from before get no more answers from the AI: start them again.
 
@@ -534,6 +537,9 @@ you have is shown under **Settings**, **Updates**.
    `Update: a new version is waiting` instead, CanUEven was still running, or another
    program is using its port (the start window then says so): close it, CanUEven's start
    window too, and start CanUEven again.
+
+If the count of files stands still for more than a minute, press **Home** and then **Settings**: the reason stands
+there, and you can download again. After the update, close a browser tab that is still open from the old version.
 
 [CHANGELOG.md](../CHANGELOG.md) lists what changed in each version.
 
@@ -815,7 +821,7 @@ Outside the folder, and not under CanUEven's control:
 | --- | --- |
 | Times or days are wrong after the computer changed its time zone, on a journey for example | Restart CanUEven: close its window and start it again. |
 | Home: the model is not ready | Open LM Studio, or press **Start LM Studio's server** on Home. Home notices by itself when it is back. |
-| Home: `Scan the code again with your phone. Until then, people on your Wi-Fi can read along.` | Your phone still uses a code from before an update. Press **Show the code for the phone** under that line and scan it. The line goes by itself. Timers and lists on the phone end with the scan. |
+| Home: `Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.` | Your phone still uses a code from before an update. Press **Show the code for the phone** under that line and scan it. The line goes by itself. |
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
@@ -898,7 +904,7 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 | `npm start` | What the start files run: the app in the web browser, or in its own window if that is switched on |
 | `npm run browser` | The same screens in the web browser, with the bridge in the terminal |
 | `npm run bridge` | Only the bridge |
-| `npm test` | The automated checks |
+| `npm test` | The automated checks: every `*.test.mjs` in `bridge/test`. `npm test -- lib tools` runs only `lib.test.mjs` and `tools.test.mjs` |
 | `npm run qr`, `npm run url`, `npm run sim` | The phone's code in the terminal, its address, Even's simulator |
 
 `test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux),

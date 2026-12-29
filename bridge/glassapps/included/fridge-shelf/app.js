@@ -16,6 +16,10 @@ const ZH = {
   home: '先吃：{x}', inside: '{x}：已放进冰箱，{n}天。', insideOne: '{x}：已放进冰箱，1天。', insideMixed: '{x}：已放进冰箱。', careful: '先检查一下。', ate: '{x}：已从冰箱拿出。',
   food: ['剩汤', '米饭', '牛奶', '番茄酱', '咖喱', '酸奶', '青酱'],
 };
+/** The first guess for the days, by the end of the name: raw fish and mince go first, a few things keep long. All else gets NEW_DAYS, a cooked egg too. The wearer can change every one. */
+const SOON = /(?:^|\s)(?:raw (?:fish|chicken|meat|beef|pork|turkey)|fish|salmon|cod|prawns?|shrimps?|mince|(?:minced|ground) (?:meat|beef|pork|turkey|chicken))$|(?:鱼|魚|虾|蝦|虾仁|蝦仁|肉末|肉馅|肉餡|绞肉|絞肉|生鸡肉|生雞肉)$/i, TREATED = /\b(?:smoked|tinned|canned|pickled|dried|frozen)\b|熏|燻|罐头|罐頭|咸|鹹/i;
+const LONG = /^(?:(?:an?|half a|dozen|\d+|two|three|four|five|six|ten|twelve|fresh|large|brown|organic|free[- ]range) )*eggs?$|^(?:(?:salted|unsalted|peanut|almond) )?butter$|^(?:cheddar|parmesan|gouda|hard cheese)(?: cheese)?$|^(?:\w+ )?(?:jam|marmalade|ketchup)$|^(?:honey|mustard)$|^(?:[\d一二两兩三四五六七八九十]+[个個]|一[盒打])?(?:鸡蛋|雞蛋)$|^(?:花生)?[黄黃]油$|^花生[酱醬]$|^.{0,2}果[酱醬]$|^草莓[酱醬]$|^蜂蜜$/i;
+const guess = (name) => (SOON.test(name) && !TREATED.test(name) ? 1 : LONG.test(name) ? 10 : NEW_DAYS);
 const NEW_DAYS = 3, FULL = 5, MOST = 24, PAGE = 9, DAY = 86400000;
 const fill = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const wide = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0);
@@ -83,7 +87,8 @@ const same = (a, b) => { const bare = (s) => s.toLowerCase().replace(/\b(?:the|m
 const ATE = /^(?:(?:okay|so|and)[\s,]+)?(?:(?:i|we)(?:'ve| have)?(?: just)? (?:ate|eaten|drank|drunk|finished|used up|threw (?:out|away)|took out)|remove|take out)\s+|\s+(?:is|are) (?:all )?(?:gone|finished|eaten)$|(?:吃了|吃掉了|吃完了|喝了|喝完了|扔了|扔掉了)$|^(?:我们|我們|我)?(?:刚刚|刚)?(?:吃了|吃掉了|喝了|扔了)/i;
 const eatenWords = (text) => String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b/i, ' ').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ').replace(/(?<=.)(?:我们|我們|我)\s*$/, '');
 /** What is on the shelf of the foods that were eaten: "the milk and the rice" is two. */
-const onShelf = (items, text) => [...new Set(foods(eatenWords(text)).map((f) => items?.find((x) => same(x.n, f.name))).filter(Boolean))];
+const MENDS = /(?:^|[\s,，.])(?:no|sorry|wait|i mean(?:t)?)\b|不是|不对|不對|说错|說錯/i;
+const onShelf = (items, text) => MENDS.test(text) ? [] : [...new Set(foods(eatenWords(text)).map((f) => items?.find((x) => same(x.n, f.name))).filter(Boolean))];
 
 // ---- the picture
 const T = (text, x, y, size, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
@@ -194,7 +199,7 @@ app({
     const now = today(g), items = this.items ?? [], fresh = [];
     for (const f of list) {
       if (items.length >= MOST) break;
-      const item = { n: f.name, by: now + (f.days ?? NEW_DAYS), days: f.days ?? NEW_DAYS };
+      const days = f.days ?? guess(f.name), item = { n: f.name, by: now + days, days };
       items.push(item); fresh.push(item);
     }
     this.items = items; this.store(g); this.at = 0;
@@ -211,8 +216,8 @@ app({
     let text = '';
     try { text = String(await g.listen(this.w.hint) ?? '').trim(); } catch (error) { this.busy = false; this.note = error.message; this.items ??= []; this.sel = this.items.length; this.draw(g); return; }
     this.busy = false; this.since = +g.now(); this.note = ''; this.view = 'list';
-    const ate = ATE.test(text.replace(/[\s.!。！]+$/, '')), found = ate ? onShelf(this.items, text) : [];
     const asks = /[?？吗嗎]\s*$|^(?:what|is|are|do|did|can|should|how)\b|什么|甚麼|什麼/i.test(text);
+    const ate = ATE.test(text.replace(/[\s.!?。！？]+$/, '')), found = ate && !asks ? onShelf(this.items, text) : [];
     const list = !ate && !asks && !/\b(?:not|didn't|don't|never)\b|[没沒不]/i.test(text) ? foods(text) : [];
     if (found.length) { this.shelf(g); this.takeOut(g, found); }
     else if (list.length && (this.items?.length ?? 0) + list.length > MOST) { this.note = this.w.full; this.sel = this.items.length; }

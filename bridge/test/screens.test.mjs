@@ -155,7 +155,7 @@ test('the notices on Connectors say everything they said, in both languages', ()
   const facts = [
     [/works like a key\. It is saved on this computer only/, /就像钥匙，只保存在这台电脑上/], [/Press "Reset" beside it at Google/, /按它旁边的“Reset”/], [/anyone who has it can read everything in this calendar/, /谁有它，谁就能查看这个日历里的所有内容/], [/"Unpublish" in the same place ends it/, /取消发布/],
     [/never sees your password\. Not yet tried with real accounts/, /看不到你的密码。尚未用真实账号试过/], [/gets only the words needed to look something up/, /只会收到查找所需的词/], [/through the phone\. CanUEven does not save it\. An app you allowed to look can keep/, /经手机传到眼镜，CanUEven 不保存。你允许查看的应用可以保留/],
-    [/only when your question needs that\. LM Studio may keep that question in its own log/, /只有问题需要时 AI 才会读取。LM Studio 可能会把问题记在自己的日志里/], [/Let 7 read what my services answer/, /允许 7 读取我的服务给出的内容/], [/those need no AI\. Questions that need one are not, and nothing is sent/, /不需要 AI。需要 AI 的问题不会回答，也不会发送任何内容/],
+    [/only when your question needs that\. LM Studio may keep that question in its own log/, /只有问题需要时 AI 才会读取。LM Studio 可能会把问题记在自己的日志里/], [/Let 7 read what my services answer/, /允许 7 读取我的服务给出的内容/], [/those need no AI\. Any other question goes to the AI as you said it, with nothing from your services/, /不需要 AI。其他问题会按你说的原话发给 AI，但不带你的服务里的任何内容/],
     [/On the same Wi-Fi, someone who tampers with the network could read these answers\. This also applies to apps/, /在同一个 Wi-Fi 下，篡改网络的人可能看到这些内容。对查看过的应用同样有效/], [/An account from work is your company's to allow/, /工作账号要由公司允许/], [/runs as you do, and can read and change everything you can\. Never paste a command from somebody you do not trust/, /以你的身份运行，能查看和更改你能查看和更改的一切。绝不要粘贴/],
     [/trust it with everything on this computer/, /信任它使用这台电脑上的一切/], [/show exactly what will be sent, and only your tap does it/, /显示将要发送的确切内容，只有你轻点才会执行/], [/Check that name at the top of the page before you type anything/, /输入任何内容之前，请先核对页面顶部的这个名称/], [/lets 7 use your account at 7\. Go on only if you trust both/, /使用你在 7 的账号。两者都信任才继续/]];
   for (const [en, zh] of facts) { const one = js.find((x) => en.test(x)); assert.ok(one, String(en)); assert.match(t(one), zh); }
@@ -168,7 +168,7 @@ test('the safety notices on Settings say everything they said, in both languages
   const facts = [
     [warning, [/go to OpenAI over the internet/, /charges your account for each one/, /papers never do/, /calendar and to-dos do not, unless you allow it/, /company or confidential information/, /no audio is sent/], [/通过互联网发送给 OpenAI/, /从你的账户收费/, /文件绝不会发送/, /日历和待办也不会，除非/, /公司信息或机密信息/, /不会发送声音/]],
     [work, [/can hold company information/, /your company allows it/, /only over an encrypted connection/, /through the Even app/, /bills Work IQ use to your company, in Copilot Credits/, /log files on this computer keep the questions/, /My company allows this/], [/可能有公司信息/, /确认公司允许/, /只通过加密连接/, /经过 Even 应用/, /向你的公司收取 Work IQ 的费用，以 Copilot Credits 计/, /日志文件会保留问题/, /我的公司允许/]],
-    [better, [/sound goes to this computer as you speak/, /243 MB/, /for reference and learning purposes only/, /read it before using it for work/, /FunAudioLLM \(Alibaba Group\)/], [/边说边传到这台电脑/, /243 MB/, /仅供参考和学习/, /用于工作前请先阅读/, /FunAudioLLM（阿里巴巴集团）/]]];
+    [better, [/sound goes to this computer as you speak/, /243 MB/, /for reference and learning purposes only/, /Commercial use is permitted/, /Read it before using it for work/, /FunAudioLLM \(Alibaba Group\)/], [/边说边传到这台电脑/, /243 MB/, /仅作为参考和学习使用/, /允许商用/, /用于工作前请先阅读/, /FunAudioLLM（阿里巴巴集团）/]]];
   for (const [said, en, zh] of facts) { for (const f of en) assert.match(said.join('\n'), f); for (const f of zh) assert.match(said.map((x) => t(x)).join('\n'), f); }
 });
 
@@ -613,14 +613,14 @@ const table = [
   ['its server is off', { health: down('unreachable'), pc: here, lm: { inUse: true } }, 'fault', /^Its server is off/],
   ['it could not be started', { health: down('unreachable'), pc: here, lm: { inUse: true, startWhy: 'LM Studio did not start.' } }, 'fault', /^LM Studio did not start\.$/],
   ['LM Studio on another computer', { health: down('unreachable', { at: 'network' }), pc: here, lm: { inUse: true } }, 'fault', /^Why it does not answer/],
-  ['it is starting', { health: down('unreachable'), pc: pc(), lm: { inUse: true, starting: true } }, 'loading', /LM Studio is starting/],
+  ['it is starting', { health: down('unreachable'), pc: pc(), lm: { inUse: true, starting: true } }, 'loading', /^LM Studio is starting\. Meanwhile, connect your glasses\.$/],
   ['a token is asked for', { health: down('token'), pc: pc(), lm: { inUse: true } }, 'fault', /^Why/],
   ['the key is refused', { health: down('key', { cloud: true, provider: 'OpenAI' }), pc: pc() }, 'fault', /^Why/],
-  ['no model', { health: down('no model'), pc: pc(), lm: { inUse: true, suggestion: E2B } }, 'no model', /LM Studio is running/],
+  ['no model', { health: down('no model'), pc: pc(), lm: { inUse: true, suggestion: E2B } }, 'no model', /^Download one here\. Meanwhile, connect your glasses\.$/],
   ['the download broke off', { health: down('no model'), pc: pc(), lm: { inUse: true, suggestion: E2B, download: { error: 'The disk is full.' } } }, 'no model', /^The disk is full\.$/],
-  ['a model is on its way', { health: down('no model'), pc: pc(), lm: { inUse: true }, getting: 'half' }, 'loading', /Nothing else needs doing/],
+  ['a model is on its way', { health: down('no model'), pc: pc(), lm: { inUse: true }, getting: 'half' }, 'loading', /^It is used as soon as it is here\. Meanwhile, connect your glasses\.$/],
   ['the model is too large', { health: { ...good, llm: { ok: true, at: 'here', loaded: false } }, pc: pc(), lm: { inUse: true, model: { tooBig: true }, suggestion: E2B } }, 'no model', /Gemma 4 E2B \(4\.4 GB\) fits/],
-  ['the model is loading', { health: { ...good, llm: { ok: true, at: 'here', loading: true } }, pc: pc() }, 'loading', /needs nothing from you/],
+  ['the model is loading', { health: { ...good, llm: { ok: true, at: 'here', loading: true } }, pc: pc() }, 'loading', /^The model is loading\. Meanwhile, connect your glasses\.$/],
   ['the hearing is on its way', { health: { ...good, ok: false, stt: { ok: false, loading: true, error: 'On its way.' } }, pc: pc() }, 'loading', /^On its way/],
   ['the hearing is missing', { health: { ...good, ok: false, stt: { ok: false, error: 'It is missing.' } }, pc: pc() }, 'fault', /^It is missing/],
   ['the phone is not asked yet', { health: good, pc: null }, 'starting', /./],
@@ -758,7 +758,7 @@ test('a download on a Chinese Home says how far it is in Chinese too', () => {
     const said = t(`LM Studio is downloading Model A: ${p}. It is loaded by itself when it is here.`);
     assert.doesNotMatch(said.replace(/LM Studio|Model A|GB/g, ''), /[A-Za-z]{2}/, said);
     const home = t(`LM Studio is downloading Model A: ${p}`);                                // Home says the shorter line
-    assert.doesNotMatch(home.replace(/LM Studio|Model A|GB/g, ''), /[A-Za-z]{2}/, home);
+    assert.doesNotMatch(home.replace(/LM Studio|Model A|GB/g, ''), /[A-Za-z]{2}/, home); assert.match(home, /^LM Studio 正在下载 Model A：/);
   }
 });
 
@@ -806,12 +806,66 @@ test('“No Scan QR button?” keeps its own Chinese beside the button that says
   assert.equal(t('No'), '不用');
 });
 
+test("the sign-in at Even's site is Home's first step until an Even app has opened the code, whatever its glasses did", () => {
+  for (const [was, ended] of [[null, false], [{ met: false, glasses: '' }, false], [{ met: false, glasses: 'browser' }, false], [{ met: false, glasses: 'refused' }, true], [{ met: false, glasses: 'lost' }, true], [{ met: true, glasses: '' }, true]]) assert.equal(setup.evenAppCame(was), ended, JSON.stringify(was));
+  const steps = /<ol class="numbers big">([\s\S]*?)<\/ol>/.exec(screen('home'))[1].split('<li').slice(1), t = wordsIn('zh', screens.ZH, screens.FORMS);
+  assert.equal(steps.length, 3); assert.match(steps[0], /^ id="sign-in" hidden>/, 'not shown before it is known');
+  assert.deepEqual(seenIn(steps[0]).map((x) => t(x)), ['只需一次：请登录 ', 'hub.evenrealities.com', '，用你的 Even 账号。然后完全关闭 Even 应用，再重新打开。']);
+});
+
 test('hearing that does not work hides no way to the phone: the code is there as long as no phone has come', () => {
   const health = { llm: { ok: true }, stt: { ok: false, error: 'No speech-to-text here.' } }, pc = { targets: [{}] };
   assert.equal(setup.homeState({ health, pc }).code, true);
   assert.ok(!setup.homeState({ health, pc: { targets: [{}], phoneSeenAt: 1 } }).code);
   assert.ok(!setup.homeState({ health, pc: { targets: [] } }).code);
   assert.match(read('panel.js'), /id === 'connect' && \(now\.code/);
+});
+
+test('while the AI is on its way Home already shows the code, or says what the phone that is there can do', () => {
+  const ways = [['starting', { health: down('unreachable'), lm: { inUse: true, starting: true } }], ['loading', { health: { ...good, llm: { ok: true, at: 'here', loading: true } } }],
+    ['downloading', { health: down('no model'), lm: { inUse: true }, getting: 'half' }], ['no model', { health: down('no model'), lm: { inUse: true, suggestion: E2B } }],
+    ['hearing', { health: { ...good, ok: false, stt: { ok: false, loading: true, error: 'On its way.' } } }]];
+  const at = (input, more) => setup.homeState({ now, ...input, ...more });
+  for (const [name, input] of ways) {
+    for (const more of [{ pc: pc() }, { pc: pc(), before: true }, { pc: pc({ phoneSeenAt: now - 9e5 }) }]) {      // the first day, a new day, a phone that has gone
+      const is = at(input, more); assert.equal(is.code, true, name); assert.match(is.lead, /\. Meanwhile, connect your glasses\.$/, name); assert.ok(name === 'hearing' || chinese(inZh(is.lead)), is.lead);
+    }
+    for (const phone of [{ glasses: 'glasses' }, { glasses: 'glasses', asked: 'answered' }, { glasses: 'glasses', asked: 'failed' }]) {
+      const is = at(input, { pc: here, setup: phone }); assert.ok(!is.code, name);
+      assert.match(is.lead, name === 'hearing' ? /\. Your phone is connected\.$/ : /\. Your phone is connected: timers and lists work already\.$/, name); assert.ok(name === 'hearing' || chinese(inZh(is.lead)), is.lead);
+    }
+    for (const none of [null, pc({ targets: [] }), pc({ targets: [], localOnly: true }), pc({ targets: [], encryptedOnly: true })]) { const is = at(input, { pc: none }); assert.ok(!is.code, name); assert.doesNotMatch(is.lead, /glasses|phone/, name); }
+    // a page that has just opened has not said yet whether it has the glasses: the code does not go away for that moment
+    const opening = at(input, { pc: here, setup: { glasses: '' } }); assert.equal(opening.code, true, name); assert.doesNotMatch(opening.lead, /work already/, name);
+    // nothing comes for a while: the usual reasons are said now, in the words that stand there when all is ready, so the code does not move then
+    const long = at(input, { pc: pc(), openFor: 91000 }); assert.deepEqual([long.code, long.stuck], [true, true], name); assert.match(long.lead, /^No phone has reached this computer yet\..*firewall/, name); assert.ok(chinese(inZh(long.lead)));
+    assert.equal(long.lead, at({ health: good }, { pc: pc(), openFor: 91000 }).lead, name);
+    // the phone's camera opened it: what to do about that is said now, not after a download of an hour
+    const camera = at(input, { pc: here, setup: { glasses: 'browser' } }); assert.deepEqual([camera.code, camera.stuck], [true, true], name); assert.match(camera.lead, /tap Scan QR there/, name);
+  }
+  // whether a model is on its way is not known before LM Studio has said so: no fault until then
+  const soon = at({ health: down('no model'), lm: null }, { pc: pc() }); assert.deepEqual([soon.state, soon.title], ['starting', 'Looking for LM Studio...']); assert.ok(chinese(inZh(soon.title)));
+  // the download has just ended, and the health answer is from before: not a fault for a moment
+  const ended = at({ health: down('no model'), lm: { inUse: true, model: { id: 'x' }, suggestion: null, download: { state: 'completed', error: '' } } }, { pc: pc() }); assert.deepEqual([ended.state, ended.code], ['loading', true]);
+  // the code does not go away again when the start or the download fails, and what is wrong is said alone
+  for (const [state, input] of [['fault', { health: down('unreachable'), lm: { inUse: true, startWhy: 'LM Studio did not start.' } }], ['no model', { health: down('no model'), lm: { inUse: true, suggestion: E2B, download: { error: 'The disk is full.' } } }]]) {
+    const is = at(input, { pc: pc() }); assert.deepEqual([is.state, is.code], [state, true]); assert.match(is.lead, /^(LM Studio did not start|The disk is full)\.$/);
+    assert.ok(!at(input, { pc: here, setup: { glasses: 'glasses' } }).code); assert.ok(!at(input, { pc: pc({ targets: [] }) }).code);
+  }
+});
+
+test('while no AI is chosen Home notices the glasses, and says what they can do and what questions need', () => {
+  const today = ['Try it now', 'This is what the glasses show. No glasses and no AI needed.', false], on = { glasses: 'glasses' };
+  const at = (more) => { const is = setup.homeState({ health: down('unreachable'), lm: { missing: true }, pc: here, setup: on, now, ...more }); assert.equal(is.state, 'try first'); assert.ok(!is.code); return [is.title, is.lead, is.stuck]; };
+  for (const asked of ['', 'answered', 'failed']) assert.deepEqual(at({ setup: { ...on, asked } }), ['Your glasses are connected', 'Timers and lists work already. For questions, choose an AI.', false]);
+  assert.deepEqual(at({ health: { ...down('unreachable'), stt: { ok: false, loading: true, error: 'On its way.' } } }), ['Your glasses are connected', 'For questions, choose an AI.', false], 'nothing is heard yet');
+  // nobody there, gone again, not known yet, or a phone whose glasses are not known yet: as without glasses
+  for (const more of [{ pc: null }, { pc: pc() }, { pc: pc({ phoneSeenAt: now - 80000 }) }, { setup: null }, { setup: { glasses: '' } }]) assert.deepEqual(at(more), today);
+  // the page is open on the phone, and not on the glasses: what to do about it
+  for (const [glasses, title, says] of [['browser', 'Connect your glasses', /tap Scan QR there/], ['refused', 'Put your glasses on', /did not take it/], ['lost', 'Put your glasses on', /lost the glasses/]]) {
+    const is = at({ setup: { glasses } }); assert.equal(is[0], title); assert.match(is[1], says); assert.equal(is[2], true); assert.deepEqual(at({ setup: { glasses }, pc: pc() }), today);
+  }
+  for (const text of ['Your glasses are connected', 'Timers and lists work already. For questions, choose an AI.', 'For questions, choose an AI.']) assert.ok(chinese(inZh(text)), text);
 });
 
 test('a computer too small for any model: Home says so and offers the settings, instead of asking for a model', () => {

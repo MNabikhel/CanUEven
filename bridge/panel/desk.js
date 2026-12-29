@@ -7,6 +7,7 @@
 //   mountDesk(place, { post, say })     place: an empty <section hidden>, which this file shows, fills and hides
 //     post(name, body)                  this computer's own address "pc/name"
 //     say(text)                         read out by a screen reader, from a line outside place
+//     news(n)                           after each look: how many texts came while this page was open and were not seen yet
 //
 // Looks come from the page's style sheet (the new design's .pair .btn .text .soft .small .buttons .arrive: no card, no
 // line, no blue); what stands in STYLE is layout only.
@@ -62,7 +63,7 @@ export async function copyText(text, el) {
   return ok;
 }
 
-export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
+export function mountDesk(place, { post, say = () => {}, every = EVERY_MS, news = () => {} }) {
   let t, backMs = 20000, asking = false, acting = 0, turn = 0, missed = 0, timer = null;
   const items = new Map(), told = new Set(), mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 
@@ -77,6 +78,15 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
   addEventListener('page-language', () => { language(); for (const all of [words, ...[...items.values()].map((i) => i.words)]) for (const [el, [text, values]] of all) write(all, el, text, values); });
   // the same sentence twice in a row is news to a screen reader only when the line was empty in between
   const tell = (text) => { say(''); setTimeout(() => say(t(text)), 100); };
+
+  // ---- what came and was not seen: another screen is open, or the card is further down or behind the chat ----
+  let unseen = null;                                                       // ids; null: not looked yet. What waited already is no news
+  const inSight = () => { const r = title.getClientRects()[0]; return Boolean(r) && place.contains(document.elementFromPoint?.(r.left + 1, r.top + r.height / 2) ?? null); };
+  function tellNews() {
+    if (unseen?.size && inSight()) unseen.clear();
+    news([...unseen ?? []].filter((id) => items.has(id) && !items.get(id).gone).length);
+  }
+  if (globalThis.IntersectionObserver) new IntersectionObserver(tellNews).observe(title);         // its screen was opened, or it was scrolled to
 
   // ---- one text ----
   const button = (item, className, text, press) => write(item.words, make('button', { type: 'button', className, style: STYLE.press, onclick: press }), text);
@@ -129,6 +139,8 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
     place.hidden = !items.size;
     for (const x of fresh) told.add(x.id);
     if (fresh.length) tell('A new text from your glasses');
+    if (unseen) for (const x of fresh) unseen.add(x.id); else unseen = new Set();
+    tellNews();
   }
 
   // ---- Copy, Remove, Put it back ----
@@ -199,7 +211,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
       if (!Array.isArray(r?.texts)) throw new Error('no texts');
       missed = 0; backMs = r.backMs ?? backMs;
       if (then === turn && !acting) draw(r.texts);
-    } catch { if (++missed >= 2) drop([...items.values()]); }                 // CanUEven has stopped, and the texts went with it
+    } catch { if (++missed >= 2) { drop([...items.values()]); tellNews(); } }                 // CanUEven has stopped, and the texts went with it
     asking = false;
     clearTimeout(timer);
     if (!document.hidden) timer = setTimeout(look, then === turn ? every : 0);

@@ -108,6 +108,7 @@ export const ZH = {
   'The file with these switches cannot be opened just now, so nothing was changed. Close programs that use it, then try again.': '暂时打不开保存这些开关的文件，所以什么都没有改。请关闭正在使用它的程序，然后再试一次。',
   'This computer has too little memory to run a model itself. Use Claude or ChatGPT with your own key.': '这台电脑的内存太小，自己运行不了模型。请用你自己的密钥使用 Claude 或 ChatGPT。',
   'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
+  'The computer is still downloading the AI.': '电脑还在下载 AI。', 'The computer is still downloading the AI. Timers, lists and counters work now.': '电脑还在下载 AI。计时、清单和计数器现在就能用。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   // the rebuilt screen and an app's own screen
   'For this computer instead': '改为在这台电脑上用',

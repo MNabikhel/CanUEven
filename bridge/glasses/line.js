@@ -49,7 +49,9 @@ export function sealedLine({ s, server, access = '', word, at, fetch = globalThi
     const r = await fetch(at, { method: 'POST', body: joined(head, about, ...(bytes ? [out.push(bytes, true)] : [])), signal: init.signal });
     // The computer does not know this connection (it was started again): it opened nothing and did nothing, so once more
     if (r.status === OLD && again) { if (line === was) line = null; return ask(route, init, false); }
-    if (r.status !== 200) return new Response('', { status: r.status === TWICE ? 500 : r.status });   // nobody sealed these words: they are not shown
+    // It has had this one: the phone sent it again by itself after the connection broke. It may be done; only the answer is lost
+    if (r.status === TWICE) throw Object.assign(new Error('it had arrived'), { arrived: true });
+    if (r.status !== 200) return new Response('', { status: r.status });   // nobody sealed these words: they are not shown
     return opened(r, opener(s, keys.tell));
   };
 }

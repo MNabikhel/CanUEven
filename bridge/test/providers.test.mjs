@@ -111,6 +111,26 @@ test('a question asked while the model is being loaded waits for the load to fin
   assert.ok(sent('/v1/chat/completions')[0].at >= lm.loadDoneAt, 'the question reached the model server only after the load was done');
 });
 
+test('a question that was stopped no longer waits for a model that does not come into memory; the load itself goes on', async () => {
+  const stray = []; const note = (e) => stray.push(e); process.on('unhandledRejection', note);
+  const within = (p) => Promise.race([p.then(() => 'answered', (e) => e.message), sleep(500).then(() => 'still waiting')]);
+  for (const own of [false, true]) {                                     // own: the question starts the load itself
+    reset({ loadMs: 1500 }); const p = provider(), stop = new AbortController(), load = own ? null : p.load(); let listening = 0;
+    for (const [name, by] of [['addEventListener', 1], ['removeEventListener', -1]]) { const was = stop.signal[name]; stop.signal[name] = function (...a) { listening += by; return was.apply(this, a); }; }
+    const asked = p.ask({ ...question, cancel: stop.signal }); await sleep(100); stop.abort();
+    assert.equal(await within(asked), 'The question was cancelled.');
+    assert.equal(await within(p.ask({ ...question, cancel: AbortSignal.abort() })), 'The question was cancelled.', 'stopped before it came');
+    const { message } = await p.ask(question); await load;                // the load was not cut off: the next one waits for it
+    assert.equal(message.content, 'Paris.'); assert.deepEqual(lm.seen.filter((s) => s.said).map((s) => s.said), ['Hi', 'Capital of France?']);
+    assert.ok(listening <= 0, 'nothing is left listening');
+    // a load that fails after the question was stopped is nobody's error, and is told to the next one
+    reset({ loadMs: 300, roomFor: -1 }); const q = provider(), off = new AbortController(), gone = q.ask({ ...question, cancel: off.signal }); await sleep(50); off.abort();
+    const e = await gone.catch((x) => x); assert.deepEqual([e.message, e.noLoad], ['The question was cancelled.', undefined], 'not taken for a model that cannot be loaded');
+    await sleep(600);
+  }
+  process.off('unhandledRejection', note); assert.deepEqual(stray, []);
+});
+
 test('a 500 from the local model server is tried once more', async () => {
   reset({ fail: 1 });
   const { message } = await provider().ask(question);
@@ -123,6 +143,13 @@ test('an error the model server sends as plain text is shown without brackets an
   await assert.rejects(provider().ask(question), /^Error: The model server answered 400: No models loaded\. Please load a model\.$/);
   reset({ refuse: { error: { message: 'No models loaded.' } } });
   await assert.rejects(provider().ask(question), /^Error: The model server answered 400: No models loaded\.$/);
+});
+
+test('a model that crashed or was put away is not a server that takes no form', async () => {
+  const schema = { name: 'deed', schema: { type: 'object' } }, never = async (body) => { reset({ refuse: body }); const e = await provider().ask({ ...question, schema }).catch((x) => x); return [e.noForm, e.never]; };
+  assert.deepEqual(await never({ error: 'The model has crashed without additional information.' }), [true, false]);
+  assert.deepEqual(await never({ error: { message: 'Model unloaded.' } }), [true, false]);
+  assert.deepEqual(await never({ error: "'response_format' is not supported" }), [true, true]);
 });
 
 test("an error page from the model server is reported in words, without its markup", async () => {
@@ -511,4 +538,12 @@ test('a model that could not be loaded "for a context length" is not said to be 
     reset({ reads: 1, tooLong: said(message) });
     await assert.rejects(provider().ask({ system: 's', history, needs: 1 }), (e) => Boolean(e.tooLong) === tooLong, message);
   }
+});
+
+test('a cloud service that is chosen is only asked whether its model is there: no "Hi" goes to it', async (t) => {
+  const seen = [], s = http.createServer((req, res) => { seen.push(`${req.method} ${req.url}`); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ id: 'gpt-made-up', data: [{ id: 'gpt-made-up' }] })); });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r)); t.after(() => s.close());
+  const cloud = openAiCompatible({ name: 'OpenAI', cloud: true, url: `http://127.0.0.1:${s.address().port}/v1`, apiKey: 'made-up', wanted: 'gpt-made-up' });
+  assert.equal(await cloud.load(), 'gpt-made-up');
+  assert.ok(seen.length && seen.every((x) => x.startsWith('GET ')), seen.join(', '));
 });

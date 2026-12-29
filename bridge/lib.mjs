@@ -75,9 +75,9 @@ export function newToken() {
 }
 /** The bridge key in this file, or '': there is none yet, or the file holds something else (a power cut can leave zero bytes).
  *  Throws a plain sentence for a file that is there and cannot be opened: a new key in its place would shut out every phone. */
-export function savedKey(file) {
+export function savedKey(file, tries) {
   let key;
-  try { key = readText(file).trim(); } catch (e) {
+  try { key = readText(file, tries).trim(); } catch (e) {
     if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return '';         // a file in the way: making the folder says so
     throw new Error(`The file with the key to CanUEven cannot be opened: ${file}. Close other programs that use it, then start CanUEven again.`);
   }
@@ -92,11 +92,16 @@ export const asText = (bytes) => bytes.toString(bytes[0] === 0xff && bytes[1] ==
 export function readText(file, tries = 5) {
   for (let n = 0; ; n += 1) {
     try { return asText(fs.readFileSync(file)); } catch (e) {
-      if (n >= tries || !['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e;
+      if (n >= tries || !shut(e)) throw e;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);   // wait 0.1 s
     }
   }
 }
+/** So often a file that CanUEven cannot do without is tried at the start: five seconds. A sync program or a virus scanner
+ *  holds one for a moment just then, when the computer has started too. */
+export const AT_START = 50;
+/** Is it there and only held, or closed to this user? Then nothing is known of what is in it. */
+export const shut = (e) => ['EBUSY', 'EPERM', 'EACCES'].includes(e?.code);
 /** The same for a file of plain lines. Only zero bytes (a power cut leaves them) is an empty one; zero bytes between
  *  other text is no text at all: DAMAGED. */
 export function readLines(file, tries) {

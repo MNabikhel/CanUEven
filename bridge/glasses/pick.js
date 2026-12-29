@@ -16,6 +16,14 @@ export function wideOf(words, size, weight = 700) {
   if (!c) return (pixelsOf(words) * size) / 17;
   c.font = `${weight} ${size}px ${FONT}`; return c.measureText(String(words)).width;
 }
+/** A time of day as the largest thing of a screen: its digits large, and what says morning or afternoon small and quiet
+ *  right beside them, on the side where the language writes it: "9:12 AM", "上午 9:12". The same on every screen. */
+export function clockShapes(time) {
+  const [, before = '', digits, after = ''] = /^([上下]午)?(.+?)(?: ([AP]M))?$/.exec(time), edge = L.left - L.ink.hero, gap = 12, low = before ? 110 : 114;   // both end on the line the digits stand on
+  const x = before ? Math.round(L.left + wideOf(before, L.size.title)) + gap : edge, half = before || after;
+  const all = [T(digits, x, 96, L.size.hero, { room: L.right - x }), ...(half ? [quiet(half, before ? L.left : Math.round(x + wideOf(digits, L.size.hero)) + gap, low, L.size.title)] : [])];
+  return before ? all.reverse() : all;
+}
 /** On how many lines it breaks them. */
 export const linesOfBold = (words, size, room) => linesThatFit(String(words), (t) => wideOf(t, size) <= room).length;
 /** Would the painter end one of these texts in "…"? It makes a long one a little smaller first, as here. A picture that

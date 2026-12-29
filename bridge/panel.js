@@ -1,7 +1,7 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, HOME_PARTS } from './panel/setup.js';
+import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
@@ -195,12 +195,14 @@ function speechGoes(h) {
     : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
-let shownState = '', codeOpen = false, runningBad = false, scanAgain = false;
+let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, codeWaits = false;       // codeWaits: the code was opened before the glasses came
 // Home while no AI is chosen: the choice of one is a press away, or open where LM Studio waits to be opened. needsAi: something asked for one.
 let aiOpen = null, needsAi = false;
 const trying = () => !$('home').hidden && shownState === 'try first', aiShown = () => shownState === 'try first' && (aiOpen ?? Boolean(lm?.unopened));
 // A question on the glasses was answered once: kept in this browser, so a new day does not begin with "Ask your first question".
 let before = false; try { before = localStorage.getItem('canueven-asked') === '1'; } catch { /* then it is asked for once more */ }
+// An Even app has opened the code: kept in this browser too, because the program knows it only until it is closed. Then nobody has to sign in at Even's site.
+let came = before; try { came ||= localStorage.getItem('canueven-came') === '1'; } catch { /* then that step stands until the phone is back */ }
 const howToStart = () => startAgain(pc?.platform ?? (/Win/.test(navigator.platform) ? 'win32' : /Mac/.test(navigator.platform) ? 'darwin' : 'linux'), hasShortcut());
 /** On every other screen one line above the title says that CanUEven has stopped. What was typed there stays. */
 function drawStopped() {
@@ -216,6 +218,7 @@ function drawStatus() {
   const tooBig = Boolean(h?.llm.ok && !cloud && h.llm.loaded === false && !h.llm.loading && lm?.model?.tooBig && lm.suggestion);
   const getting = (noModel || tooBig) && fetching() ? `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}` : '';
   if (setup?.asked === 'answered' && !before) { before = true; try { localStorage.setItem('canueven-asked', '1'); } catch { /* it holds until the page is closed */ } }
+  if (!came && evenAppCame(setup)) { came = true; try { localStorage.setItem('canueven-came', '1'); } catch { /* it holds until the page is closed */ } }
   const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, openFor: Date.now() - openedAt }), { state } = now;
   if (!h) now.lead = howToStart();
   if (silent) { now.title = 'CanUEven is not answering'; now.lead = FROZEN; }
@@ -228,6 +231,15 @@ function drawStatus() {
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily', 'try first'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
   if (scanAgain && !now.scan) codeOpen = false;                 // the phone has scanned it
+  $('settings-held').hidden = !pc?.settingsShut;
+  const glasses = glassesHere(pc, setup);
+  if (!codeOpen) codeWaits = !glasses;
+  else if (codeWaits && glasses && !now.scan) {                 // they came: it closes once, not when it is opened for a second phone, nor while Home asks for the scan. Who was looking at it sees the title then
+    codeOpen = codeWaits = false;
+    if ($('connect').contains(document.activeElement)) $('headline').focus({ preventScroll: true });       // also from the list of ways, which would keep it open
+    const { top, bottom } = $('qr').getBoundingClientRect();
+    if (bottom > 0 && top < innerHeight && !document.activeElement?.matches('input, select, textarea')) setTimeout(() => $('headline').scrollIntoView({ block: 'nearest' }), 60);
+  }
   scanAgain = now.scan; $('scan-again').hidden = !scanAgain;
   const above = $(scanAgain ? 'scan-again' : 'works'); if ($('connect').previousElementSibling !== above) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
@@ -236,16 +248,17 @@ function drawStatus() {
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
-  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut) });
+  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses });
   placeDisplay();
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
   // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
-  const waiting = state === 'first' || state === 'away', card = $('desk');
+  const waiting = state === 'first' || state === 'away' || now.code, card = $('desk');
   if (waiting ? card.previousElementSibling !== $('connect') : card.nextElementSibling !== $('home-glass')) { if (waiting) $('connect').after(card); else $('home-glass').before(card); }
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
   $('scan-code').classList.toggle('next', !codeOpen);
   $('works-code').hidden = state !== 'daily' || scanAgain; $('glass-code').hidden = scanAgain;      // one button for the code
+  if (now.code && !getting) $('home-wait').hidden = true;        // its ring alone would push the code down, and up again once all is ready
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
@@ -264,6 +277,7 @@ function drawStatus() {
   const closed = shut?.[0] ?? state;
   for (const [id, of] of [['local-only', 'blocked'], ['no-safe-way', 'no safe way']]) $(id).hidden = closed !== of;
   $('cannot-settings').hidden = closed !== 'no safe way';
+  $('sign-in').hidden = came || !setup;
   $('new-here').hidden = setup?.met !== false || !pc?.targets?.length;
   if (settings) drawHearing();
   drawFacts(state); asNext('home-want', 'home-build-go');
@@ -646,7 +660,7 @@ function drawCode() {
 $('way').onchange = () => { const way = pc?.targets?.[$('way').value]; chosenWay = way ? wayOf(way) : ''; drawCode(); };
 
 async function refreshPc() {
-  try { const now = await call('pc'); if (!now.version) return; pc = now; setup = await call('pc/setup'); } catch { return; }
+  try { const now = await call('pc'); if (!now.version) return; const far = await call('pc/setup'); pc = now; setup = far; } catch { return; }      // both at once: with one of them a step too few would be shown
   $('sim').disabled = !pc.simulator.available;
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
   drawWays();
@@ -703,7 +717,8 @@ async function tryThis(wish) {
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
-  tryIt: tryThis, go: (name) => go(name, true),
+  tryIt: tryThis, go: (name) => go(name, true), settled: (id) => chat?.settled?.(id),
+  rings: (rings, seen) => chat?.news({ rings, seen }),
   type: () => { const line = $('chat')?.querySelector('textarea, input'); if (line && !$('q').getClientRects().length) line.focus({ preventScroll: true }); else $('q').focus(); },
   build(text, examples) {                                       // what the person was writing there is not overwritten
     const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
@@ -1599,7 +1614,7 @@ async function updateStep(what) {
     const r = await post(`update/${what}`);
     upd = r;
     if (what === 'check') found = { latest: r.latest, newer: r.newer };
-  } catch (e) { updError = e.message; }
+  } catch (e) { updError = e.message; if (upd) upd = { ...upd, busy: false, count: null }; }      // it is over: the last count is not
   clearInterval(look);
   updDoing = '';
   drawUpdate();
@@ -1613,7 +1628,7 @@ await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScr
 
 // "From your glasses" on Home: the texts put on this computer (panel/desk.js).
 toldAlready().catch(() => {});                              // nothing is lost when it cannot be asked: it comes again
-await import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});
+await import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, news: (texts) => chat?.news({ texts }) })).catch(() => {});
 await import('./panel/along.js').then(({ mountAlong }) => mountAlong($('along'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});       // what is pasted on Home, for the glasses
 
 // ---- start --------------------------------------------------------------------------
@@ -1639,7 +1654,7 @@ go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
   chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }).then((shown) => { if (shown) worked(); return shown; }), held, post, inSight, trying: () => trying() && (!aiShown() || needsAi), free: () => Boolean(health?.llm.none) && inSight(), needsAi: askForAi, cleared: wipeDisplay,
-    confirmed: (entry) => lookFile().then((l) => l.confirmed(entry)),
+    confirmed: (entry) => lookFile().then((l) => l.confirmed(entry)), quiet: () => look?.quiet(),
     // where the display is in sight, a typed question's answer stands on it too
     answered: (said, text) => { if (!inSight()) return; look?.away(); shows.answers(said, text);
       seeTry(); },

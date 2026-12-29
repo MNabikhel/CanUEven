@@ -63,7 +63,7 @@ test('an appointment with a clock time is fixed there, tasks go around it, and i
     assert.equal(finish(a), '18:00');
   }
   const b = await started({}, 'en');
-  await b.tap(); await talk(b, 'dentist at five for an hour');
+  await talk(b, 'dentist at five for an hour');
   assert.deepEqual([b.kept.day.own[0].at, b.kept.day.own[0].min, finish(b)], [at(17), 60, '18:00']);
   const next = open('home-by', { at: new Date(at(9, 0, 23)), kept: b.kept });
   await next.start();
@@ -92,7 +92,7 @@ test('no leaving time said: none shown, asked for once; once said it is kept for
     await a.tap();                                                           // the task's own screen
     assert.doesNotMatch(a.text, never, lang);
     const c = await started({}, lang);
-    await c.tap(); await talk(c, say);
+    await talk(c, say);
     assert.equal(c.kept.day.leave, 1080, say);
     const b = await started({ own: [own('s', 'Slides', 30)], leave: 1080 }, lang);
     assert.ok(b.screen.shapes.some((s) => s.dash && s.path?.length === 4));
@@ -378,7 +378,6 @@ test('old unfinished tasks leave the saved list, and a new one is never the one 
   const at = new Date(2026, 11, 22, 9), old = Array.from({ length: 40 }, (_, i) => ({ id: `o${i}`, name: `Old ${i}`, min: 5, guess: false, day: '2026-12-18' }));
   for (const list of [old, old.map((x) => ({ ...x, day: '2026-12-22' }))]) {
     const a = await started({ own: list }, 'en', null, +at);
-    if (list === old) await a.tap();                                       // nothing of today: the sample day, its first tap is its own
     for (let i = 0; i < 60 && /Tap: change/.test(a.screen.bottom); i += 1) await a.down();   // past the forty pieces
     await talk(a, 'budget 45 minutes');
     const names = a.kept.day.own.map((x) => x.name);
@@ -453,7 +452,7 @@ test('"Now:" only for what has begun: not while a meeting is in the way', async 
     assert.doesNotMatch(a.text, /Now:/, a.text);
   }
   const b = await started({ own: [own('s', 'Budget', 45)], leave: 1140 }, 'en', calendar(), at(17));
-  assert.match(b.text, /Now: Budget/);
+  assert.match(b.text, /First: Budget/, 'not started yet');
 });
 
 test('12-hour clock: the big time and the lines beside it do not overlap', async () => {

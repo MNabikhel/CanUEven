@@ -21,11 +21,22 @@ back, say or type the change again.
 - "Add apples, I changed my mind": the apples are added. "Add apples, never mind" adds nothing. And "set a five
   minute timer, I changed my mind" starts a timer with that name. "Undo" right after takes either back.
 - 加苹果，改主意了，加香蕉 ("add apples, changed my mind, add bananas") adds both.
+- With two phones connected, "put that on my computer" takes the last answer either phone was given, also when it was
+  the other one's.
 
 ## The screen says something that is not so
 
 - After you set a timer, "That is not what I said" takes the timer away but does not say so.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
+- With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
+  sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
+- With no AI chosen, a wish for an app that fits none of the ready designs is answered "Building it now" or "Building your
+  app". Nothing is built: the screen **Apps** says so. Choose an AI first.
+- "Change Promises: show the days in red" typed on Settings does not change the app. Say "change my Promises app: ...".
+- With LM Studio's server off, a question typed on **Home** is answered "No AI is chosen". Your choice is still there:
+  the headline above says what is really wrong, and what to start.
+- With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
+- With Traditional Chinese chosen, a timer that rings on the computer's page can say so in Simplified characters.
 
 ## Dead ends
 
@@ -33,6 +44,14 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
+- When no speech model is on the computer yet and the network refuses the download, the glasses go on saying "Getting the
+  speech model ready". **Settings** says the real reason.
+- After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
+  again on the glasses first.
+- "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
+  the words to reach it.
+- A text from the glasses that arrives while you look at another browser tab puts its dot on the tab only when you come
+  back. The end of a focus round is shown on Try it only.
 
 ## Everyday sentences it does not understand
 
@@ -84,6 +103,34 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - "Can you help me write a sick note": the built-in help offers things that have nothing to do with it
   ("where are my notes", "an app for shopping").
 
+## The first steps and the connection
+
+- After CanUEven was closed and opened again, timers and lists that are still on the glasses are lost if you scan the
+  code at once. Leave the page on the phone open and wait two minutes before you scan. The glasses say so if they are gone.
+- After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
+- When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
+- At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
+- While a model is being downloaded, a question typed on Home that needs the AI tells you to press the button on
+  Home, though the download is already running.
+- When a timer rings over the message "That needs an AI", the line with the touches is missing afterwards. The touches work.
+
+## The apps that come along
+
+- When a connected calendar's address no longer works, **Home By** shows "a sample day" that is not yours, and
+  **Next Meeting** and **My Week** say that no calendar is connected. **Connectors** says what is wrong.
+- "What are my reminders" names only your own reminders, not those an app has set (Promises, Door Run, Paper Kites).
+  They still come while CanUEven runs. After it was closed, open Promises or Door Run once so
+  that it sets them again. Paper Kites does so only when you note or change something in it.
+- Promises: "today at midnight" and "today at 8 in the evening" get no time and no reminder. 今天三点接孩子，不对，四点半接
+  ("pick up the child at three today, no, half past four") reminds you at three.
+- Time Plan: "report from ten to eleven, emails" can put things in the wrong order.
+- Last Time finds a thing by the words it was noted with. After "gave the baby a bottle", "when did I last feed the baby"
+  says "Not noted yet", although it is there. The same with "I took my medicine" and "when did I last take my pills", and
+  with 给宝宝喂奶了 and 上次喂宝宝是什么时候. Ask with the same words, or open the app and look at its list. **Do not go by "Not
+  noted yet" alone before you give a medicine again.**
+- Ready Together: "the potatoes are in" said twice, then a swipe up: it says "Taken back", but they stay started.
+- Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it.
+
 ## Making an app by talking
 
 - While an app is being made, "call it Bird Book" and then "make the number bigger": only the second is kept, and
@@ -108,6 +155,12 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
   second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
+- Timers and lists come back after a reload as long as CanUEven on the computer keeps running. With two pages open at
+  once, or right after "forget everything", look once whether they are there.
+- English and Mandarin in one sentence, as 帮我 cancel 十分钟的 timer, can start a second timer instead of ending the first.
+- A timer cannot be renamed by voice.
+- A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
+- 把第一个计时器关掉 ("turn the first timer off") with one timer and one reminder says there is none, and changes nothing.
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the
   glasses for up to 30 seconds (not tried again).

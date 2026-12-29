@@ -165,6 +165,8 @@ const known = (name) => things.find((t) => meaning(t.name) === meaning(name));
 function understand(text, now) {
   const asks = /^(?:when|how long|(?:did|have) (?:i|we)|what time)\b|什么时候|甚麼時候|什麼時候|几点|幾點|哪天|多久|[吗嗎][？?。]?$/i.test(text.trim());
   if (asks) return { asks, name: tidy(text.replace(/^(?:when (?:did|was the last time|have) (?:i|we)(?: last)?|when was the last time (?:that )?(?:i|we)|how long (?:ago (?:did|have) (?:i|we)|since i|is it since i)|what time did i|(?:did|have) (?:i|we))\s*(?:last|already)?/i, '').replace(/上次|上一次|(?:是)?(?:什么|甚麼|什麼)[时時]候|几点|幾點|哪天|多久(?:[没沒]有?)?|[吗嗎]|是/g, '')) };
+  // "did Tom take the pill" asks, and notes no dose; "did the dishes and fed the cat" tells
+  if (/^(?:(?:did|does)\s+(?:(?!and\b)\S+\s+){1,3}?(?:take|have|give|feed|get|use|eat)|has\s+(?:(?!and\b)\S+\s+){1,3}?(?:taken|had|given|fed|got|gotten|used|eaten))\b/i.test(text)) return { not: true };
   if (/\b(?:didn't|did not|haven't|have not|hasn't|don't|never|forgot|not)\b|[没沒]|忘/i.test(text.replace(/’/g, "'"))) return { not: true };
   const [rest, time] = timeIn(text, now);
   return { name: tidy(rest).replace(/^把(.+?)(打[扫掃]|清理|清洗|[^了])了$/, '$2了$1'), time };       // "把垃圾倒了" is "倒了垃圾"

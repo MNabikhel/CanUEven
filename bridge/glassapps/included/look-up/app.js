@@ -284,6 +284,8 @@ app({
     hour = (t) => g.time(t);
     zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
     place = CITIES.find((c) => c.en === g.load('city')) ?? null; guess = null;
+    const asked = g.load('asked');                          // "where is Jupiter tonight", and then opened
+    if (asked) wanted = Object.entries(PLANET_WORDS).find(([, r]) => r.test(asked))?.[0] ?? '';
     draw(g);
   },
   /** "What can I see in the sky tonight", with no app open. Only once it knows the place. */

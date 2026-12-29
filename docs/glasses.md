@@ -40,8 +40,11 @@ A reminder that you set or remove on the computer is there, or gone, within abou
 
 **When the computer cannot be reached,** the day, your running timers and your list stay on the first screen, with
 "No connection" above them, and a swipe down still opens the first line. A saved reminder for another day does not ring
-then; a timer does. **While no AI is chosen,** they stay there too, with "No AI yet" above them, and a tap still
-listens: timers, lists and the other things that need no AI work as always.
+then; a timer does. **While no AI is chosen,** the first screen is the ordinary one, with "No AI yet" at the top. A tap
+listens, and a swipe down opens the first line there, or your apps: timers, lists, apps and the other things that need no
+AI work as always. What it suggests to say needs none either. Once an AI is chosen on the computer, the screen changes by itself.
+**While LM Studio's server is off** on the computer, it is the same, with "Start LM Studio's server on the computer" at the
+top, until this page has seen the AI working once. If the AI goes away after that, the screen says "Not ready" and why.
 
 **While the microphone is on, the display shows a microphone and "Listening"**, the same in a
 question, a practice, a decision and the interpreter.
@@ -178,7 +181,7 @@ from one card to the next. A long text or a list is swiped through first.
   goes into that field, as always.
 
 **Timers.** A timer runs on while you do other things, takes the display when time is up (while an
-answer is on its way, right after it), and its ring blinks. A swipe up puts a minute on; with one
+answer is on its way, right after it; until then its name stands below), and its ring blinks. A swipe up puts a minute on; with one
 timer a swipe down takes one off, with several it shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
 at most twelve hours ahead. If that would be on another day, or late at night, it sets nothing and
@@ -189,7 +192,9 @@ phone. The phone has to stay unlocked with the page open, so do not rely on a ti
 for anything that matters.
 
 **Lists.** A list, like a timer, lives on the screen it was made on: CanUEven on your phone, or the
-page on your computer. Close or reload that and it is gone, whether or not keeping things is on.
+page on your computer. Timers, today's reminders and lists on the phone are back after you reload the page
+or scan the code again, as long as CanUEven on the computer keeps running; what ran out meanwhile is said, with
+its time. Those on your computer's own page are gone when you close or reload it.
 Only a reminder for another day (or one typed on the computer) is kept, with keeping switched on.
 
 **Taking it back.** Right after a timer, a list, a stopwatch or a count, say "take that back" or "undo"

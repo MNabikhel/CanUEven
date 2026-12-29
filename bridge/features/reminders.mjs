@@ -25,6 +25,7 @@ import { toolOff, offSaid } from './off.mjs';
 export const FILE = 'reminders.json';
 const MOST = 200, LONGEST_LABEL = 120;
 const WAITS_MS = 10 * 60000;               // how long "Set this reminder?" stays good
+const HELD_MS = 60000;                     // so long a reminder waits for its words when the notes file cannot be opened
 const LATE_MS = 90000;                     // due longer ago than this when the page first asks: missed
 
 const plain = (message, status = 500) => Object.assign(new Error(message), { status });
@@ -765,12 +766,15 @@ const reminders = {
     const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
-    if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some(items), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
+    // today's run on the glasses: they are named first, or one of them would seem to be gone. A time of day is a whole
+    // minute: what is left of it comes in seconds, and one too few would say 9:59 for 10:00
+    const todays = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at }; }).sort((a, b) => a.at - b.at);
+    if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some([...todays, ...items]), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };
     if (!asked.all && found.length > 1) return { reply: [say.which, ...some(found)].join('\n') };
     // "all reminders" are today's too: they run on the glasses, and go on the same tap
-    const running = asked.all ? (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => ({ label: t.label, at: now + (t.left ?? t.seconds) * 1000 })) : [];
+    const running = asked.all ? todays : [];
     const all = [...running, ...found], head = all.length > 1 ? say.cancelAll(all.length) : say.cancel, words = some(all).join('\n');
     const today = asked.all && !running.length && ctx.has?.includes('timer') ? [say.stopToday] : [];
     const id = offer({ ids: found.map((i) => i.id) });
@@ -812,13 +816,16 @@ const reminders = {
       const kept = switches(ctx.folder), now = Date.now();
       if (!kept.on) return { due: [], mark: markOf(ctx) };
       const hidden = kept.encryptedOnly && !ctx.encrypted;
-      return { due: readReminders(ctx.folder).filter((i) => i.at <= now).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx) };
+      // another program holds the notes file: a moment later it can be read, and the reminder rings with its words
+      const wait = hidden && kept.unread === 'shut' ? HELD_MS : 0;
+      return { due: readReminders(ctx.folder).filter((i) => i.at <= now - wait).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx) };
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();
       // one that was shown without its words (no encryption) was not read: it waits
       const kept = switches(ctx.folder), unread = kept.encryptedOnly && !ctx.encrypted;
-      const left = unread ? items : items.filter((i) => !(ids.includes(i.id) && i.at <= now));
+      const hidden = Array.isArray(body?.hidden) ? body.hidden : [];
+      const left = unread ? items : items.filter((i) => !(ids.includes(i.id) && !hidden.includes(i.id) && i.at <= now));
       if (left.length !== items.length) write(ctx.folder, left);
       return { ok: true };
     },

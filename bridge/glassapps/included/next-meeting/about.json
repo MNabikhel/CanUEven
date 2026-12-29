@@ -19,19 +19,19 @@
   "hears": {
     "en": [
       {
-        "say": "what (did I note|have I noted|is noted) for my next meeting",
+        "say": "what (did I note|have I noted|is noted) for (my|the) next meeting",
         "ask": true
       },
       {
-        "say": "(what is|what's|what are) my (note|notes) for my next meeting",
+        "say": "(what is|what's|what are) my (note|notes) for (my|the) next meeting",
         "ask": true
       },
       {
-        "say": "read [me] my (note|notes) for my next meeting",
+        "say": "read [me] my (note|notes) for (my|the) next meeting",
         "ask": true
       },
-      "[make|take|add] [a] note for my next meeting [to|that] {text}",
-      "for my next meeting [please] note [that] {text}"
+      "[make|take|add] [a] note for (my|the) next meeting [to|that] {text}",
+      "for (my|the) next meeting [please] note [that] {text}"
     ],
     "zh": [
       {

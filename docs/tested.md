@@ -2,7 +2,7 @@
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
 each part was tried, with what, and what nobody has tried. Most of it was written up for version 0.6.0, on
-December 22 and 23, 2026; what is new in 0.7.0 was added on December 26. Many parts were tried on their own,
+December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29. Many parts were tried on their own,
 before the finished version was put together. The automated checks were run on the finished version.
 
 **What is new in 0.7.0,** and where this page says more:
@@ -15,6 +15,13 @@ before the finished version was put together. The automated checks were run on t
 | [Orders in your own words](#the-assistant-with-a-real-model) | One small real model, 120 sentences the builders had not seen | LM Studio itself, ChatGPT, Claude, more than one spoken sentence |
 | Sentences that now change nothing, saying more while an app is made, "undo" in the chat line | Written sentences with stand-ins | A real voice, a real AI |
 | [Hiding from listeners on the same Wi-Fi](#the-same-wi-fi) | A program that recorded everything, on Linux | A real phone, the real Even app, a review from outside |
+| Timers, lists and today's reminders that come back after a reload or a new scan | The real page and server with a made-up phone; thousands of random courses with slow and lost answers | A real phone that sleeps, a real day |
+| Words and answers that come sooner | Timed with a robot voice on Linux with 4, 2 and 1 processor cores, old and new in turns: 2.6 seconds of speech took about 0.7 / 2.3 / 3.8 seconds. The same words were heard in 139 recordings | Real glasses, a real LM Studio, human voices, a really slow computer |
+| Lists, the time of day and step by step on the glasses | Even's simulator, in English and in Chinese (typed) | Real glasses |
+| Orders to "the timer" and to a named one | 31 orders in English and Chinese with a timer, a reminder, both, two of each and one that has just rung, and about 7,300 practice sentences, old against new; with a stand-in for the AI | A real voice, a real AI |
+| The first steps on Home, "No connection" and "Connected again" | A browser and the glasses' real page, with stand-ins for LM Studio, its download and the phone; parts of it in Even's simulator | Real glasses, a real phone and Wi-Fi, a real LM Studio and a real download, Windows, a Mac |
+| The line at the bottom of the computer's page, what rings or arrives on every screen, and "put that on my computer" | The real page in a browser (Chromium) on Linux, at three widths, in English and in both Chinese scripts, and the real server with stand-ins for the AI, the connected services and the glasses. Two AI helpers tried to break it: a double click, two windows, and questions from the glasses and the computer at the same moment, also with two made-up phones | Real glasses, a real AI, a real connected account, a screen reader, Safari, Windows, a Mac |
+| What is new in the apps that come along | Written sentences and a made-up calendar | Real glasses, a real calendar |
 | [GitHub Copilot](#lm-studio-cloud-services-and-work-iq) | GitHub's real program against a stand-in for GitHub | A real key |
 
 "Stand-in" means a small program that answers the way the real one is documented to. "Simulator" means
@@ -151,6 +158,12 @@ same 40 recordings of people for each line:
 
 Two other models, Moonshine base and Moonshine streaming small, hear only English. They made more mistakes
 than "Hears better" (41% and 35% on the first line), so one model does both languages.
+
+**"Hears better" on older processors.** Up to version 0.6.0 it wrote no word on a computer whose processor
+lacks a feature called VNNI, as many older laptops do. The file has been repaired where it comes from, and CanUEven now
+notices such a model and downloads the repaired one. Tried on one Linux computer with that feature hidden
+from the program: before, no word in 280 recordings; after, 22% of the words wrong in 120 English
+commands and 3% of the characters in 80 Mandarin sentences, about as many as with the feature. No real older laptop was tried.
 
 **Names, measured** with the standard model, which is told the names before it listens. In 31 English
 commands with one of the names in them, mistakes fell from 41% to 33%; in 28 without, they went from 39%

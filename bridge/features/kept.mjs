@@ -616,7 +616,8 @@ export default {
     if (asked.do === 'deleteAll') return { reply: say.allStays };
     if (asked.do === 'keep' || asked.do === 'keepLast') {
       const still = asked.do === 'keepLast';                               // "keep that" again, once it is switched on, means the same answer
-      if (!asked.on) return { reply: say.off, still };
+      // typed at the computer, the switch is one press away: the chat asks for both at once (chat/assistant.mjs)
+      if (!asked.on) return { reply: say.off, still, ...(ctx.desk && !still && [...asked.text].length <= LONGEST ? { tool: { kind: 'kept', do: 'off', text: asked.text } } : {}) };
       let what = { kind: 'said', text: asked.text };
       if (still) {
         if (asked.already) return { reply: say.already, still };
@@ -656,13 +657,13 @@ export default {
       return { ok: true };
     },
     /** A double tap on "Keep this?", also when the tap before it had just been sent. */
-    'POST kept-no': (ctx, { body }) => {
+    'POST kept-no': async (ctx, { body }) => {
       const id = String(body?.id ?? '');
       offers.delete(id);
       if (fixable?.id === id) fixable = null;
       const was = fresh(undo.get(id));                                    // only what was kept just now, not any id
       undo.delete(id);
-      if (!was && readKept(ctx.folder).items.some((i) => i.id === id)) return { ok: false, en: 'It is still kept: that was too long ago. Say "forget that", or delete it under My things.', zh: ctx.script('还留着：时间太久了。请说“忘掉这个”，或在“我的内容”里删除。') };
+      if (!was && readKept(ctx.folder).items.some((i) => i.id === id)) return { ok: false, en: 'It is still kept: that was too long ago. Say "forget that", or delete it under My things.', zh: await ctx.script('还留着：时间太久了。请说“忘掉这个”，或在“我的内容”里删除。') };
       if (was) change(ctx.folder, (kept) => { if (kept.items.some((i) => i.id === id)) kept.items = [...kept.items.filter((i) => i.id !== id), ...was.again]; });
       return { ok: true };
     },
@@ -695,7 +696,11 @@ export default {
       const text = String(body?.text ?? '').trim();
       if (!text) throw plain('Write something first.', 400);
       if ([...text].length > LONGEST) throw plain(`That is too long. ${LONGEST} characters is the most.`, 400);
-      if (!body.id) { add(ctx.folder, { id: crypto.randomBytes(8).toString('hex'), at: Date.now(), kind: 'said', text }); return { ok: true }; }
+      if (!body.id) {
+        const id = crypto.randomBytes(8).toString('hex'); add(ctx.folder, { id, at: Date.now(), kind: 'said', text });
+        if (body.talk === true) meant(id);                                  // kept from the computer's chat: "forget that" is about it
+        return { ok: true };
+      }
       change(ctx.folder, (kept) => {
         const item = kept.items.find((i) => i.id === body.id);
         if (!item) throw plain('That one is not there any more.', 404);

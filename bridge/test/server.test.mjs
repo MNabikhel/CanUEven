@@ -449,6 +449,18 @@ test('a Settings screen left open over an update does not offer the version that
   assert.equal(after['update-get'].hidden, true); assert.equal(after['update-note'].textContent, 'This is the newest version.');
 });
 
+test('a download of a new version that fails says why at once, and can be started again', async () => {
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), code = panel.slice(panel.indexOf('function drawUpdate('), panel.indexOf("$('update-check').addEventListener"));
+  const page = {}, $ = (id) => (page[id] ??= {}), WHY = 'GitHub could not be reached. Check your internet connection.';
+  let fail, tick;
+  const update = new Function('$', 'note', 'call', 'post', 'setInterval', 'clearInterval', `let upd = { version: '9.9.8' }, found = { latest: '9.9.9', newer: true }, updDoing = '', updError = ''; ${code}; return updateStep;`)(
+    $, (id, text) => { $(id).textContent = text; }, async () => ({ version: '9.9.8', busy: true, count: { done: 272, total: 455 } }), () => new Promise((_, no) => { fail = no; }), (f) => { tick = f; return 1; }, () => {});
+  const over = update('download'); await tick();
+  assert.match(page['update-note'].textContent, /272 of 455/); assert.equal(page['update-get'].disabled, true);
+  fail(new Error(WHY)); await over;
+  assert.equal(page['update-note'].textContent, WHY); assert.equal(page['update-get'].disabled, false); assert.equal(page['update-check'].disabled, false);
+});
+
 test("Home's standing notes are shown without being read out each time the screen opens", async () => {
   // drawCode, refreshPc and note() run against a small stand-in for the page, as the screen opens
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
@@ -557,8 +569,9 @@ test('show thinking: the reply arrives live, thinking first, and the final answe
   assert.match(r.headers['content-type'], /ndjson/);
   const events = lines(r.text);
   assert.deepEqual(events[0], { heard: 'capital of France?' });
-  assert.deepEqual(events[1], { thinking: 'The user asks about France.' });
-  assert.deepEqual(events[2], { answer: 'Par' });
+  assert.deepEqual(events[1], { question: true }, 'no order: nothing is done for it, so it may be asked again when the answer is lost');
+  assert.deepEqual(events[2], { thinking: 'The user asks about France.' });
+  assert.deepEqual(events[3], { answer: 'Par' });
   assert.deepEqual(events.at(-1), { done: true, heard: 'capital of France?', reply: 'Paris.' });
   assert.equal(lm.requests[0].stream, true);
   // the next question's history holds the answer only
@@ -592,11 +605,16 @@ test('an answer cut off by the length limit ends with "...", so it is not taken 
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
+test('an order is not said to be a plain question: its answer may be lost, and it may have been done', async () => {
+  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'set a timer for ten minutes' }) });
+  const events = lines(r.text); assert.equal(events.at(-1).tool?.kind, 'timer', r.text); assert.ok(events.every((e) => !e.question), r.text);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
 test('show thinking still works with a model server that cannot stream', async () => {
   lm.ignoreStream = true; lm.reply = { content: 'Four.' };
   const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'after three?' }) });
   lm.ignoreStream = false;
-  assert.deepEqual(lines(r.text), [{ heard: 'after three?' }, { done: true, heard: 'after three?', reply: 'Four.' }]);
+  assert.deepEqual(lines(r.text), [{ heard: 'after three?' }, { question: true }, { done: true, heard: 'after three?', reply: 'Four.' }]);
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 

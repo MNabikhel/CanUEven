@@ -90,17 +90,17 @@ export function markPlaces(doc = document) {
 }
 
 /** page: $(id), go(name), openTool(tool), inSight() (is the display in sight on this screen?), trying() (is this Home with something to try and no AI?), free() (is the display in sight while no AI is chosen?), needsAi() (a question asked for one), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
- *  go to a cloud service?). Answers the chat, or throws: then the page stays as it is without one. */
+ *  go to a cloud service?), quiet() (stops what rings on the display). Answers the chat, or throws: then the page stays as it is without one. */
 /** What "Do this" under a line does. done(entry): the computer did it; the page puts its own glasses right. */
 export const makeConfirm = ({ post, language, done = async () => {} }) => async (entry) => {
   const connect = entry.kind === 'connect', lang = language();
   const r = await post(`do/${connect ? 'connect-yes' : entry.kind === 'reminders' ? 'reminders-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });
   if (r.again) return { again: r.again };
-  if (r.ok !== false && entry.kind === 'reminders') await done(entry);                  // "Done." only when it is
+  if (r.ok !== false && ['reminders', 'kept'].includes(entry.kind)) await done(entry);                  // "Done." only when it is
   // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done
   return r.ok !== false || { why: (lang === 'en' ? r.en : r.zh) ?? '', unsure: r.unsure === true };
 };
-export function mountChat({ $, go, openTool, inSight = () => false, trying = () => false, free = () => false, needsAi = () => {}, cleared = () => {}, held, post, changed, way, answered, confirmed }) {
+export function mountChat({ $, go, openTool, inSight = () => false, trying = () => false, free = () => false, needsAi = () => {}, cleared = () => {}, held, post, changed, way, answered, confirmed, quiet = () => {} }) {
   const screen = () => ['home', 'try', 'apps', 'things', 'connectors', 'settings'].find((id) => !$(id).hidden) ?? 'home';
   const at = () => {
     markPlaces();
@@ -126,9 +126,27 @@ export function mountChat({ $, go, openTool, inSight = () => false, trying = () 
     confirm: makeConfirm({ post, language: pageLanguage, done: confirmed }),
     changed,
   });
+  // What rings, or a text that came, while its place is not in sight: one line above the field, what rings first. The tab's
+  // title gets a dot meanwhile, and never the words: titles are kept in the browser's history.
+  const title = document.title, came = { rings: '', seen: true, texts: 0 };
+  let said = '';
+  // the page is scrolled past the chat's height: measured first, or the height of the open conversation still counts
+  const fit = () => document.documentElement.style.setProperty('--chat-h', `${host.offsetHeight}px`);
+  const showText = () => { go('home'); fit(); const card = $('desk').querySelector('h2'); card?.focus(); };
+  const news = (more) => {
+    Object.assign(came, more);
+    const { rings, seen, texts } = came, line = rings && !seen ? rings : texts ? `${texts}` : '';
+    const dot = line || (rings && document.hidden) ? `● ${title}` : title;
+    if (document.title !== dot) document.title = dot;
+    if (line === said) return;
+    said = line;
+    chat.news(!line ? null : line === rings
+      ? { words: (t) => [rings, t('ok')], press: quiet }
+      : { words: (t) => [texts > 1 ? t('textsCame').replace('{n}', texts) : t('textCame'), t('showIt')], press: showText, leaves: true });
+  };
   document.body.classList.add('has-chat');
   // the bar that saves Settings sticks above the chat, not behind it
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => document.documentElement.style.setProperty('--chat-h', `${host.offsetHeight}px`)).observe(host);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(host);
   addEventListener('page-language', () => chat.look());
-  return { ...chat, screen: () => { chat.look(); } };
+  return { ...chat, news, screen: () => { chat.look(); } };
 }

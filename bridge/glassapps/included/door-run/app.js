@@ -9,8 +9,8 @@ const EN = {
   leave: 'Leave {t}', first: 'First: {a}, {m} min', now: '{m} min, leave {t}', spare: 'min to spare', late: 'min late', level: 'right on time', longSpare: 'to spare', longLate: 'late', longEarly: 'early',
   span: '{h} h {m} min', hoursOnly: '{h} h', minute: '1 minute', minutes: '{m} minutes',
   won: 'Ghost beaten!', lost: 'Your ghost won', even: 'Dead heat!', out: 'Out {a}, due {b}', early: 'min early', change: 'Other steps?', newTime: 'Tap to say a new time',
-  home: 'Leave at {t}', remind: 'Time to leave. Out of the door!', saySpare: 'Leaving at {t}: {m} to spare', sayLate: 'Leaving at {t}: {m} late', sayDone: 'You are out of the door',
-  keysAsk: 'Tap: talk   Swipe: other steps', keysAgain: 'Tap: go   Swipe: other steps', keysFirst: 'Tap: done   Up: stop   Down: change', keysRun: 'Tap: done   Up: back   Down: change', keysChange: 'Tap: new time   Up: keep   Down: next', keysDone: 'Tap: new run   Up: back',
+  home: 'Leave at {t}', remind: 'Time to leave. Out of the door!', begin: 'Start now: {a}. You leave at {t}.', saySpare: 'Leaving at {t}: {m} to spare', sayLate: 'Leaving at {t}: {m} late', sayDone: 'You are out of the door',
+  keysAsk: 'Tap: talk   Swipe: other steps', keysAgain: 'Tap: go   Swipe: other steps', keysFirst: 'Tap: done   Up: stop   Down: change', keysRun: 'Tap: done   Up: back   Down: change', keysChange: 'Tap: new time   Up: keep   Down: next', keysDone: 'Tap: new run   Up: back', keysStopped: 'Tap: go on   Swipe: new run',
   words: '{n} {u}', wNow: 'Now: {a}',
 };
 const ZH = {
@@ -21,8 +21,8 @@ const ZH = {
   leave: '{t}出门', first: '先{a}，{m}分钟', now: '{m}分钟，{t}出门', spare: '分钟富余', late: '分钟，晚了', level: '刚刚好', longSpare: '富余', longLate: '晚了', longEarly: '提早',
   span: '{h}小时{m}分', hoursOnly: '{h}小时', minute: '1分钟', minutes: '{m}分钟',
   won: '你赢了影子！', lost: '影子先到了', even: '打成平手！', out: '{a}出门，原定{b}', early: '分钟，提早', change: '换一套步骤？', newTime: '轻点说新的时间',
-  home: '{t}出门', remind: '该出门了！', saySpare: '{t}出门，还富余{m}', sayLate: '{t}出门，晚了{m}', sayDone: '你已经出门了',
-  keysAsk: '轻点：说话   滑动：换步骤', keysAgain: '轻点：出发   滑动：换步骤', keysFirst: '轻点：完成   上滑：停止   下滑：修改', keysRun: '轻点：完成   上滑：撤回   下滑：修改', keysChange: '轻点：新时间   上滑：确定   下滑：下一套', keysDone: '轻点：再来   上滑：撤回',
+  home: '{t}出门', remind: '该出门了！', begin: '现在开始：{a}。{t}出门。', saySpare: '{t}出门，还富余{m}', sayLate: '{t}出门，晚了{m}', sayDone: '你已经出门了',
+  keysAsk: '轻点：说话   滑动：换步骤', keysAgain: '轻点：出发   滑动：换步骤', keysFirst: '轻点：完成   上滑：停止   下滑：修改', keysRun: '轻点：完成   上滑：撤回   下滑：修改', keysChange: '轻点：新时间   上滑：确定   下滑：下一套', keysDone: '轻点：再来   上滑：撤回', keysStopped: '轻点：继续   滑动：重新开始',
   words: '{n}{u}', wNow: '现在：{a}',
 };
 // usual minutes of each step
@@ -204,7 +204,7 @@ function road({ mins, done, at, behind, open, won, names, from }) {
   return shapes;
 }
 
-let w, state, view = 'main', pick = 0, note = '', busy = false, drawn = '', hop = null;
+let w, state, view = 'main', pick = 0, note = '', busy = false, drawn = '', hop = null, gone = null; // gone: the run just stopped, one touch brings it back
 const HOP = 2500; // how long the jump is shown
 const zh = (g) => g.lang !== 'en';
 // Chinese screens use the 24-hour clock: "AM" and "PM" are not Chinese words
@@ -228,14 +228,14 @@ function screen(g) {
     bottom: w.keysChange, words: `${w.change} ${w.sets[pick]}\n${note || w.newTime}` };
   }
   if (!run) {
-    const set = state.set, mins = MINUTES[set], last = offer(g), example = !last && !note;
+    const set = state.set, mins = MINUTES[set], last = offer(g), example = !last && !note, back = gone && fill(w.again, { t: clock(g, gone.leave) });
     const title = note ? note : last ? fill(w.again, { t: clock(g, last) }) : w.ask, line = note ? `${w.retry} ${w.like}` : last ? w.ask : w.like;
     const shapes = [
-      { text: title, at: [16, 34], size: 36, bold: true, room: 544 }, { text: note === w.stopped ? w.like : line, at: [16, 74], size: 20, room: 544 },
+      { text: title, at: [16, 34], size: 36, bold: true, room: 544 }, { text: back || line, at: [16, 74], size: 20, room: 544 },
       { text: fill(w.summary, { s: w.sets[set], n: mins.length, m: sum(mins) }), at: [16, 106], size: 20, light: 4 },
       ...road({ mins, done: 2, at: (mins[0] + mins[1]) / sum(mins), behind: mins[0] / sum(mins) * 0.6, open: false, names: { you: w.you, ghost: w.ghost } })];
     if (example) shapes.push({ text: w.example, at: [560, 76], size: 20, light: 4, align: 'right' });
-    return { shapes, bottom: last ? w.keysAgain : w.keysAsk, words: `${title}\n${note === w.stopped ? w.like : line}\n${w.sets[set]}` };
+    return { shapes, bottom: back ? w.keysStopped : last && !note ? w.keysAgain : w.keysAsk, words: `${title}\n${back || line}\n${w.sets[set]}` };
   }
   const r = race(run, now), mins = MINUTES[run.set], { n, u, long } = amount(r.slack, r.out);
   const head = r.out ? (r.slack > 0 ? w.won : r.slack < 0 ? w.lost : w.even) : r.done ? w.steps[run.set][r.done] : fill(w.leave, { t: clock(g, run.leave) });
@@ -261,11 +261,13 @@ function draw(g) {
   if (key === drawn) return;
   drawn = key; g.draw(picture);
 }
-/** The line on the first screen and the reminder at leaving time. */
+/** The line on the first screen, the reminder at leaving time, and before the first step the one to begin: at leaving time it is too late for that. */
 function tell(g) {
   const run = state.run, on = run && run.taps.length < MINUTES[run.set].length && run.leave > ms(g);
   g.remind(null);
   if (!on) return g.home(null);
+  const first = run.leave - sum(MINUTES[run.set]) * MIN;
+  if (!run.taps.length && first > ms(g) + MIN) g.remind(first, fill(w.begin, { a: w.steps[run.set][0], t: clock(g, run.leave) }));
   g.remind(run.leave, w.remind);
   g.home(fill(w.home, { t: clock(g, run.leave) }), run.leave);
 }
@@ -275,12 +277,12 @@ function begin(g, leave) {
   const same = old && old.set === state.set && old.taps.length < MINUTES[old.set].length;
   state.run = { set: state.set, leave, from: same ? old.from : ms(g), taps: same ? old.taps : [] };
   state.last = { at: d.getHours() * 60 + d.getMinutes(), day: '' };
-  view = 'main'; note = ''; hop = null;
+  view = 'main'; note = ''; hop = gone = null;
   g.save('state', state); tell(g);
 }
 function stop(g) {
   if (state.last) state.last.day = '';
-  state.run = null; view = 'main'; note = w.stopped;
+  gone = state.run; state.run = null; view = 'main'; note = w.stopped;
   g.save('state', state); tell(g);
 }
 const named = (text) => NAMES.findIndex((name) => name.test(String(text).toLowerCase()));
@@ -296,30 +298,31 @@ async function listen(g) {
   else if (state.run) state.set = view === 'change' ? pick : state.run.set;
   if (leave) { begin(g, leave); return draw(g); }
   // a set named alone changes the steps
-  if (set >= 0) { if (state.run && state.run.set !== set) { state.run.set = set; state.run.taps = []; } pick = set; note = ''; g.save('state', state); return draw(g); }
+  if (set >= 0) { if (state.run && state.run.set !== set) { state.run.set = set; state.run.taps = []; } pick = set; note = ''; g.save('state', state); if (state.run) tell(g); return draw(g); }
   note = w.what; draw(g);
 }
 function choose(g, by) {
+  if (gone) { gone = null; note = ''; if (state.last) state.last.day = dayOf(ms(g)); g.save('state', state); return draw(g); } // not that time again: another can be said
   state.set = (state.set + by + MINUTES.length) % MINUTES.length; note = '';
   g.save('state', state); draw(g);
 }
 
 app({
   start(g) {
-    w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; busy = false; drawn = ''; hop = null;
+    w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; busy = false; drawn = ''; hop = gone = null;
     draw(g);
     if (state.run) tell(g);
   },
   tap(g) {
     if (busy) return;
+    if (gone) { state.run = gone; gone = null; note = ''; g.save('state', state); tell(g); return draw(g); }
     const run = state.run;
     if (view === 'change' || (!run && (note || !offer(g)))) return listen(g);
     if (!run) { begin(g, offer(g)); return draw(g); }
     if (run.taps.length === MINUTES[run.set].length) { state.run = null; note = ''; state.last && (state.last.day = dayOf(ms(g))); g.save('state', state); return draw(g); }
     hop = { from: race(run, ms(g)).you, until: ms(g) + HOP };
     run.taps.push(ms(g)); g.save('state', state);
-    if (run.taps.length === MINUTES[run.set].length) tell(g);
-    draw(g);
+    tell(g); draw(g);
   },
   up(g) {
     if (busy) return;
@@ -347,7 +350,7 @@ app({
     draw(g);
   },
   said(g, words, found) {
-    w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; drawn = ''; hop = null;
+    w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; drawn = ''; hop = gone = null;
     if (!found.ask) {
       const t = readTime(found.text ?? ''), leave = t && moment(t, ms(g));
       if (!leave) return false; // not a time of day: not mine

@@ -11,11 +11,20 @@ This is a beta: nobody has used it on real glasses yet.
 may still seem to work, but until a phone has scanned the new one, people on the same Wi-Fi can read along as
 before. Once one phone has, codes from before stop working.
 
-**Finish what runs on the phone first.** Its timers, its lists and its reminders for today end with the new scan.
+**Finish what runs on the phone first.** Its timers, its lists and its reminders for today end with this one scan.
 Reminders for another day stay, if you had saved them under **My things**.
 
 - **Your day at a glance.** With reminders today, the glasses' first screen shows what is next and how long
   you have.
+- **Timers, lists and today's reminders come back** when the page on your phone is loaded again or you scan the
+  code again. Your computer remembers them while CanUEven runs, for about a day. They are in no file, and
+  "forget everything" takes them away. While the page is closed nothing rings: what ran out meanwhile is told to you
+  afterwards.
+- **Quicker.** Your words appear about half a second sooner after you tap, on a slow computer a second or more. The
+  first sentence of an answer comes sooner too, and CanUEven and the AI are ready sooner after a start. It keeps
+  about 0.15 GB more memory in use.
+- **Calmer to look at.** The time looks the same on every screen, and a list no longer goes empty for a moment when you
+  tick a line or move through it.
 - **Take it along.** Copy a door code, an address or a list and press Ctrl+V on Home (Cmd+V on a Mac). It is
   on your glasses, until midnight at the latest. Home offers this once an AI is chosen and your glasses are connected.
 - **Ordinary words do more.** For example "two more minutes on the stew", "move the call mum reminder to
@@ -35,7 +44,32 @@ Reminders for another day stay, if you had saved them under **My things**.
   AI, unless you [switch that off at GitHub](docs/guide.md#use-github-copilot-instead-cloud).
 - **Try it first.** Until you choose an AI, Home shows what the glasses show, with three sentences to
   press. They need no glasses, no account and no AI.
+- **The line at the bottom of the computer's page leads on.** Ask it to remember something and "Keep it" is right there.
+  Say "connect my Outlook calendar" and Outlook's steps open. Say "forget my locker" and My things opens, where you
+  delete it yourself. Typing "yes" never keeps or deletes anything: that takes a press.
+- **You see what rings on every screen of the computer's page.** A timer, a reminder or a text you sent from the glasses
+  stands in one line above that field, with a button; in a very low window scroll down for it. The browser tab gets a
+  dot, never the words.
+- **"Put that on my computer" means the answer on your glasses,** also when you asked something else on the computer
+  meanwhile.
 - **"Undo" in the chat line** on the computer takes back the timer or list change you just made there.
+- **The first steps are clearer.** Home shows the one-time sign-in at Even as the first step, and the phone's code while
+  the AI is still being downloaded. Before an AI is chosen, the glasses show what works already, such as timers and lists, and
+  say so when an AI is ready; Home says when they are connected. With LM Studio's server off, they say what to start. With no
+  model in LM Studio, Home asks for one and uses it as soon as it is there.
+- **"No connection" goes away by itself** when the computer is back. When a line broke, the glasses say whether
+  something may have been done already, so that you look before you say it again.
+- **Repaired: "make the pasta timer two minutes shorter" started a second timer.** Now it changes the first one. "The
+  timer" is never a reminder: with only a reminder there, CanUEven says so and the reminder stays.
+- **Better answers from the apps that come along.** Next Meeting shows your note just before the meeting, Door Run says
+  when to begin, Fair Split shares a cost for some between those only, and Time Plan puts a call at half past nine at half
+  past nine. Last Time no longer notes a dose when you only ask "did Tom take the pill".
+- **"Hears better" works on older computers too.** On many of them it heard nothing at all, although CanUEven said it was
+  ready. If yours is one of them, the speech model is downloaded once more by itself (243 MB).
+- **"Ask again" works on the computer** when the AI did not fit into its memory before.
+- **"Hears better"** also answers sooner, and its licence is quoted with the note its maker added on 24 December.
+- **Repaired: reminders could wait or get lost.** One that was due could wait for hours behind an open message, and a double
+  tap meant for the screen before could put it away. Two in the same minute now take turns until you tap.
 - **Repaired: a reminder could lose its time.** With a reminder set for today, a sentence about something else ("I've
   put the wash on, it's an hour and ten") could turn it into a timer. Now it changes nothing.
 - **Repaired: a timer or reminder could be missed.** After you removed a paused timer with a double tap, the

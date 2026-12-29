@@ -118,19 +118,29 @@ function dayIn(said, now) {
   }
   return [text, 0, since];
 }
+/** "by Friday, no, by Wednesday": the day that was taken back goes, with the word that took it back. Only when nothing but a day comes after it. */
+const MEND = /^(.+?)[\s,，.。]*(?:\b(?:no|sorry|wait(?! (?:for|until|till))|i mean(?:t)?)\b[\s,.]+(?:(?:sorry|wait|i mean(?:t)?)\b[\s,.]+)?|(?:不对|不對|说错了|說錯了|不,|不，|不是,|不是，)[\s,，。]*)(.+)$/i;
+function mended(text, now) {
+  const m = MEND.exec(text); if (!m) return text;
+  const next = mended(m[2], now).replace(/^(?:应该|應該)?是/, ''), [head, had] = dayIn(m[1], now), [left, day] = dayIn(next, now);
+  return had && day && !left.replace(/[\s,，.。!！]|please/gi, '') ? `${head.trim()} ${next}` : text;
+}
 const trim = (s) => s.replace(/\s+/g, ' ').replace(/^[\s,，.。:：!！]+|[\s,，.。:：!！?？]+$/g, '');
 const cap = (s) => s.replace(/^[a-z]/, (c) => c.toUpperCase());
 const nameOf = (s) => cap(trim(s).replace(/^(?:um |so |and |the |my |our )+/i, '').replace(/(?:\s+(?:has|have|just|finally|also|already|still))+$/i, '').replace(/(?<=.)(?:(?:已经|已經|刚刚|剛剛|刚|剛|终于|終於|还|還|也)\s*)+$/, '')).slice(0, 24);
 // "Sam no longer owes me", "if Sam owes me": nothing to chase
 const UNSURE = /\b(?:not|no longer|never|if|whether|does|did|do|maybe|think|wonder)\b|n['’]t\b|[不没沒]|如果|要是|是否/i;
-const thingOf = (s) => { let t = trim(s), was; do { was = t; t = trim(t.replace(/^(?:the|a|an|that|this|my|his|her|their|some)\s+/i, '').replace(/\s+(?:back|please|soon|still|yet)$/i, '').replace(/^(?:一份|一个|一個|那个|那個|那份|这个|這個|的)/, '').replace(/了$/, '')); } while (t !== was); return t.slice(0, 80); };
+const thingOf = (s) => { let t = trim(s), was; do { was = t; t = trim(t.replace(/^(?:the|a|an|that|this|my|his|her|their|some|back(?= (?:the|an?|my|his|her|our|some|\d)))\s+/i, '').replace(/\s+(?:back|please|soon|still|yet)$/i, '').replace(/^(?:一份|一个|一個|那个|那個|那份|这个|這個|我的|的)/, '').replace(/了$/, '')); } while (t !== was); return t.slice(0, 80); };
 // not a person one can chase: a question, "he", "nobody"
 const NOBODY = /^(?:who|what|which|how|when|why|nobody|no one|noone|everyone|everybody|someone|somebody|anyone|you|he|she|it|they|we|i|that|this|life|the world|world)\b|[谁誰我你他她它]|什么|甚麼|什麼|没人|沒人|大家/i;
 const NOTHING = /^(?:nothing|anything|an? (?:hour|minute|while|bit)|\d+ (?:hours?|minutes?)|ages|long)\b|^(?:什么|甚麼|什麼|很久)/i;
-// [what it looks like, who, what, 'in' when it says the thing has come]
+// [what it looks like, who, what, 'in' when it says the thing has come, 'lent' when it went to them]
 const FORMS = [
   [/^(.{1,30}?) (?:sent|gave|brought|delivered|returned|paid)(?: me)? (.+)$/i, 1, 2, 'in'], [/^i(?:'ve| have)? (?:got|received) (.+?) from (.+)$/i, 2, 1, 'in'],
   [/^(.{1,8}?)把(.+?)(?:给|給|发给|發給|发|發|寄给|寄給|交给|交給|还给|還給)我了/, 1, 2, 'in'], [/^(?:我)?收到了?(.{1,8}?)的(.+?)了?$/, 1, 2, 'in'],
+  [/^i(?:'ve| have)?(?: just)? (?:lent|loaned) (my .+|(?:the|an?|our|some|\d+) .+) to (.{1,30})$/i, 2, 1, 'lent'], [/^[Ii](?:'ve| have)?(?: just)? (?:lent|loaned) ((?!(?:out|him|her|them|it|you|my|the|an?|our|some)\b)(?:\p{Lu}[\p{L}'-]*|[\p{L}'-]+(?= (?:my|the|an?|our|some|\d+) ))|my [\p{L}'-]+(?= (?:my|the|an?|our|some|\d+) )) (.+)$/u, 1, 2, 'lent'],
+  [/^(.{1,30}?) borrowed (my .+?|.+(?= from me$))(?: from me)?$/i, 1, 2, 'lent'], [/^(.{1,30}?) (?:still )?has (?:still )?(?:got )?(my .+)$/i, 1, 2, 'lent'],
+  [/^我(?:刚刚|剛剛|刚|剛)?把(.+?)借(?:给|給)了?([^，,]{1,8}?)了?(?:[，,]?\s*(?:要)?[还還](?:给我|給我|我)?)?$/, 2, 1, 'lent'], [/^我(?:刚刚|剛剛|刚|剛)?借(?:给|給)了?(.{1,8}?)((?:我的|[一两兩三四五六七八九十\d]).+?)了?(?:[，,]?\s*(?:要)?[还還](?:给我|給我|我)?)?$/, 1, 2, 'lent'], [/^(.{1,8}?)借(?:走了?我的?|走了|了我的?)(.+?)(?:[，,]?\s*(?:要)?[还還](?:给我|給我|我)?)?$/, 1, 2, 'lent'],
   [/^(.{1,30}?) (?:still )?owes me (.+)$/i, 1, 2], [/^(.{1,30}?) (?:has )?promised (?:me |to send (?:me )?)(.+)$/i, 1, 2], [/^(.{1,30}?) (?:will|is going to|should|has to|needs to) (?:send|give|bring|get) (?:me )?(.+)$/i, 1, 2],
   [/^(?:i am |i'm )?(?:still )?waiting (?:on|for) (.{1,30}?) (?:for|to send(?: me)?) (.+)$/i, 1, 2], [/^(?:i am |i'm )?(?:still )?waiting (?:on|for) (.+?) from (.+)$/i, 2, 1], [/^(.+?) from (.{1,30}?)$/i, 2, 1],
   [/^(.{1,8}?)(?:还|還)?欠(?:着|著)?我(.+)$/, 1, 2], [/^(.{1,8}?)(?:答应|答應)(?:了)?(?:给|給)我(.+)$/, 1, 2], [/^(.{1,8}?)(?:会|會|要)?(?:给|給|发给|發給|发|發|寄给|寄給|交给|交給|还给|還給)我(.+)$/, 1, 2], [/^(?:我)?(?:还|還)?在?等(.{1,8}?)的(.+)$/, 1, 2],
@@ -139,12 +149,14 @@ const FORMS = [
 /** { name, what, due, since, in }, or null when who and what cannot be told. */
 function understand(text, now) {
   const clean = trim(String(text).replace(/["“”「」]/g, '').replace(/[’‘]/g, "'"));
-  const [rest, due, since] = dayIn(clean, now), s = trim(rest).replace(/(?:应该|應該)(?=会|會|要|给|給)/, '');
+  const [rest, said, since] = dayIn(mended(clean, now), now), s = trim(rest).replace(/(?:应该|應該)(?=会|會|要|给|給)/, '');
   for (const [form, who, thing, came] of FORMS) {
     const m = form.exec(s);
     if (!m) continue;
     const name = nameOf(m[who].replace(/(?:应该|應該)$/, '')), what = thingOf(m[thing]);
-    if (!name || !what || NOBODY.test(name) || UNSURE.test(name) || NOTHING.test(trim(m[thing])) || /^(?:what|how much)\b|[吗嗎么麼]$/i.test(what)) return null;
+    if (!name || !what || NOBODY.test(name) || /借$/.test(name) || UNSURE.test(name) || NOTHING.test(trim(m[thing])) || /^(?:what|how much)\b|[吗嗎么麼]$/i.test(what)) return null;
+    // "I lent Anna a book today" says when it went, not when it is due
+    const due = came === 'lent' && !/\b(?:by|until|before|due)\b|前|[还還]/i.test(clean) ? 0 : said;
     return { name, what, due, since, in: came === 'in' };
   }
   return null;
@@ -298,7 +310,7 @@ function draw(g) {
   if (!kites.length) {
     const demo = w.demo.map(([name, what], i) => ({ name, what, look: i, made: plus(now, [-3, -1, -5, 0][i]), due: i ? 0 : plus(now, -1) }));
     const { shapes } = sky(demo, null, now);
-    return put(g, { words: `${w.title}\n${w.sayLike}\n${w.eg}`, bottom: w.keysEmpty }, [...shapes, T(w.example, 82, 236, 20, { light: 9, bold: true }), T(w.sayLike, 560, 206, 24, { align: 'right', bold: true }), T(w.eg, 560, 236, 20, { align: 'right', light: 11, room: 470 })]);
+    return put(g, { words: `${w.title}\n${w.sayLike}\n${w.eg}`, bottom: w.keysEmpty }, [...shapes, T(w.example, 560, 20, 20, { align: 'right', light: 9, bold: true }), T(w.sayLike, 560, 206, 24, { align: 'right', bold: true }), T(w.eg, 560, 236, 20, { align: 'right', light: 11, room: 470 })]);
   }
   const chosen = at >= 0 ? list[at] : null, lead = chosen ?? list[0], { shapes } = sky(list, chosen, now), hidden = kites.length - Math.min(kites.length, SHOWN);
   const head = chosen ? chosen.name : say(w.chase, { n: list[0].name }), told = `${cut(lead.what, 22)}, ${when(lead, now)}`;
