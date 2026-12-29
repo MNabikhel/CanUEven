@@ -3,7 +3,7 @@
 // first word to its last: "what do I have" is one, "what do I have to pay" is not. Then it is said again in the plain
 // words of features/connect.mjs, which looks after Work IQ and after no calendar being there. For a sentence without
 // "meeting" or "calendar" in it these are words that connect.mjs leaves to the model when none is connected.
-import { WHEN, ZH_WHEN, daysOf, calendarDay } from '../features/connect.mjs';
+import { WHEN, ZH_WHEN, daysOf } from '../features/connect.mjs';
 
 const words = (list) => `(?:${list.join('|')})`;
 // a correction between two days: the later one is meant
@@ -82,9 +82,9 @@ function theDay(s, days) {
   return days[0].when;
 }
 /** "The day after" and "in the evening", said after an answer about a day; '' when it is neither. */
-function besides(s, zh) {
+function besides(s, zh, was = '') {
   const part = zh ? s.match(/^(?:那|那么|和|那天)*(早上|上午|中午|下午|晚上)呢?$/u)?.[1] : s.match(new RegExp(`^(?:(?:and|what about|how about|then) )*(?:(?:in|at) )?(?:the |that )?(${PART})$`))?.[1];
-  const was = calendarDay(), { from, days } = daysOf(was) ?? { days: 1 }, one = days === 1;
+  const { from, days } = daysOf(was) ?? { days: 1 }, one = days === 1;
   if (part && one) { const day = was.replace(new RegExp(` ${PART}$|(?:早上|上午|中午|下午|晚上)$`, 'u'), '').replace(/^(?:tonight|this \w+|今晚)$/, ''); return zh ? `${day || '今天'}${part}` : `${day || 'today'}`.replace(/^(?:later )?today$/, 'this') + ` ${PARTS[part]}`; }
   if (!zh && /^(?:(?:and|what about|how about|then) )*the (?:following week|week after(?: that)?)$/.test(s)) return /next week/.test(was) ? 'the week after next' : 'next week';
   if (!(zh ? /^(?:那)?(?:再)?(?:后一|后面一|下一|第二|之后一|再后一)天呢?$/u : /^(?:(?:and|what about|how about|then|on) )*(?:the )?(?:day after(?: that)?|next day|following day)$/).test(s) || !one) return '';
@@ -100,7 +100,7 @@ function english(said, now) {
   for (const [from, to] of PLAIN) t = t.replace(from, to);
   const clock = t.search(CLOCK) >= 0;
   t = t.replace(CLOCK, ' ').replace(/ {2,}/g, ' ').trim();
-  if (now.calendar) { const when = besides(t.replace(/[,.;!?]/g, ''), false); if (when) return asDay(when, true); }
+  if (now.calendar || now.day) { const when = besides(t.replace(/[,.;!?]/g, ''), false, now.day); if (when) return asDay(when, now.calendar); }
   let { s, days } = daysIn(t), when = theDay(t, days);
   const same = t.match(new RegExp(`\\bthat (${PART})\\b`));
   if (when && same && daysOf(when)?.days === 1 && !new RegExp(PART).test(when)) when += ` ${PARTS[same[1]]}`;
@@ -172,7 +172,7 @@ function mandarin(said, now) {
   if (/还有多久.{0,3}(?:开会|有会)$/u.test(t)) return { say: '我的下一个安排是什么时候？' };
   if (/我/u.test(t) && !new RegExp(ZH_WHEN, 'u').test(t)) t = t.replace(/(?:早上|上午|中午|下午|晚上)/u, '今天$&');         // "我下午有空吗"
   const plainEnd = t.replace(/[，,。.！!？?、；;：:]+/gu, '');
-  if (now.calendar) { const when = besides(plainEnd, true); if (when) return { say: `我${when}有什么安排？` }; }
+  if (now.calendar || now.day) { const when = besides(plainEnd, true, now.day); if (when) return { say: `我${when}有什么${now.calendar ? '安排' : '事'}？` }; }
   const days = [], s = t.replace(ZH_DAYS, (m, when, at) => { days.push({ when, at, to: at + m.length }); return '@'; }), when = theDay(t, days);
   const sure = /日程|日历|行程|安排|会议|开会|预约|约会/u.test(t), day = (clear) => (daysOf(when) ? { say: `我${when}有什么${clear ? '安排' : '事'}？` } : null);
   const mine = /[我咱俺]/u.test(s), yours = /你/u.test(s) && !mine, asks = /[？?]\s*$/u.test(said.raw) || /看|查/u.test(s);

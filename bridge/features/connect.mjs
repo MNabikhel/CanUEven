@@ -389,8 +389,9 @@ export function dayName(day, zh, now = Date.now()) {
 let followable = 0, shownDay = '', ownAt = 0;           // ownAt: when it was answered from the reminders alone, with no calendar there
 /** Was the last answer about the calendar? Then "and tomorrow?" is too. */
 export const calendarOpen = () => Date.now() - followable < FOLLOW_MS;
-/** The day (or days) that answer was about, as it was said: "and in the evening?" is about that one. '' for today or the next appointment. */
-export const calendarDay = () => (calendarOpen() ? shownDay : '');
+/** The day (or days) that answer was about, as it was said: "and in the evening?" is about that one, also when the reminders
+ *  alone answered. '' for today or the next appointment. */
+export const calendarDay = () => (Date.now() - Math.max(followable, ownAt) < FOLLOW_MS ? shownDay : '');
 /** Everything with a calendar in it: the owner's own, or, with none of those, the made-up one. */
 export const calendars = (c) => { const all = c.find('calendar'), own = all.filter((x) => x.kind !== 'example'); return own.length ? own : all; };
 export async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
@@ -701,7 +702,7 @@ const connect = {
     if (asked.do === 'off') return { reply: say.off(asked.name) };
     // "the second one" is about what was last on the display: a calendar or a plain line in between ends it
     if (asked.do !== 'service') forgetThings();
-    if (asked.own) { ownAt = Date.now(); return { reply: ownAnswer(ctx, asked) }; }
+    if (asked.own) { ownAt = Date.now(); shownDay = asked.when ?? ''; return { reply: ownAnswer(ctx, asked) }; }
     const question = String(ctx.text ?? '').trim().slice(0, 300);
     if (asked.do === 'none') return plugged(say.none, { kind: 'calendar', service: '', name: '' }, ctx, question);
     if (asked.do === 'own-list') return { reply: await ctx.script('（在眼镜上打开）'), tool: { kind: 'list', do: 'show', name: 'todo' } };
