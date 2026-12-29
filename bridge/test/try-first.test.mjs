@@ -548,3 +548,20 @@ test('a question from the glasses while the AI is downloaded: how far it is, and
   lm.job.status = 'failed'; await until('it failed', async () => (await w.get('lmstudio', pc)).json.download.state === 'failed');
   assert.match((await ask('why is the sky blue?')).error, /Home offers to download one/, 'it is offered again');
 });
+
+test('a second or a held Enter on OK or Close does not send the half-written sentence, and one after more writing does', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), chat = page.locator('#chat'), line = page.locator('.chat-news'), field = chat.getByRole('textbox'), half = 'tell my doctor that I';
+  const sent = []; page.on('request', (r) => { if (r.url().endsWith('/chat/say')) sent.push(r.postDataJSON().text); });
+  const still = async (what) => { await page.waitForTimeout(700); assert.deepEqual(sent, [], what); assert.equal(await field.inputValue(), half, what); assert.equal(await field.evaluate((e) => e === document.activeElement), true, what); };
+  const rings = async () => { await page.locator('#menu [data-go="try"]').click(); await field.fill('set a pasta timer for 2 seconds'); await field.press('Enter'); await until('it runs', async () => /Pasta/i.test(await words(page))); await page.locator('#menu [data-go="settings"]').click(); await field.fill(half); sent.length = 0; await line.waitFor(); await page.waitForTimeout(900); };
+  await rings(); await line.getByRole('button').focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await line.waitFor({ state: 'hidden' }); await still('Enter twice on OK');
+  await rings(); await line.getByRole('button').focus(); await page.keyboard.down('Enter'); await page.waitForTimeout(600); for (let i = 0; i < 4; i++) await page.keyboard.down('Enter'); await page.keyboard.up('Enter'); await still('Enter held on OK');
+  await field.fill('tell me about salt'); await field.press('Enter'); await chat.getByRole('button', { name: 'Close' }).waitFor(); await until('it was sent', () => sent.length === 1);
+  await chat.getByRole('button', { name: 'Stop' }).waitFor({ state: 'hidden' }); await field.fill(half); sent.length = 0;
+  await chat.getByRole('button', { name: 'Close' }).focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await still('Enter twice on Close');
+
+  // who goes on writing notices nothing: the first letter is enough, however quick
+  await field.fill('tell me about bread'); await field.press('Enter'); await chat.getByRole('button', { name: 'Close' }).waitFor(); await chat.getByRole('button', { name: 'Stop' }).waitFor({ state: 'hidden' }); await field.fill('tell my doctor that '); sent.length = 0;
+  await chat.getByRole('button', { name: 'Close' }).focus(); await page.keyboard.press('Enter'); await page.keyboard.type('I'); await page.keyboard.press('Enter');
+  await until('it was sent at once', () => sent.length === 1); assert.deepEqual(sent, [half]); assert.deepEqual(page.faults, []);
+});
