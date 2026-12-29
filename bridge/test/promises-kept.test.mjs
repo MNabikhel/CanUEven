@@ -101,7 +101,7 @@ test('a day of use: what is kept, and where', async (t) => {
     await pc('pc/connect-example'); assert.match((await say('What is on my calendar tomorrow?')).reply, /Sample/);
     const { view: { id: s, n } } = (await say('open Last Time')).tool, asks = await phone('do/app-touch', { s, what: 'tap', n, seen: 2000 });
     await phone('do/app-sound', { s, hear: asks.hear, words: 'fed the Katzentoast' });
-    await until('the app asks whether it was now', async () => { const v = (await w.get(`do/app-look?s=${s}&n=-1`)).json; return v.lines.join().includes('Tap: yes') && phone('do/app-touch', { s, what: 'tap', n: v.n, seen: 2000 }); });
+    await until('the app has noted it', async () => (await w.get(`do/app-look?s=${s}&n=-1`)).json.lines.join().includes('Noted: today'));
     await phone('do/app-close', { s });
     // two apps written by the model, one for the glasses and one for the computer
     app = (await say('Make me an app that counts my Wasserkobold')).tool.id; await until('the app is built', async () => (await w.get(`do/builder-news?id=${app}`)).json.state === 'ready');
