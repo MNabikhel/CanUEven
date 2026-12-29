@@ -8,7 +8,7 @@ import basics, { toolRequest, lengthOfTime, readList, readQuiz, toolText } from 
 import { makeTools } from '../glasses/index.js';
 import { meaning } from '../features/talk.mjs';
 import { bigDigits } from '../glasses/blocks.js';
-import { wrap, cut, clock, LINES, pixelsOf } from '../glasses/text.js';
+import { wrap, cut, clock, LINES, LINE_WIDTH, pixelsOf, widthOf } from '../glasses/text.js';
 
 const seconds = (s) => lengthOfTime(s)?.seconds ?? null;
 test('lengths of time are understood as people say them, in English and Chinese', () => {
@@ -352,6 +352,18 @@ test('a timer that rang only for a blink before a hold or a question covered it 
   }
   g = blink(); g.tools.take(say({ do: 'set', seconds: 60 })); assert.match(g.screen, /Egg/); assert.equal(g.tools.timers.length, 2);
   g = blink(); g.tools.take(say({ do: 'add', seconds: 60, name: 'roast' })); assert.match(g.screen, /Roast/); g.free = true; g.pass(1); assert.match(g.screen, /Time's up[^]*Egg/, 'the other one was meant, and this one still rings');
+});
+
+test('a timer that is up while a slow answer is worked out has one short line for the page, until it rings', async () => {
+  const start = (lang, label, more) => ({ kind: 'timer', do: 'start', seconds: 3, label, lang, ...more });
+  for (const [lang, says] of [['en', /^Time is up: Pasta$/], ['zh', /^时间到：Pasta$/], ['zh-Hant', /^時間到：Pasta$/]]) {
+    let free = false; const g = setUp({ free: () => free }); assert.equal(g.tools.dueNow, '');
+    g.tools.take(start(lang, 'pasta')); g.tools.close(); g.pass(2); assert.equal(g.tools.dueNow, ''); g.pass(2); assert.match(g.tools.dueNow, says);
+    free = true; g.pass(1); assert.ok(g.tools.rings); assert.equal(g.tools.dueNow, '', 'it rings: nothing waits'); g.pass(1); g.tools.tap(); assert.equal(g.tools.dueNow, '');
+  }
+  const g = setUp({ free: () => false }); g.tools.take(start('en', 'the very large potato gratin with all of that cheese on it')); g.tools.close(); g.pass(4); assert.ok(g.tools.dueNow.endsWith('...') && widthOf(g.tools.dueNow) <= LINE_WIDTH);
+  // a saved reminder waits as well, and is not said here
+  const kept = setUp({ free: () => false, get: async (n) => (n === 'reminders-due' ? { due: [{ id: 'r', at: 1, label: 'Call Ann', lang: 'en' }] } : {}), post: async () => ({}) }); kept.pass(2); await new Promise((r) => { setTimeout(r, 5); }); kept.pass(1); assert.equal(kept.tools.dueNow, '');
 });
 
 test('a timer that lost the display to a late answer rings again, and the ones after it ring too', async () => {

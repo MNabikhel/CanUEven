@@ -127,7 +127,7 @@ import stopwatch from './stopwatch.js';
 import counter from './counter.js';
 import zones from './zones.js';
 import carried from './carried.js';
-import { PASS, STAY } from './text.js';
+import { PASS, STAY, cut } from './text.js';
 
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
@@ -276,6 +276,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     /** The timers that run, on the display or behind it: their names go with a question too. */
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
+    /** A timer that is up and waits for the display, as one short line, or '': the page can say it while a slow answer is worked out. */
+    get dueNow() { return cut(tools.timer?.due?.()[0]?.text); },
     /** When the running timers are up, for the day on the first screen. */
     get ends() { return tools.timer?.ends?.() ?? []; },
     /** How many timers, and whether a list, are kept from before and say nothing about themselves: a number, no words. */
