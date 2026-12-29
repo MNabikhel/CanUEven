@@ -53,7 +53,8 @@ function nameOf(text) {
       .replace(/([ 喝要])(?:冰|半|大杯|小杯|去冰)$/, '$1').trim()
       .replace(/^(?:请|請|帮|幫|给|給|添加|加上|新增|加)/, '').replace(/(?:爱喝|愛喝|想喝|要喝|喜欢喝|喜歡喝|喜欢|喜歡|想要|喝|要|也|的是|是|来一杯|一杯|杯|热|熱|加)$/, '').trim();
   } while (n !== was);
-  if (!n || n.length > 16 || n.split(' ').length > 3 || PRONOUN.test(n) || /\d|\bmade\b|什么|什麼|[吗嗎呢不没沒别別]/.test(n)) return '';
+  if (/^i(?: love|(?: am|'m) having)?$/i.test(n)) return 'Me';                     // "I have green tea", "I'd like a latte": the wearer
+  if (!n || n.length > 16 || n.split(' ').length > 3 || PRONOUN.test(n) || /^i\b|\d|\bmade\b|什么|什麼|[吗嗎呢不没沒别別]/i.test(n)) return '';
   // part of a sentence is no name: "Sam doesn't", "医生说", "妈妈了两", "记得", "多", two people at once
   if (/\b(?:not|never|no|hates?|does|is)\b|n't\b|[了说說]|记得|記得|记住|应该|應該|需要|可以|喜欢|喜歡|每天|昨天|明天|^[多少常该該再快去先还還]|.[和跟]./i.test(n) || / (?:one|two|three|four|five|six|seven|eight|nine|ten)$/i.test(n)) return '';
   return n.replace(/^[a-z]/, (c) => c.toUpperCase());

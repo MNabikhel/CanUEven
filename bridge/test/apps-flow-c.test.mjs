@@ -120,3 +120,14 @@ test('Last Time: a question notes no dose, whether it is said with a rising voic
   }
   for (const said of ['did the dishes', 'did the laundry', 'I took the pill']) { const a = open('last-time', { at, says: [said] }); await a.start(); await a.tap(); assert.equal(a.kept.things?.length, 1, said); }
 });
+
+// ---- Coffee Round
+test('Coffee Round: "I have green tea" sets up the wearer\'s own cup, and "I made the tea" is then theirs', async () => {
+  for (const [said, drink] of [['I have green tea', 'Green tea'], ["I'd like a latte", 'Latte'], ["I'll have tea with milk", 'Tea, with milk'], ['I take coffee, no sugar', 'Coffee'], ['I love tea', 'Tea'], ["I'm having a hot chocolate", 'Hot chocolate'], ['Me, green tea', 'Green tea']]) {
+    const a = open('coffee-round', { at, says: [said, 'I drink water', 'Bea, green tea'] }); await a.start(); await a.tap(); assert.ok(a.text.includes(`You: ${drink}`), `${said}: ${a.text}`);
+    await a.tap(); assert.equal(a.kept.round.people.length, 1, 'the same cup, not a second one'); assert.match(a.text, /You: Water/); await a.tap();
+    const r = await hears('coffee-round', 'I made the tea', { at, kept: a.kept }); assert.ok(r?.mine); assert.match(r.text, /Thank you!\nBea's turn to make/); assert.deepEqual(r.kept.round.people.map((p) => p.made), [1, 0]);
+  }
+  for (const said of ['I hate coffee', "I don't drink tea", 'I need tea for twelve people']) { const a = open('coffee-round', { at, says: [said] }); await a.start(); await a.tap(); assert.match(a.text, /Say the name, then the drink/, said); assert.equal(a.kept.round, undefined); }
+  assert.ok(!(await hears('coffee-round', 'I made the tea', { at, kept: { round: { by: '', people: [{ name: 'Bea', drink: 'green', milk: '', sugar: 0, made: 0, last: 0, away: '' }] } } }))?.mine, 'the wearer does not sit there');
+});
