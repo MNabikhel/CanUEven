@@ -20,18 +20,9 @@ commit), committed or not. Changed checks and those that use a changed stand-in 
 rarest words with the changed lines. It is a choice and misses some: the full `npm test` is still needed before a push.
 A new check file `bridge/test/NAME.test.mjs` is found by itself; nothing has to be listed.
 
-By hand, where to look (what the "Also" column names is not part of `npm test`):
-
-| Changed | Test files in `bridge/test/` (NAME) | Also |
-|---|---|---|
-| What a spoken sentence means: timers, lists, reminders | orders, counting, reminders, list-faults, takeback-list, meant, calledoff, repairs, six-repairs, chinese, traditional, hears* | section 5 |
-| Computer screens, phone page | app, panel-*, first-screen, computer-dead-ends, desk-panel, chat-screen, chinese-screens | section 4 |
-| Glasses screens and touches | scenes, tools, steps, did, look, app, screens, screen-layout, screen-speed, drawn, touch, taps, stage, glasses-traffic | section 5 |
-| Start files, `app/launch.mjs`, `start.mjs` | start-files, start-runs, shortcut, tools, parts, fetch-parts | section 3 |
-| Update | update, goes-wrong-update | section 3 |
-| Connectors, Work IQ | connect*, connectors*, sec-connectors, workiq*, sec-workiq | |
-| Cloud services, what leaves the computer | cloud, providers, proxy, privacy, promises*, sec-* | |
-| README, guide, `checks.yml`, version | start-files (quoted words, Node.js version, the lines of `checks.yml`) | |
+Some changes need more than `npm test`: what the glasses show, section 5; words people say, section 6; screens on the
+computer and the phone, section 4; start files, `app/launch.mjs`, `start.mjs` and `update.mjs`, section 3. After a change to the
+README, the guide, `checks.yml` or the version also run `start-files`: it holds their words and lines.
 
 Changed words on a screen: search `bridge/test` for the old words and run every file that has them.
 
@@ -39,8 +30,7 @@ Changed words on a screen: search `bridge/test` for the old words and run every 
     cd bridge && npm test
 
 Run it in the background: it says once a minute how far it is and which files are running. One run at a time on a
-computer. On GitHub
-the log also has every file with its time, and why a check was left out.
+computer. On GitHub the log also has every file with its time, and why a check was left out.
 
 ## 3. The start files and a day with the app
     cd bridge && env -u ORT_DISABLE_TELEMETRY node test/real-start.mjs   # about 70 s; downloads Node.js, parts, speech model

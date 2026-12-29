@@ -1,7 +1,7 @@
 // The first minutes, in a real browser: an empty folder, no AI, no glasses. From opening the page to a painted timer with
 // one press, then to an app of one's own that counts. Nothing leaves the computer meanwhile. Where no browser is (GitHub's
 // computers have none), this file says so and checks nothing.
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -35,6 +35,8 @@ const light = (page) => page.evaluate(() => { const c = document.querySelector('
 const until = async (what, is) => { for (const end = Date.now() + 15000; ;) { if (await is()) return; assert.ok(Date.now() < end, `not so: ${what}`); await new Promise((r) => setTimeout(r, 50)); } };
 const blue = (page) => page.locator('.btn.next:visible, .chat-next:visible').allTextContents();
 
+// each with a program and a page of its own, and most of the time they wait
+describe('the first minutes', { concurrency: 3 }, () => {
 test('an empty folder and no AI: one press paints a running timer, the next makes an app that counts', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w);
   const sentence = page.locator('#home-sentences button');
@@ -568,4 +570,5 @@ test('a second or a held Enter on OK or Close does not send the half-written sen
   await field.fill('tell me about bread'); await field.press('Enter'); await chat.getByRole('button', { name: 'Close' }).waitFor(); await chat.getByRole('button', { name: 'Stop' }).waitFor({ state: 'hidden' }); await field.fill('tell my doctor that '); sent.length = 0;
   await chat.getByRole('button', { name: 'Close' }).focus(); await page.keyboard.press('Enter'); await page.keyboard.type('I'); await page.keyboard.press('Enter');
   await until('it was sent at once', () => sent.length === 1); assert.deepEqual(sent, [half]); assert.deepEqual(page.faults, []);
+});
 });
