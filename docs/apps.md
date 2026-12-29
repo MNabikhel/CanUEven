@@ -86,7 +86,7 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 
 | App | What it does |
 | --- | --- |
-| **Home By** | One big time: when you can really go home. Your meetings stay where your calendar has them, and what you still have to do is laid around them. Say "budget 45 minutes, email 20, leave at six". A tap on a task says Done, start it, longer, shorter or not today, and the time moves at once. With a connected to-do list, what is due today counts too, and Done ticks it off after your yes. With nothing connected and nothing said, it shows a made-up day. |
+| **Home By** | One big time: when you can really go home. Your meetings stay where your calendar has them, and what you still have to do is laid around them. Say "budget 45 minutes, email 20, leave at six". A tap on a task says Done, start it, longer, shorter or not today, and the time moves at once. With a connected to-do list, what is due today counts too, and Done ticks it off after your yes. With nothing connected and nothing said, it shows a made-up day: tap to say your own. |
 | **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. In the plan, a tap does another block first. To take one off, say "skip the walk". What you say with a time, like "call Tom at ten", begins then. |
 | **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
 | **My Week** | The next seven days as seven bars. The busier the day, the higher. A tap shows what is on it. |

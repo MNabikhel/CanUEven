@@ -80,3 +80,23 @@ test('Big Climb: the name of a class is no number of tests, and the pile you are
   const { understand } = open('big-climb', { inside: ['understand'] }).inside, many = (s) => { const u = understand(s, +at(9), 'en'); return u && `${u.total} ${u.unit}`; };
   for (const [said, want] of [["mark 7b's tests, there are 24, by Monday", '24 things'], ['30 tests for 10a by Monday', '30 tests'], ['3k words by Friday', '3000 words'], ['28 essays i think by Friday', '28 essays'], ['7 books by Friday', '7 books']]) assert.equal(many(said), want, said);
 });
+
+// ---- Home By
+test('Home By: with nothing said yet the first touch says your own day, and the sample can be tried after a swipe', async () => {
+  for (const [lang, own, off, said] of [['en', /Tap: say your own day   Swipe: next$/, /Tap: not today   Swipe: next$/, 'the report two hours'], ['zh', /轻点：说说你的一天   滑动：下一项$/, /轻点：今天不做/, '报告两小时'], ['zh-Hant', /輕點：說說你的一天/, /輕點：今天不做/, '報告兩小時']]) {
+    const a = open('home-by', { lang, at: at(9) }); await a.start(); assert.match(a.text, own); await a.say(said); await a.wait(1);
+    assert.equal(a.kept.day.own[0].min, 120, lang); assert.doesNotMatch(a.text, /sample|示例/);
+    const b = open('home-by', { lang, at: at(9) }); await b.start(); await b.down(); await b.up(); assert.match(b.text, off);
+  }
+});
+test('Home By says "Now" only for what is running: before that it is "First", and a touch can start it', async () => {
+  for (const [lang, first, now, key] of [['en', 'First: Report', 'Now: Report', /Tap: change or start   Swipe: next piece$/], ['zh', '先做：Report', '现在：Report', /轻点：修改或开始   滑动：下一项$/], ['zh-Hant', '先做：Report', '現在：Report', /輕點：修改或開始   滑動：下一項$/]]) {
+    const a = open('home-by', { lang, at: at(9), kept: { day: { own: [{ id: 'r', name: 'Report', min: 120, guess: false, came: false, day: '2026-12-22' }], leave: 1020 } } }); await a.start(); await a.wait(1);
+    assert.ok(a.text.includes(first) && !a.text.includes(now), a.text); assert.match(a.text, key);
+    await a.tap(); await a.down(); await a.tap(); await a.wait(1); assert.ok(a.text.includes(now) && !a.text.includes(first), a.text); assert.doesNotMatch(a.text, key);
+  }
+});
+test('"When can I go home today?" is Home By\'s question, and the bank is not', async () => {
+  for (const said of ['When can I go home?', 'When can I go home today?', 'When can I leave today?', 'When will I be done today?', 'When can I stop working?', 'When will I finish work today?', 'Can I go home yet?', 'Am I done today?', '我今天几点能下班']) assert.ok((await hears('home-by', said, { at: at(9) }))?.found.ask, said);
+  for (const said of ['When can I leave Berlin?', 'When will I be done with school?', 'When can I go home with the baby?', 'When will it finish?', 'When can I stop taking the pills?']) assert.equal(await hears('home-by', said, { at: at(9) }), null, said);
+});

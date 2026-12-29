@@ -237,6 +237,9 @@ When was the last time I saw Anna?
 我上次给妈妈打电话是什么时候
 我多久没见妈妈了`,
   'home-by': `When can I go home
+When can I go home today
+When will I be done today?
+Can I go home yet
 When am I done?
 Am I done today?
 Leave at six

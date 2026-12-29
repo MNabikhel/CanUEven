@@ -5,7 +5,7 @@ import { open, hears } from './fixtures/glassapp.mjs';
 const at = new Date(2026, 11, 22, 14, 0);
 /** What the app keeps after a sentence said in it: ['name/minutes', ...] and the leaving time as 'h:mm'. */
 async function after(said, lang = 'zh') {
-  const a = open('home-by', { lang, at }); await a.start(); await a.tap(); await a.say(said);                // the first tap on the sample day is its own
+  const a = open('home-by', { lang, at }); await a.start(); await a.say(said);
   const day = a.kept.day;
   return [...day.own.map((x) => `${x.name}/${x.min}${x.guess ? '?' : ''}`), day.leave === null ? 'unsaid' : `${Math.floor(day.leave / 60)}:${String(day.leave % 60).padStart(2, '0')}`];
 }
