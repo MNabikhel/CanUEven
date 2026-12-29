@@ -1,5 +1,6 @@
 // The assistant: one sentence, several apps, tools and services. That the person's words alone decide what is
 // called, that changes are held back and taken back together, and that ordinary questions stay ordinary.
+import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
