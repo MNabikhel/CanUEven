@@ -21,7 +21,8 @@ const meet = (title, a, b, where = '') => ({ kind: 'meeting', title, start: a, e
 const PIECES = [meet(zh ? '周会' : 'Weekly', whole(8, 30), whole(9, 0)), meet(zh ? '预算评审' : 'Budget review', whole(10, 30), whole(11, 30), zh ? '4 号会议室' : 'Room 4'), meet(zh ? '设计' : 'Design', whole(13, 0), whole(14, 0)),
   { kind: 'reminder', title: zh ? '给水管工打电话' : 'Call the plumber', start: whole(16, 0), from: 'reminders' }, meet(zh ? '一对一' : 'One to one', whole(16, 30), whole(17, 30))];
 const page = { ahead: 0, down: false, type: '' };
-const CLOCK = `<script>{ localStorage.setItem('canueven-first-steps', '{"asked":true,"tips":{},"closed":2}'); const Real = Date; let ahead = __AHEAD__; globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + ahead); } static now() { return Real.now() + ahead; } };
+// the simulator remembers the day before: each run begins without it, or the glasses would first say that its timers are gone
+const CLOCK = `<script>{ if (localStorage.getItem('day') !== '${process.pid}') { localStorage.clear(); localStorage.setItem('day', '${process.pid}'); } localStorage.setItem('canueven-first-steps', '{"asked":true,"tips":{},"closed":2}'); const Real = Date; let ahead = __AHEAD__; globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + ahead); } static now() { return Real.now() + ahead; } };
   setInterval(async () => { const r = await fetch('/from-the-test').then((x) => x.json()).catch(() => null); if (!r) return; ahead = r.ahead; if (r.type) { document.getElementById('q').value = r.type; document.getElementById('s').click(); } }, 200); }</script>`;
 const proxy = http.createServer((req, res) => {
   const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', () => {
@@ -59,7 +60,8 @@ try {
   await touch('down'); await until('the timer open', async () => !/No connection|连不上/.test(await last())); await shot('timer-open'); await touch('double_click'); await shows(/No connection|连不上/);
   await clock(11, 50); await shot('as-of'); await clock(12, 45); await shot('calendar-gone');
   page.down = false; await until('the computer again', async () => !/No connection|连不上|Not ready|还没有就绪/.test(await last())); await wait(2500); await shot('there-again');
-  await clock(15, 40); await touch('click'); await wait(800); await shot('reminder-soon'); await clock(17, 45); await shot('done');
+  await clock(15, 40); await shows(/█/); await wait(1500); await touch('click');      // the tea rings: a tap in its first moment does not count
+  await wait(800); await shot('reminder-soon'); await clock(17, 45); await shot('done');
   console.log(`${n} pictures in ${out}`);
 } catch (e) { console.log('FAIL:', e.message, '\n', (await api('console').then((r) => r.json()).then((j) => j.entries.map((e) => e.message)).catch(() => [])).slice(-12).join('\n ')); process.exitCode = 1; await shot('failed').catch(() => {}); }
 for (const p of procs) p.kill(); proxy.close(); proxy.closeAllConnections?.(); fs.rmSync(work, { recursive: true, force: true }); setTimeout(() => process.exit(), 500);
