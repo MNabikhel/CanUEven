@@ -20,7 +20,7 @@ async function session(...said) {
   const tools = makeTools({ draw(s) { screen = String(s); }, kinds, now: () => time, post: async () => ({}) });
   await w.post('reset', {});
   for (const text of said) {
-    if (text === '<rings>') { time += 5 * 60000 + 500; tools.tick(); continue; }          // the timer of five minutes is up
+    if (text === '<rings>') { time += 5 * 60000 + 500; tools.tick(); time += 1500; tools.tick(); continue; }          // the timer of five minutes is up, and was seen to be
     tools.away();
     got = await w.ask(text, { query: `zone=${ZONE}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
     if (got.tool) tools.take(got.tool);
