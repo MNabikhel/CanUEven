@@ -148,6 +148,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
 - 把第一个计时器关掉 ("turn the first timer off") with one timer and one reminder says there is none, and changes nothing.
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
+- With an app open, a tap talks to that app: "set a timer for ten minutes" said to **Fridge Shelf** becomes a food there.
+  For CanUEven, hold the touchpad while you speak. That works in every app.
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the
   glasses for up to 30 seconds (not tried again).
 

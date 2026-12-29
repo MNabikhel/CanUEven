@@ -30,6 +30,9 @@ for working on the project are in [CLAUDE.md](../CLAUDE.md).
   start and lengthen nothing. When it cannot be told which part you took back, nothing in the sentence
   is done. One case is a clear order instead: "I don't need the tea timer" names a timer that is
   running, and stops that one and no other.
+- **With an app open, a tap talks to the app and holding talks to CanUEven.** Letting some apps pass on a
+  timer said after a tap was tried and left out: it was safe in only 7 of the 28 included apps, and nobody
+  would remember in which.
 - **Every part of a sentence ends in one of three ways:** done, "Not done: ..." in your own words, or
   a question back to you. No part is dropped in silence.
 - **An answer never claims a deed that was not done.** A model can only answer, so an order that
