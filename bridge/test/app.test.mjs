@@ -2453,6 +2453,26 @@ test('glasses: the name changes in the middle of a question: it goes out under t
   assert.deepEqual(r.fetches.filter((f) => /^ask-/.test(f.route)).map((f) => f.shown), ['here', 'OpenAI']);
 });
 
+test('another AI chosen in the middle of a turn: what was begun goes out under the name it was begun with, also in a second request; the next one under the new', async () => {
+  const say = (more, name) => ({ say: { ok: true, llm: { ok: true, model: 'far', ...(name ? { cloud: true, provider: name } : {}) }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false }, ...more } });
+  const HELP = { kind: 'touch', do: 'help', lang: 'en', groups: [{ id: 'apps', icon: 'spark', title: 'Your apps', about: 'a', items: [{ say: 'Show my apps', about: 'b' }, { say: 'Make me an app that ...', start: 'Make me an app that ...', like: 'counts my push-ups', about: 'c' }] }] };
+  const speak = `page.tap(); await page.until('listening', () => /^Listening/.test(page.last())); page.audio([1, 2, 3, 4]); if (page.opts.hear) await page.until('the words', () => /why/.test(page.last())); page.opts.askDelayMs = 1200; page.tap();`;
+  const switched = `page.opts.health = [page.opts.far]; await page.until('the cloud is named', () => document.title === 'CanUEven (cloud AI)');`, ends = `await page.until('the end', () => !document.getElementById('s').disabled); page.opts.askDelayMs = 0; await window.askText('and now');`;
+  for (const [way, more, steps, want] of [
+    // the end of a sentence of Help is heard first, and then asked
+    ['help', { tool: HELP, do: { 'touch-hear': { heard: 'counts my push-ups' } } }, `await askText('help'); await page.until('help', () => page.last().includes('> Your apps')); await page.wait(50); page.tap(); await page.until('the group', () => page.last().includes('> Show my apps')); page.swipeDown();
+      await page.until('the line', () => page.last().includes('> Make me an app')); page.opts.tool = null; ${speak} await page.until('it is being heard', () => page.sent('touch-hear')); ${switched} ${ends}`, ['here', 'here', 'here', 'OpenAI']],
+    // the computer lost the pieces it had of the recording (saving the settings does that), and wants all of it
+    ['resend', { again: true, hear: [{ text: 'why', done: false }] }, `${speak} await page.until('sent', () => page.asked().length); ${switched} ${ends}`, ['here', 'here', 'OpenAI']],
+    // typed after a time with Work IQ: the page looks first which AI answers
+    ['typed', { near: say({ workIqAt: 1 }) }, `page.opts.health = [page.opts.far]; document.getElementById('q').value = 'why is the sky blue'; await document.getElementById('s').onclick(); ${ends}`, ['here', 'OpenAI']],
+  ]) {
+    const near = more.near ?? say({}), r = await runPage({ beatMs: way === 'typed' ? 60000 : 150, recheckMs: 60000, health: [near], far: say(near.say.workIqAt ? { workIqAt: 1 } : {}, 'OpenAI'), ...more, steps: `async (page) => { await page.until('ready', () => /ready/.test(page.last())); ${steps} }` });
+    assert.equal(r.failed, null, way);
+    assert.deepEqual(r.fetches.filter((f) => /^(?:ask-|do\/touch-hear)/.test(f.route)).map((f) => f.shown), want, way);
+  }
+});
+
 test('glasses: another AI chosen while somebody speaks: the words go out as said to the one the page named', async () => {
   const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
   const r = await runPage({ beatMs: 60000, recheckMs: 60000, health: [{}, cloud], sent: {}, steps: async (page) => {

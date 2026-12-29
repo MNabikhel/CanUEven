@@ -282,6 +282,7 @@ let asking = null;                         // stops the question that is on its 
 // a name for this page, made once: what waits for a tap and "take that back" are this phone's alone (phonePage in lib.mjs)
 const PAGE = Math.random().toString(36).slice(2, 12).padEnd(4, '0');
 let shownAi = '', newsLook = null;         // which AI this page says is answering: 'here', or a company's name; the look at news about it
+let begunFor = '';                         // the one it named when the recording or the question under way began: all that is sent until its answer goes out under that name
 async function send(route, init, timeoutMs, read, stop = null) {
   const ctl = new AbortController(), halt = () => ctl.abort();
   if (stop?.aborted) throw new Error(STOPPED);
@@ -292,7 +293,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
   try {
     let r;
     // compared before words go to a company (server.mjs), also when the last look at the computer failed
-    const headers = { ...init?.headers, 'X-Page': PAGE, ...(shownAi ? { 'X-CanUEven-Shown': shownAi } : {}) };
+    const named = (init?.method === 'POST' && begunFor) || shownAi, headers = { ...init?.headers, 'X-Page': PAGE, ...(named ? { 'X-CanUEven-Shown': named } : {}) };
     try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch (e) { throw ctl.signal.aborted ? over() : new Error(e.arrived ? LOST : CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
@@ -1184,6 +1185,7 @@ let touched = false;                       // the person has tapped or asked sin
 // on its way, and while the microphone is starting or on (see askText).
 const askState = () => { $('s').disabled = busy || micWanted(); };
 const working = (on) => {
+  begunFor = on ? begunFor || shownAi : '';
   busy = on; busySince = performance.now(); thinkNow = null; asking = on ? new AbortController() : null;
   lensBusy(on); askState(); talkButton(listening); answerButtons();
   if (!on && next) { const does = next; next = ''; setTimeout(() => change(does)); }
@@ -1199,6 +1201,7 @@ async function stopMic() {
   micGen++;
   clearTimeout(listenTimer);
   listening = false; talkButton(false); askState();
+  if (!busy) begunFor = '';                // thrown away, not sent
   // a typed question turned away while the microphone was wanted can go out now
   if ($('st').textContent.startsWith('The microphone is ')) st('You can ask your typed question now.', 'microphone off');
   if (glasses) await micOff();
@@ -1277,7 +1280,7 @@ async function toggle() {
     endTool();
     bytes = 0; words = '';
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
-    startGen = gen; starting = true; askState();
+    startGen = gen; starting = true; begunFor = shownAi; askState();
     // The time limit counts from now, not from when the Even app says the microphone is on: it
     // may already be on before that answer comes. A start that has not answered by the time
     // limit is called off, so the page is not left waiting for it for good.
@@ -1305,7 +1308,7 @@ async function toggle() {
       return;
     }
     if (!on) {
-      replacing = '';
+      replacing = begunFor = '';
       if (lateOn) await micOff();          // an older start said yes while this one was under way
       const why = "The microphone didn't start. Check the microphone permission in the Even app, then tap to try again.";
       await show(twoLines(inOwn(why)), { talks: true });
@@ -1579,8 +1582,10 @@ $('b').onclick = () => { if (!tapTooLate() && !toolDoes('talk')) toggle(); };
 async function sendTyped() {
   const text = $('q').value;
   if (!text?.trim()) return $('q').focus?.();
+  const named = shownAi;
   if (health?.workIq?.on || health?.workIqAt) { await checkHealth(); if (!$('q').value) return; }   // words from a time with Work IQ on are not sent after it
-  await askText(text);
+  if (!busy && !micWanted()) begunFor = named;
+  try { await askText(text); } finally { if (!busy && !micWanted()) begunFor = ''; }
   if ($('st').textContent === 'Answered.' && $('q').value === text) $('q').value = '';
 }
 $('s').onclick = sendTyped;
@@ -1660,7 +1665,7 @@ async function checkHealth() {
     $('cloud').hidden = !goes.length;
     $('cloud').className = far || work ? '' : 'calm';
     $('photo-take').hidden = Boolean(far); $('photo-off').hidden = !far;     // a picture is looked at only by a model of one's own
-    if (!micWanted() || !shownAi) shownAi = cloud || 'here';               // what is being said now was begun under the name before
+    shownAi = cloud || 'here';
     $('title').textContent = document.title = cloud ? 'CanUEven (cloud AI)' : work ? 'CanUEven (local AI with Work IQ)' : 'CanUEven (local AI)';
     if (goes.join() !== goesTo) $('cloud').replaceChildren(...goes.map((s) => `${s} `));   // a sentence each: that is how phone.js finds their Chinese
     goesTo = goes.join();

@@ -70,6 +70,7 @@ export const STARTING_LM = 'LM Studio is starting its server on the computer. Th
 // The stand-in for the phone: a page with the few elements app.html uses, the Even app's
 // side of the SDK's bridge (window.flutter_inappwebview), and the computer's answers (fetch).
 const RUNNER = String.raw`
+import http from 'node:http';
 const opts = JSON.parse(process.argv[2]);
 const nativeSetTimeout = setTimeout;                       // before the SDK replaces it
 const STARTING_LM = ${JSON.stringify(STARTING_LM)};
@@ -175,10 +176,19 @@ if (opts.phoneLang) Object.defineProperty(globalThis, 'navigator', { configurabl
 if (opts.evenApp && opts.evenAppLateMs) nativeSetTimeout(() => { window.flutter_inappwebview = evenAppSide; }, opts.evenAppLateMs);
 else if (opts.evenApp) window.flutter_inappwebview = evenAppSide;
 const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+// the real way to a computer (opts.computer), as fetch is; from a phone unless a step says otherwise. Not Node's own fetch: it cannot do with the SDK's setTimeout
+globalThis.reach = (route, { method = 'GET', headers = {}, body, signal, from = '192.168.1.20' } = {}) => new Promise((yes, no) => {
+  const to = new URL(route, opts.computer), r = http.request(to, { method, signal, headers: { ...headers, Host: from + ':' + to.port } }, (res) => {
+    const parts = []; res.on('data', (c) => parts.push(c)).on('error', no).on('end', () => yes(new Response(Buffer.concat(parts), { status: res.statusCode, headers: { 'content-type': res.headers['content-type'] ?? '' } })));
+  });
+  r.on('error', no).end(body);
+});
 globalThis.fetch = async (route, init = {}) => {
   route = String(route);
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
   record.fetches.push({ route, method: init.method || 'GET', body, shown: init.headers?.['X-CanUEven-Shown'] });
+  // (computer: the address of a real bridge, with its key: that answers then, and nothing here does. A step can hold an answer back: page.after(route))
+  if (opts.computer) { const r = await reach(route, init); await page.after?.(route); return r; }
   if (route === 'health') {
     // (health: what becomes of each check in order, the last one stays: { after } ms, then { down }, { oldCode }, { notRunning } or ready)
     if (opts.health) {
