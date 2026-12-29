@@ -12,7 +12,7 @@
 // server.mjs). No text that waits here is ever given to a model or a service: "shorter" and
 // "friendlier" work on a draft, and a draft is made of the person's own words alone.
 import crypto from 'node:crypto';
-import { isChinese } from '../lib.mjs';
+import { isChinese, phonePage } from '../lib.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { deskRequest, draftChange } from './desk-said.mjs';
 import { invented } from './desk-facts.mjs';
@@ -93,15 +93,16 @@ export const forDesk = (text, about) => Boolean(deskRequest(text)) || (onDraft(a
  *  the glasses, or this computer's page. talk: the conversation, turn: of this question. */
 export function deskBefore(talk = [], turn = '') {
   const side = sideOf(turn), last = talk.findLast((m) => m.role === 'assistant' && sideOf(m.turn) === side);
-  const was = last && !past.has(last) ? { text: last.content, from: '' } : seen[side];
+  const held = seen[side]?.left && seen[side].page !== phonePage() ? null : seen[side];      // of another phone: not this one's
+  const was = last && !past.has(last) ? { text: last.content, from: '' } : held;
   seen[side] = null; if (last) past.add(last);
   return was;
 }
 /** An answer leaves the conversation because newer ones came (server.mjs): it stays "that" for its side while nothing else took its
- *  place there, and goes with the conversation (forget, below). talk: what is left. */
+ *  place there, only for the phone that asked, and goes with the conversation (forget, below). talk: what is left. */
 export function deskLeaves(m, talk) {
   const side = sideOf(m.turn);
-  if (m.role === 'assistant' && !past.has(m) && !talk.some((x) => x.role === 'assistant' && sideOf(x.turn) === side)) seen[side] = { text: m.content, from: '', left: true };
+  if (m.role === 'assistant' && !past.has(m) && !talk.some((x) => x.role === 'assistant' && sideOf(x.turn) === side)) seen[side] = { text: m.content, from: '', left: true, page: m.page ?? '' };
 }
 /** How many answers are held here that the conversation no longer has: they count with it. */
 export const answersHeld = () => Object.values(seen).filter((s) => s?.left).length;

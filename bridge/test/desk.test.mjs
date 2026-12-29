@@ -403,6 +403,9 @@ test('the last answer of the glasses is still "that" after many questions on the
   assert.match((await typed('What do you know about me?')).text, /last 6 questions/);
   await bananas(); await say(PUT); assert.equal(await newest(), `Bananas are ${SECRET}.`);
   for (const gone of ['New conversation', 'Forget everything']) { await bananas(); await say(gone); assert.match((await say(PUT)).reply, /no answer/, gone); assert.equal(await holds(), 0, gone); }
+  // two phones: what has left the conversation is only for the one that asked
+  const phone = async (id, text) => (await request('POST', 'ask-text', { text }, { headers: { ...own().headers, 'X-Page': id } })).json;
+  for (const [id, finds] of [['bbbb2222', false], ['aaaa1111', true]]) { model = `Bananas are ${SECRET}.`; await phone('aaaa1111', 'Which color are bananas?'); await many(); assert.equal(JSON.stringify(await phone(id, PUT)).includes(SECRET), finds, id); await say('Forget everything'); }
   await bananas(); await say('What color is the sea?'); await many(); await say(PUT); assert.equal(await newest(), 'Rome.', 'a newer one took its place');
   await say('Forget everything');
 });

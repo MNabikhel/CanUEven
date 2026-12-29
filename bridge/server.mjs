@@ -444,7 +444,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const kind = sort && !refused && !tools?.used?.length && !noAnswer(message) ? above(text, reply, verdict) : '';
     const order = kind === 'all';
     if (order || refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
-    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; unkept = false; }
+    else { talk.push({ role: 'assistant', content: reply, turn, page: phonePage(), workIq: Boolean(tools?.used?.length) }); aside = false; unkept = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offersBut(text, mayUse(paths.kept), Boolean(form)))].filter(Boolean).join('\n\n') : reply;
@@ -459,7 +459,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
     const cut = !cancel?.aborted && sofar && (e.tooLong || e.slow);       // no room or no time left in the middle of its answer
-    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
+    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, page: phonePage(), workIq: Boolean(workIq) }); aside = false; }
     else if (talk.includes(mine)) talk.splice(talk.indexOf(mine), 1);
     // The wearer goes on reading it, marked as unfinished. With Work IQ on, nobody can say whether it was looked up: then the error is shown.
     if (e.tooLong && cut) talk.splice(0, talk.indexOf(mine));             // the next answer needs that room
@@ -672,7 +672,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       kept = true;
       aside = false;
       unkept = false;
-      const answered = { role: 'assistant', content: a, turn, seen };
+      const answered = { role: 'assistant', content: a, turn, page: phonePage(), seen };
       inTurn(async () => {
         if (cameIn !== forgotten) return;
         history.push({ role: 'user', content: q, turn }, answered);
