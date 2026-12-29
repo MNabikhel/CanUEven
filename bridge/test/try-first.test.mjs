@@ -338,3 +338,25 @@ test('after an update a phone with its old code: Home says so in sight, opens th
     assert.deepEqual(page.faults, []);
   }
 });
+
+test('what rings or arrives is seen on every screen, once: a timer and a text from the glasses', { skip: why }, async (t) => {
+  const w = await watched(t, {}), text = (words) => w.ask(`put on my computer: ${words}`);
+  await text('an old one');
+  const page = await opened(t, w), line = page.locator('.chat-news'), field = page.locator('#chat').getByRole('textbox'), go = (name) => page.locator(`#menu [data-go="${name}"]`).click();
+  const titles = await page.evaluate(() => { window.titles = [document.title]; new MutationObserver(() => window.titles.push(document.title)).observe(document.querySelector('title'), { childList: true }); return window.titles; });
+  await page.locator('#desk').getByText('an old one').waitFor();
+  await field.fill('set a pasta timer for 3 seconds'); await field.press('Enter'); await until('it runs', async () => /Pasta/i.test(await words(page)));
+  assert.equal(await page.title(), titles[0], 'what waited already is no news');
+  await go('settings'); await line.waitFor(); assert.match(await line.textContent(), /^Time's up: Pasta\s*OK$/); assert.notEqual(await page.title(), titles[0]);
+  for (const name of ['home', 'apps', 'things', 'connectors']) { await go(name); assert.equal(await line.isVisible(), true, name); }
+  await go('try'); await line.waitFor({ state: 'hidden' }); assert.match(await words(page), /Time's up/); assert.equal(await page.title(), titles[0]);
+  await go('settings'); await line.waitFor(); await line.getByRole('button').click(); await line.waitFor({ state: 'hidden' });
+  assert.doesNotMatch(await words(page), /Time's up/, 'stopped'); assert.equal(await page.title(), titles[0]);
+
+  await text('call the plumber'); await line.waitFor(); assert.match(await line.textContent(), /^A text came from your glasses\s*Show it$/);
+  await line.getByRole('button').click(); await line.waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.querySelector('.screen:not([hidden])').id), 'home'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'From your glasses');
+  await text('and the baker'); await page.locator('#desk').getByText('and the baker').waitFor(); assert.equal(await line.isVisible(), false, 'Home shows it itself');
+  assert.deepEqual([...new Set(await page.evaluate(() => window.titles))].sort(), ['CanUEven', '● CanUEven'].sort(), 'never the words');
+  assert.deepEqual(page.faults, []);
+});

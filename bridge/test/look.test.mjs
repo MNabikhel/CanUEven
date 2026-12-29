@@ -246,7 +246,8 @@ test('Try it on the computer: a closed timer shows when it is up, and one that r
   globalThis.MutationObserver = class { observe() {} };
   const els = {}, $ = (id) => (els[id] ??= { textContent: '', hidden: false, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, contains: () => false, focus() {} });
   $('try-news').hidden = true;
-  const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, call() {}, post() {}, tryIt() {}, build() {} });
+  const rung = [], sent = [];
+  const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, call() {}, post: async (name) => { sent.push(name); return {}; }, tryIt() {}, build() {}, rings: (...now) => rung.push(now) });
   assert.equal(typeof look.asking.hour12, 'boolean', 'the computer writes times as this page does'); assert.match(read('panel.js'), /'X-Tools': btoa\([^\n]*look\.asking/);
   assert.ok(look.open({ kind: 'timer', do: 'start', seconds: 20, label: '', lang: 'en' }));
   assert.equal($('tool-row').hidden, false);
@@ -264,6 +265,21 @@ test('Try it on the computer: a closed timer shows when it is up, and one that r
   assert.equal($('try-news').hidden, true);
   $('t-tap').onclick();
   assert.doesNotMatch($('lens').textContent, /0:\d\d|Time's up/, 'nothing of the timer is left');
+  // one that stands open on the display rings too, on whatever screen is open, and can be stopped from there
+  const timer = (seconds, label) => assert.ok(look.open({ kind: 'timer', do: 'start', seconds, label, lang: 'en' }));
+  timer(5, 'pasta'); timer(6, 'tea');
+  $('try').hidden = true;
+  t.mock.timers.tick(3000); assert.deepEqual([rung.at(-1), $('try-news').hidden], [['', false], true]);
+  look.quiet(); t.mock.timers.tick(2000); assert.deepEqual([rung.at(-1), $('try-news').hidden], [["Time's up: Pasta", false], false], 'nothing rang yet: it stopped nothing');
+  t.mock.timers.tick(2000);
+  $('try').hidden = false; t.mock.timers.tick(1000); assert.deepEqual([rung.at(-1), $('try-news').hidden], [["Time's up: Pasta", true], true], 'on Try it the display shows it');
+  $('try').hidden = true; t.mock.timers.tick(1000);
+  look.quiet(); assert.deepEqual([rung.at(-1), $('try-news').hidden], [["Time's up: Tea", false], false], 'the one that is up too');
+  t.mock.timers.tick(1000); look.quiet(); assert.deepEqual([rung.at(-1), $('try-news').hidden, look.held().timers], [['', false], true, []]);
+  // a question that waits for a yes, and an app's own screen, are nothing that rings: OK there would be a yes
+  assert.ok(look.open({ kind: 'reminders', do: 'set', id: 'r1', text: 'Friday 9:00\nCall Mum', lang: 'en' })); t.mock.timers.tick(2000);
+  const posted = sent.length; look.quiet(); assert.deepEqual([rung.at(-1)[0], sent.length], ['', posted]); assert.match($('lens').textContent, /Set this reminder\?/);
+  $('t-close').onclick(); $('try').hidden = false; look.away();
   // the interpreter needs a microphone and a phone to hold out: this screen says where it works
   const talk = { kind: 'interpreter', do: 'start', mine: 'en', them: { code: 'es', name: 'Spanish', intro: '', note: '' }, online: '', mark: '', lang: 'en' };
   assert.equal(look.open(talk), true);

@@ -63,7 +63,16 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   input.setAttribute('maxlength', '1000');
   input.setAttribute('enterkeyhint', 'send');
   field.append(input, send);
-  bottom.append(ends, field);
+  // what rings or came while another screen is open: { words, press, leaves }, or null. It stays through every redraw
+  let news = null;
+  const newsLine = make('div', 'chat-news'), newsWords = make('span'), newsButton = button('chat-btn', '', () => {
+    const { press, leaves } = news ?? {};
+    if (leaves && whole) { whole = false; draw(); }                 // the screen it opens is behind the conversation
+    press?.();
+  });
+  newsLine.append(newsWords, newsButton);
+  newsLine.hidden = true;
+  bottom.append(newsLine, ends, field);
   if (!styled.has(document)) {
     styled.add(document);
     const style = make('style', '', STYLE);
@@ -97,6 +106,20 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   const toField = () => input.focus({ preventScroll: true });
   const guard = pressGuard();
   const announce = (text) => { read.textContent = ''; read.textContent = text; };
+
+  function drawNews() {
+    if (news) {
+      const [words, does] = news.words(t);
+      if (newsWords.textContent !== words) newsWords.textContent = words;
+      if (newsButton.textContent !== does) newsButton.textContent = does;
+      newsButton.setAttribute('aria-label', `${does}: ${words}`);
+    }
+    if (newsLine.hidden === !news) return;
+    const had = newsLine.contains(document.activeElement);
+    newsLine.hidden = !news;
+    if (!news) { newsWords.textContent = ''; newsButton.setAttribute('aria-label', ''); }
+    if (had) toField();                                             // its button had the keyboard, and is gone
+  }
 
   // ---- what is kept here ----
   const find = (id) => lines.find((l) => l.id === id) ?? null;
@@ -542,6 +565,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     input.placeholder = hint();
     input.setAttribute('aria-label', t('field'));
     typed();
+    drawNews();
     // made anew only when something on it changed: a button that has the keyboard keeps it through a look
     const now = JSON.stringify([lang, whole, current, at(), trying(), chat?.state, busy && [busy.said, busy.words], lines, screened.size]);
     const same = now === drawn;
@@ -615,6 +639,14 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     /** A sentence was pressed on the page: the answer to the one before no longer stands here. */
     rest() { if (busy || whole || !find(current)) return; current = null; draw(); },
     settled(id) { settle(id); draw(); },
+    /** One line for what rings or came. The page has it read out itself, but not from behind the open conversation. */
+    news(now) {
+      const was = news && newsWords.textContent;
+      news = now;
+      if (gone) return;
+      drawNews();
+      if (whole && now && newsWords.textContent !== was) announce(newsWords.textContent);
+    },
     wipe() { clear(); draw(); },       // Work IQ went off: what it answered leaves this screen too
     close() {
       gone = true;

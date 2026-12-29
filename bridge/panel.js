@@ -703,6 +703,7 @@ async function tryThis(wish) {
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
   tryIt: tryThis, go: (name) => go(name, true), settled: (id) => chat?.settled?.(id),
+  rings: (rings, seen) => chat?.news({ rings, seen }),
   type: () => { const line = $('chat')?.querySelector('textarea, input'); if (line && !$('q').getClientRects().length) line.focus({ preventScroll: true }); else $('q').focus(); },
   build(text, examples) {                                       // what the person was writing there is not overwritten
     const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
@@ -1612,7 +1613,7 @@ await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScr
 
 // "From your glasses" on Home: the texts put on this computer (panel/desk.js).
 toldAlready().catch(() => {});                              // nothing is lost when it cannot be asked: it comes again
-await import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});
+await import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, news: (texts) => chat?.news({ texts }) })).catch(() => {});
 await import('./panel/along.js').then(({ mountAlong }) => mountAlong($('along'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});       // what is pasted on Home, for the glasses
 
 // ---- start --------------------------------------------------------------------------
@@ -1638,7 +1639,7 @@ go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
   chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }).then((shown) => { if (shown) worked(); return shown; }), held, post, inSight, trying: () => trying() && (!aiShown() || needsAi), free: () => Boolean(health?.llm.none) && inSight(), needsAi: askForAi, cleared: wipeDisplay,
-    confirmed: (entry) => lookFile().then((l) => l.confirmed(entry)),
+    confirmed: (entry) => lookFile().then((l) => l.confirmed(entry)), quiet: () => look?.quiet(),
     // where the display is in sight, a typed question's answer stands on it too
     answered: (said, text) => { if (!inSight()) return; look?.away(); shows.answers(said, text);
       seeTry(); },

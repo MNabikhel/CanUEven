@@ -19,6 +19,7 @@ export const WORDS = {
     noneHere: 'None on this page. What runs on your glasses is shown there.',
     ringsAt: 'Rings at {x}.', listStays: 'Stays while this page is open.', listGone: 'That list is not in this page. A list is gone when its page is reloaded or closed.',
     timerGone: 'No timer is running in this page. It stops when its page is reloaded or closed.',
+    ok: 'OK', textCame: 'A text came from your glasses', textsCame: '{n} texts came from your glasses', showIt: 'Show it',
   },
   zh: {
     field: '提问，或者说出你想要的',
@@ -37,5 +38,6 @@ export const WORDS = {
     noneHere: '这个页面里没有。眼镜上运行的内容在眼镜上显示。',
     ringsAt: '{x} 响铃。', listStays: '页面打开时才会保留。', listGone: '这个页面里没有这个清单。页面刷新或关闭后，清单就没了。',
     timerGone: '这个页面里没有在计时。页面刷新或关闭后，计时就停了。',
+    ok: '知道了', textCame: '眼镜传来一段文字', textsCame: '眼镜传来 {n} 段文字', showIt: '去看看',
   },
 };
