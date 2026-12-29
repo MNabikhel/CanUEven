@@ -39,7 +39,7 @@ export function failure({ kind = 'broken', change = false, stays = false, to = '
   if (kind === 'small') return { title: change ? 'This change is too much for the model on this computer.' : 'This one is too much for the model on this computer.', why: stays ? 'It was made or changed while Work IQ was on, so it is not sent to a cloud service.' : '', ways: [model, 'simpler'] };
   if (kind === 'noModel') return { title: 'No model answered, so nothing was built.', why, ways: ['again'] };
   if (kind === 'cannot') return { title: 'This app cannot be built.', why, ways: ['differently'] };
-  return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: here ? ['simpler', model] : ['simpler'] };
+  return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: kind === 'brokeOff' ? ['again', 'simpler'] : here ? ['simpler', model] : ['simpler'] };      // brokeOff: the model server stopped, and a stronger model is no help
 }
 const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
 

@@ -209,6 +209,7 @@ export const FORMS = {
   'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',
   '{c} sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.': '{c} 发来的不是回答。请检查网络连接（访客 Wi-Fi 可能要你先登录），然后再试。',
   'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.': '模型服务器发来的不是回答。请再试一次。如果一直这样，请重新启动模型服务器。',
+  'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。',      // before the next one, which would leave its name in English
   '{c} stopped in the middle of its reply.': '{c} 回答到一半就停了。',
   '{c} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at {d}.': '{c} 说：请求太多，或者账户余额用完了。请稍后再试。如果一直这样，请到 {d} 查看你的账户。',
   '{c} had a problem answering (error {d}). Try again in a minute.': '{c} 回答时出了问题（错误 {d}）。请一分钟后再试。',
@@ -225,7 +226,6 @@ export const FORMS = {
   'The model server is not answering yet. It may be starting or updating. Wait a minute, then try again.': '模型服务器还没有回应。它可能正在启动或更新。请等一分钟再试。',
   'LM Studio put the model away before the answer was finished. Try again: CanUEven loads it again.': '回答还没写完，LM Studio 就把模型卸下了。请再试一次：CanUEven 会重新载入。',
   'The model in LM Studio stopped working. Try again. If it happens again, choose a smaller model in Settings.': 'LM Studio 里的模型停止工作了。请再试一次。如果还是这样，请在“设置”里换一个小一点的模型。',
-  'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask your question again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请把问题再问一次。',
   '{a} to {b} cents': '{a} 到 {b} 美分', 'about {a} cents': '约 {a} 美分', 'about ${a}': '约 ${a}', 'less than 1 cent': '不到 1 美分',
   'Roughly {cost} for each app and each change, which can take several requests. The company charges your own API account.': '每做一个应用、每改一次（可能要发几次请求），大约 {cost}，由该公司从你自己的 API 账户收取。',

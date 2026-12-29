@@ -180,7 +180,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
-    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
+    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.code === 'broke off' ? 'brokeOff' : e.kind ?? 'broken';
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
   }
 
@@ -456,7 +456,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** The change that waits for this ready app, or null. */
   const changeOf = (d) => { if (d?.then && now() - d.at > WAITS) d.then = null; return d?.then ?? null; };
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, unchosen: job.unchosen === true, kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'cannot' or 'broken'
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, unchosen: job.unchosen === true, kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'brokeOff', 'cannot' or 'broken'
     sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {

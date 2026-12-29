@@ -36,6 +36,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
     const text = building ? await (answers.shift() ?? reply()) : 'An ordinary answer.';       // a promise: held until the check says
     if (!body.stream) return send({ choices: [{ message: { content: text }, finish_reason: 'stop' }] });
     res.setHeader('Content-Type', 'text/event-stream');
+    if (text.half) { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text.half } }] })}\n\n`); setTimeout(() => res.destroy(), 50); return; }      // { half }: LM Studio stops while it writes
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);
     res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`);
     res.end('data: [DONE]\n\n');
