@@ -65,7 +65,8 @@
 //                     leave(true) goes to the page's own screen, whatever the tool had covered
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
-//                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
+//                     A second argument { bringBack: false }, for what the person chose just now: afterwards the first screen, not the text
+//                     it covered. Anything else came by itself: a tap or a double tap in its first 0.6 s does nothing to it.
 //   before()          only used here, after a tool that passes(): shows the answer again that the question was asked
 //                     over, and answers whether it did. A page may leave it out: then it is as after any other tool.
 //   others()          one line about what runs on behind this tool, or ''
@@ -158,7 +159,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let offered = [];                       // what that card offered, while it was on the display
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
   // One rule for every screen, so that a new one cannot be forgotten: when it is back after something covered it
-  // (a timer that rang), a tap or a double tap right then is still meant for what was there before.
+  // (a timer that rang), or something comes up by itself (a reminder), a tap or a double tap right then is still meant for what was there before.
   let cameAt = -Infinity, held = '';
   const early = () => { const ago = now() - cameAt; return ago >= 0 && ago < CAME_MS; };      // not after the clock is set back
   { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
@@ -218,6 +219,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (open !== kind && tools[open]?.holds?.()) return null;
       if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
       before();
+      if (bringBack) cameAt = now();                      // it came by itself; a picture (photo.js) was chosen by the person
       return openUp(kind);
     },
   })]));

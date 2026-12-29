@@ -321,6 +321,28 @@ test('a tap or a double tap right as a screen comes by itself is not for that sc
   t += 1000; tools.tap(); assert.ok(!tools.rings, 'a tap a second later does');
 });
 
+test('a double tap that was meant for the screen before does not put away what came up by itself: a reminder, an app\'s reminder, the end of a rest', async () => {
+  const soon = () => new Promise((r) => { setImmediate(r); });
+  const setUpWith = (more) => { const g = setUp({ get: async () => ({}), post: async () => ({}), current: () => 'An answer.', ...more }); g.go = async (s) => { for (let i = 0; i < s; i++) { g.pass(1); await soon(); await soon(); } }; g.ms = (n) => { g.t += n; }; return g; };
+  /** Too early: nothing happens. Later: it is put away. */
+  const both = (g, there) => { g.ms(200); g.tools.close(); assert.match(g.screen, there); assert.notEqual(g.tools.open, '', 'still there'); g.ms(200); g.tools.tap(); assert.notEqual(g.tools.open, ''); g.ms(300); g.tools.close(); assert.equal(g.tools.open, '', 'a moment later it closes'); };
+  const sent = [], due = [{ id: 'r', at: 1_000_000, label: 'Call Ann', lang: 'en' }];
+  const kept = setUpWith({ get: async (n) => (n === 'reminders-due' ? { due } : {}), post: async (n) => { sent.push(n); return {}; } });
+  while (!/Call Ann/.test(kept.screen ?? '')) await kept.go(1); kept.ms(200); kept.tools.close(); await soon(); assert.deepEqual(sent, [], 'not yet counted as seen'); kept.ms(500); kept.tools.close(); await soon(); assert.deepEqual(sent, ['reminders-seen']);
+  // the same while the answer to another reminder is still on the display
+  const over = setUpWith({ get: async (n) => (n === 'reminders-due' ? { due } : {}), post: async (n) => { sent.push(n); return { ok: true }; } });
+  over.tools.take({ kind: 'reminders', do: 'set', id: 'n', text: 'Monday\nCall Bob', lang: 'en' }); over.ms(1000); over.tools.tap(); await soon(); await soon(); assert.match(over.screen, /Reminder set/); while (!/Call Ann/.test(over.screen)) await over.go(1); both(over, /Call Ann/);
+  let asked = 0; const app = setUpWith({ get: async (n) => (n === 'app-reminders' && !asked++ ? { reminders: [{ id: 'a', in: 2000 }] } : {}), post: async (n) => (n === 'app-due' ? { name: 'Water', text: 'Drink a glass', lang: 'en' } : {}) });
+  while (!/Drink/.test(app.screen ?? '')) await app.go(1); both(app, /Drink a glass/);
+  const focus = setUpWith(); focus.tools.take({ kind: 'focus', do: 'start', work: 1, rest: 1, lang: 'en' }); focus.tools.close(); while (!/time to rest/i.test(focus.screen)) await focus.go(1); both(focus, /time to rest/i);
+  while (!/The rest is over/.test(focus.screen)) await focus.go(1); focus.ms(200); focus.tools.close(); assert.equal(focus.tools.open, 'focus'); focus.tools.away(); assert.match(focus.tools.note, /The rest is over/, 'the session is still there');
+});
+
+test('a picture the person has just chosen closes at once', async () => {
+  const g = setUp({ get: () => new Promise(() => {}), post: async () => ({}) });
+  g.tools.take({ kind: 'photo', do: 'send', file: {} }); assert.equal(g.tools.open, 'photo'); g.t += 100; g.tools.close(); assert.equal(g.tools.open, '');
+});
+
 test('timer: a paused one removed with a double tap can be brought back with a tap, for five seconds', () => {
   for (const bring of [true, false]) {
     const g = setUp();

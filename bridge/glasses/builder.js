@@ -282,8 +282,7 @@ export default {
     function tellNext() {
       const s = waiting[0];
       if (!s || (isOpen() && shown && shown.id !== s.id && settled(shown))) return;   // the one before it is still being read
-      const show = () => { shown = s; };
-      if (isOpen()) { show(); open(); } else if (!takeOver(show)) return;
+      if (!takeOver(() => { shown = s; })) return;
       waiting.shift();
       if (s.state === 'asking') { const mine = watched.get(s.id); if (mine) { mine.told = s.question; mine.seenAt = now(); mine.times = (mine.times ?? 0) + 1; } here(); }
     }
