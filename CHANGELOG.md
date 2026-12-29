@@ -64,6 +64,9 @@ Reminders for another day stay, if you had saved them under **My things**.
 - **Better answers from the apps that come along.** Next Meeting shows your note just before the meeting, Door Run says
   when to begin, Fair Split shares a cost for some between those only, and Time Plan puts a call at half past nine at half
   past nine. Last Time no longer notes a dose when you only ask "did Tom take the pill".
+- **"Hears better" works on older computers too.** On many of them it heard nothing at all, although CanUEven said it was
+  ready. If yours is one of them, the speech model is downloaded once more by itself (243 MB).
+- **"Ask again" works on the computer** when the AI did not fit into its memory before.
 - **"Hears better"** also answers sooner, and its licence is quoted with the note its maker added on 24 December.
 - **Repaired: reminders could wait or get lost.** One that was due could wait for hours behind an open message, and a double
   tap meant for the screen before could put it away. Two in the same minute now take turns until you tap.
