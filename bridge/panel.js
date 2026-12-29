@@ -267,6 +267,7 @@ function drawStatus() {
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
+  $('start-lm-help').hidden = /Developer/.test(now.lead) && /Developer/.test($('start-lm-help').textContent);      // the reason above has said it already
   $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
   const creditAt = h && !h.llm.ok && h.llm.code === 'no credit' ? CREDIT_AT[h.llm.provider] : '', notLoaded = Boolean(h && !h.llm.ok && h.llm.code === 'not loaded'), first = Boolean(creditAt || notLoaded || loadingAgain);      // the blue button is what helps; Settings steps back
   $('add-credit').hidden = !creditAt; if (creditAt) { $('add-credit').href = creditAt; news($('add-credit'), `Add credit at ${h.llm.provider}`); }

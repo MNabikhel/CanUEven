@@ -706,3 +706,12 @@ test('an address for away from this Wi-Fi: with Tailscale none is needed, and on
   await until('what comes next', async () => (await page.locator('#saved').textContent()) === 'Saved. Scan the new code on Home with the phone.');
   await page.locator('#menu [data-go="home"]').click(); await until('the new way', async () => /From anywhere: made-up\.example/.test(await page.locator('#way').textContent()));
 });
+
+test('LM Studio off: the Developer tab is named once, not above the button and below it too', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), named = async () => (await page.locator('#home').innerText()).match(/Developer tab/g)?.length ?? 0;
+  let startWhy = "LM Studio didn't start its server. Open LM Studio, go to the Developer tab and switch the server on.";
+  await page.route(/\/lmstudio(\?|$)/, async (r) => { const got = await r.fetch(); await r.fulfill({ response: got, json: { ...await got.json(), server: false, missing: false, unopened: false, startWhy } }); });
+  await faulty(page, () => ({ ok: false, code: 'unreachable', at: 'here', error: 'Its server is off.' }));
+  await until('the reason', async () => /didn't start/.test(await page.locator('#lead').textContent())); assert.equal(await named(), 1);
+  startWhy = ''; await page.reload(); await until('no reason', async () => /Its server is off/.test(await page.locator('#lead').textContent())); assert.equal(await named(), 1);
+});
