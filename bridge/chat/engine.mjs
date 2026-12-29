@@ -22,6 +22,7 @@ import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 import { inTaiwan } from '../features/taiwan.mjs';
 import { saysNo } from '../features/closes-card.mjs';
+import { sizeRequest } from '../features/size.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
@@ -160,6 +161,9 @@ const VALUE = { yes: say('on', '开'), no: say('off', '关'), 'en,zh': say('Engl
 
 /** A wish about the size of the letters, with no app open: nothing here changes it, and no model says it did. */
 const LETTERS = /^(?:(?:can|could) you )?(?:make (?:the )?(?:letters|text|font|writing) (?:a bit )?(?:bigger|larger|smaller)|(?:bigger|larger|smaller) (?:letters|text|font))(?: please)?[\s.?!]*$|^(?:请|請)?(?:把)?字(?:体|體)?(?:调|調|放|弄|改|变|變)?(?:得)?(?:大|小)(?:一)?(?:点|點|些)[\s。！？?]*$/i;
+
+/** The screens where no app is in front of the person: there a sentence is about an app only when it names it. */
+const NO_APP_HERE = ['home', 'things', 'connectors', 'settings'];
 
 const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
 
@@ -323,6 +327,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // said here, these would get a bare "OK." from the glasses' rules and nothing would happen
     if (!at.app && NOT_HEAR.test(text)) return add({ said: text, text: pick(language, FIXED.listens) });
     if (!at.app && BARE_OFF.test(text)) return add({ said: text, text: pick(language, FIXED.whatOff) });
+
+    // the letters on the glasses are not changed from here, so nothing may say that they were
+    if (at.away && sizeRequest(text)) return add({ said: text, text: pick(language, FIXED.letters) });
 
     // the glasses' own rules: timers, notes, the calendar, apps
     const answer = async (question) => {
@@ -547,7 +554,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         return forgets === came.era ? keep(line) : line;
       }
       const around = at?.around && typeof at.around === 'object' && JSON.stringify(at.around).length < 20000 ? at.around : null;
-      const where = { screen: String(at?.screen ?? ''), ...(at?.trying === true ? { trying: true } : {}), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
+      const where = { screen: String(at?.screen ?? ''), ...(at?.trying === true ? { trying: true } : NO_APP_HERE.includes(at?.screen) ? { away: true } : {}), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
       // what waited for a press and was answered on the page waits no more
       if (Array.isArray(at?.settled)) for (const l of lines) if (l.next) { l.next = l.next.filter((t) => !at.settled.includes(t.id)); if (!l.next.length) delete l.next; }
       // the display on the page asks "Delete this app?": a typed no is for that, and closes it before a tap can say yes

@@ -489,6 +489,30 @@ test('a wish about letter size with no app open is answered plainly, and no mode
   assert.deepEqual(s.did.written, []);
 });
 
+test('with an app open, a screen without it changes that app only by its name; Try it and Apps change it as before', async (t) => {
+  const id = 'abcdefabcdef', put = (dir) => {
+    const at = path.join(dir, 'apps', id); fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, 'about.json'), JSON.stringify({ kind: 'glasses', name: 'Water Tracker', about: 'Made up for a check', uses: [] }));
+    fs.copyFileSync(new URL('../glassapps/included/fridge-shelf/app.js', import.meta.url), path.join(at, 'app.js'));
+  };
+  const w = await watched(t, { before: put }), page = { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } };
+  const type = async (text, at, language = 'en') => JSON.parse((await w.post('chat/say', { text, language, at }, page)).text.trim().split('\n').at(-1)).line;
+  const jobs = async () => (await w.get('pc/own-apps', { from: 'computer' })).json.jobs.map((j) => j.request);
+  // each build is over before the next sentence: the stand-in writes no app
+  const over = async () => { for (let i = 0; i < 200 && (await w.get('pc/own-apps', { from: 'computer' })).json.jobs.some((j) => j.state === 'building'); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const open = async () => { const line = await type('open Water Tracker', { screen: 'try' }); assert.equal(line.tool?.do, 'run', line.text); assert.ok(!line.tool.view.closed, 'it stays open'); };
+  for (const screen of ['settings', 'home', 'things', 'connectors']) {
+    await open();
+    assert.equal((await type('make the letters bigger', { screen })).text, FIXED.letters.en, screen);
+    assert.equal((await type('把字调大一点', { screen }, 'zh')).text, FIXED.letters.zh, screen);
+    for (const text of ['make it bigger', 'undo that', 'make the numbers blue']) assert.equal((await type(text, { screen })).work, undefined, `${screen}: ${text}`);
+  }
+  assert.deepEqual(await jobs(), [], 'nothing is being built');
+  for (const [text, at] of [['make the water tracker bigger', { screen: 'settings' }], ['make the letters bigger', { screen: 'try' }], ['make the letters bigger', { screen: 'apps' }], ['make the letters bigger', { screen: 'apps', app: id }], ['make the letters bigger', { screen: 'home', trying: true }]]) {
+    await open(); const line = await type(text, at); assert.equal(line.work?.id, id, `${JSON.stringify(at)}: ${line.text}`); assert.deepEqual(await jobs(), [text]); await over();
+  }
+});
+
 test('an English screen is answered in English, also when speech is set to Mandarin only', async (t) => {
   const w = await watched(t, { env: { STT_LANGUAGE: 'zh' } });
   const got = await w.post('chat/say', { text: 'what do you hold?', language: 'en' }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });
