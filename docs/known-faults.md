@@ -149,6 +149,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
   second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
+- Timers and lists come back after a reload as long as CanUEven on the computer keeps running. With two pages open at
+  once, or right after "forget everything", look once whether they are there.
 - A timer cannot be renamed by voice.
 - A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
 - 把第一个计时器关掉 ("turn the first timer off") with one timer and one reminder says there is none, and changes nothing.
