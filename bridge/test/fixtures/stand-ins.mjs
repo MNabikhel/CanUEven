@@ -62,6 +62,7 @@ if (process.argv[1] === me) {
       fs.writeFileSync('node_modules/one/index.js', env.NPM_BRINGS ?? 'new');
       fs.writeFileSync('node_modules/one/package.json', '{"version":"1.0.0"}');
       fs.writeFileSync('node_modules/linux-setting', env.ONNXRUNTIME_NODE_INSTALL ?? 'not set');
+      for (const system of ['darwin', 'linux', 'win32']) { const dir = `node_modules/onnxruntime-node/bin/napi-v6/${system}/x64`; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/speech.node`, system); }
       if (!args.includes('--omit=dev')) { fs.mkdirSync('node_modules/electron'); fs.writeFileSync('node_modules/electron/package.json', '{"version":"45.7.0"}'); } else fs.mkdirSync('node_modules/@electron');
       if (how !== 'no-record') fs.writeFileSync('node_modules/.package-lock.json', JSON.stringify({ packages: { 'node_modules/one': { version: '1.0.0' } } }));
       say('added 1 package');

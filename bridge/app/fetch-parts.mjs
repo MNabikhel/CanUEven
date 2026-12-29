@@ -323,6 +323,9 @@ async function fetchParts(base, window, meanwhile = () => false) {
     if (!whole(fresh)) return '?';
     if (!window) for (const scope of ['@electron', '@electron-internal']) try { fs.rmdirSync(path.join(fresh, scope)); } catch { /* npm leaves these two behind, empty */ }
     if (meanwhile()) return '';
+    // The speech part comes with its programs for all three systems, in one download: only this one's are ever loaded.
+    const speech = path.join(fresh, 'onnxruntime-node', 'bin');
+    for (const set of names(speech)) for (const system of ['darwin', 'linux', 'win32']) if (system !== process.platform) await remove(path.join(speech, set, system));
     fs.writeFileSync(path.join(fresh, NOTE), noteFor(base, window));
     await swap(fresh, modules, path.join(local, 'parts-before'));
     return '';

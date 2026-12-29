@@ -66,6 +66,7 @@ test('the parts are fetched once, into a folder of their own, and the next start
   assert.equal(c.asked(), 'npm install --no-audit --no-fund --omit=dev', 'without the parts of the window');
   assert.deepEqual([c.read('node_modules/one/index.js'), fs.existsSync(c.at('node_modules', '@electron'))], ['new', false]);
   assert.equal(c.read('node_modules/linux-setting'), process.platform === 'linux' ? 'skip' : 'not set', 'no graphics-card files on Linux');
+  assert.deepEqual(fs.readdirSync(c.at('node_modules', 'onnxruntime-node', 'bin', 'napi-v6')), [process.platform], "of the speech part's programs only this system's stay");
   assert.deepEqual(c.local(), ['deps-4'], 'nothing else stays');
   r = c.run();
   assert.deepEqual([r.code, r.out, c.npm()], [0, HERE, 1]);
@@ -296,7 +297,19 @@ test('parts made for another kind of computer are fetched again; without interne
   r = c.run();
   assert.match(r.out, /made for another kind of computer/);
   assert.equal(c.read('node_modules/one/index.js'), 'new');
+  assert.deepEqual(fs.readdirSync(c.at('node_modules', 'onnxruntime-node', 'bin', 'napi-v6')), [process.platform], 'the speech part has the program for this one');
   assert.equal(c.run().out, HERE);
+});
+
+test("a virus scanner holds the speech part's programs for another system: they stay, and the start goes on", () => {
+  const c = copy(), held = c.at('held.mjs');
+  fs.writeFileSync(held, `import fs from 'node:fs';
+const rm = fs.promises.rm;
+fs.promises.rm = async (p, o) => { if (/napi-v6/.test(p)) throw Object.assign(new Error('held'), { code: 'EBUSY' }); return rm(p, o); };`);
+  const r = c.run({}, undefined, ['--import', pathToFileURL(held).href]);
+  assert.deepEqual([r.code, /App parts: +downloaded\./.test(r.out)], [0, true], r.out);
+  assert.equal(fs.readdirSync(c.at('node_modules', 'onnxruntime-node', 'bin', 'napi-v6')).length, 3);
+  assert.deepEqual([c.run().out, c.local()], [HERE, ['deps-4']]);
 });
 
 test('the window stays with an update of the parts: its program moves over, and is not fetched again', () => {
