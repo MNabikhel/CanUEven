@@ -197,7 +197,7 @@ test('timer: a swipe takes a minute off or puts one on, never the last one', () 
   g.tools.take({ ...TIMER, seconds: 600, label: 'rice' }); g.tools.down(); assert.match(g.all(), /2 timers/, 'with several a swipe down shows them all'); fits(g.scene, 'the list'); assert.match(g.shapes(), /"text\\":\\"Rice/);
 });
 test('timer: with "Hold: talk" put in, the lowest line still names the swipes, for one timer and for several, running and paused', () => {
-  const says = { en: [/ {3}Up: \+1, down: -1 min {3}/, / {3}Up: \+1 min, down: all {3}/], zh: [/ {3}上下滑：加减1分钟 {3}/, / {3}上下滑：加1分\/全部 {3}/], 'zh-Hant': [/ {3}上下滑：加減1分鐘 {3}/, / {3}上下滑：加1分\/全部 {3}/] };
+  const says = { en: [/ {3}Up: \+1, down: -1 min {3}/, / {3}Up: \+1 ?m(?:in)? {3}Down: list {3}/], zh: [/ {3}上下滑：加减1分钟 {3}/, / {3}上滑\+1分，下滑列表 {3}/], 'zh-Hant': [/ {3}上下滑：加減1分鐘 {3}/, / {3}上滑\+1分，下滑列表 {3}/] };
   for (const lang of LANGS) {
     const g = worn(), low = () => withHold(g.bottom()); g.tools.take({ ...TIMER, lang, seconds: 600, label: 'pasta' });
     for (const swipes of says[lang]) {
@@ -218,6 +218,13 @@ test("time's up: the ring blinks as a whole, the name and the words stay, and a 
   hour.pass(1800); assert.match(hour.shapes(), /Time's up[^]*Call home[^]*(?:14:30|2:30 PM)/); assert.match(hour.text, /Call home\n(?:14:30|2:30 PM)/);
   // over an app's list and over the steps: what was there comes back
   const over = worn(); over.tools.take({ ...TIMER, seconds: 60, label: 'tea' }); over.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk'], lang: 'en' }); over.pass(61); assert.match(over.shapes(), /bell|Time's up/); over.pass(1); over.tools.tap(); assert.match(over.shapes(), /milk/);
+});
+test('timer: the lowest line names no swipe that does nothing: a minute less in the last one; and a reminder that is paused is counted like a timer', () => {
+  for (const [lang, one, both] of [['en', 'Up: +1 min', 'Up: +1, down: -1 min'], ['zh', '上滑：加1分钟', '上下滑：加减1分钟'], ['zh-Hant', '上滑：加1分鐘', '上下滑：加減1分鐘']]) {
+    const g = worn(), swipe = () => g.bottom().split('   ')[1]; g.tools.take({ ...TIMER, lang, seconds: 62, label: 'tea' }); assert.equal(swipe(), both); g.pass(2); assert.equal(swipe(), one);
+    g.tools.down(); assert.match(g.shapes(), /1:00/); g.tools.tap(); assert.equal(swipe(), one, 'paused'); g.tools.up(); assert.equal(swipe(), both); g.tools.down(); assert.match(g.shapes(), /1:00/);
+    const h = worn(); h.tools.take({ ...TIMER, lang, seconds: 7200, at: h.now + 7200000, clock: 16 * 60, label: 'call home' }); h.tools.take({ kind: 'timer', do: 'pause', lang }); assert.equal(h.bottom().split('   ')[1], both); h.tools.down(); assert.match(h.shapes(), /1:59:00/);
+  }
 });
 test('the clock is drawn in every language, and says what runs on behind it', () => {
   for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到点|到點/); }
