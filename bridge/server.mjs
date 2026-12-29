@@ -40,7 +40,7 @@ import { stopCopilot } from './copilot.mjs';
 import { firstOf, makerOf } from './copilot-models.mjs';
 import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
 import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, refusedKey, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
-import { startLmStudio, startedByUs, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
+import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
 import { say } from './app/say.mjs';
@@ -1162,7 +1162,7 @@ async function lmStudioView() {
   const is = seen.server ? (lmAwaited = false, '') : lmStudioNow(false), missing = !seen.server && is === 'none', unopened = !seen.server && is === 'unopened';
   const offer = lmOffer(seen), free = offer && freeSpace();
   return {
-    inUse: true, ...seen, missing, unopened, startedByUs: startedByUs() && onThisComputer(cfg.llmUrl), get: missing || unopened ? (tooSmallForAModel(memoryHere()) ? { can: false, why: 'small' } : await lmStudioForHere()) : null, loading: Boolean(seen.model && loading === seen.model.id),
+    inUse: true, ...seen, missing, unopened, get: missing || unopened ? (tooSmallForAModel(memoryHere()) ? { can: false, why: 'small' } : await lmStudioForHere()) : null, loading: Boolean(seen.model && loading === seen.model.id),
     memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
     suggestion: offer?.usual ?? null, smaller: offer?.smaller ?? null,
     // too little room for one of them: how much there is, and for which. CanUEven cannot know whether the models are

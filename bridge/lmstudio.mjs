@@ -72,8 +72,6 @@ function run(file, args, timeoutMs) {
  *  The bridge asks while it starts, and the Settings button can ask at the same time: a second
  *  request for the same server waits for the start already under way instead of running lms twice. */
 let starting = null;                                                      // { llmUrl, promise } while lms is being asked
-let asked = false;                                                        // lms ran for us: LM Studio, if it was closed, came up without its window
-export const startedByUs = () => asked;
 export function startLmStudio(llmUrl, { waitMs = 90000 } = {}) {
   if (starting?.llmUrl === llmUrl) return starting.promise;
   const promise = startOnce(llmUrl, waitMs).finally(() => { if (starting?.promise === promise) starting = null; });
@@ -141,7 +139,6 @@ async function startOnce(llmUrl, waitMs) {
     if (result.spawnFailed && !result.missing && !result.blocked) { await sleep(2000); result = await start(); }
     if (!result.missing) break;                                           // not installed there: try the next place
   }
-  if (result.ok || result.timedOut) asked = true;
   for (let i = 0; result.ok && i < 20 && !(await serverAnswers(llmUrl)); i++) await sleep(500);
   if (await serverAnswers(llmUrl)) return { running: true };
   const how = 'Open LM Studio, go to the Developer tab and switch the server on.';
