@@ -1,11 +1,10 @@
-// Which check files fit a change: what "npm test -- --near" asks (all.mjs runs them), and what an unchanged checkout is known by.
+// Which check files fit a change: what "npm test -- --near" asks (all.mjs runs them).
 //
 // A check file fits when it shares rare words with the changed lines: a name only three check files have says much, one that
 // half of them have says next to nothing. Tried on 80 earlier changes, it named two in three
 // of the check files that were changed along with them (three in four with 30 instead of 20). So it is a choice, and the full
 // "npm test" is still needed.
 import { execFileSync } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -58,14 +57,7 @@ export function near(dir, all, given) {
   const page = changed.some((f) => /(^|\/)(app\.html|glasses\/.*)$/.test(f) && !inTests(f));
   const ranked = all.filter((f) => !always.includes(f) && (page || f !== 'app.test.mjs')).map((f) => [f, score(f)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, MOST).map(([f]) => f);
 
-  const files = [...always, ...ranked], code = others.filter((f) => !/\.md$|^\.(claude|github)\//.test(f));
-  if (!files.length && code.length) throw new Error(`${said}\nNo check file shares a word with ${code.join(', ')}. Name the check files yourself, or run them all: npm test`);
-  return { files, said: `${said} Check files that changed or use something that did: ${always.length}. That fit by their words: ${ranked.length}.${files.includes('app.test.mjs') || !all.includes('app.test.mjs') ? '' : '\nLeft out: app.test.mjs. It is long; run it too (npm test -- app) if what the phone page or the glasses do has changed.'}` };
-}
-
-/** One line that is another as soon as any file git lists differs, or a new one is there, or the installed parts do; and where to keep it. */
-export function fingerprint(dir) {
-  const { top, git, names } = checkout(dir), sum = crypto.createHash('sha256').update(git('ls-files', '-s'));
-  for (const f of names('ls-files', '-mo', '--exclude-standard')) { sum.update(`\0${f}\0`); try { sum.update(fs.readFileSync(path.join(top, f))); } catch { sum.update('gone'); } }
-  return { print: sum.update(read(path.join(dir, '..', 'node_modules', '.package-lock.json'))).digest('hex'), kept: path.resolve(top, git('rev-parse', '--git-path', 'canueven-checks').trim()) };
+  const files = [...always, ...ranked], deleted = changed.filter((f) => inTests(f) && f.endsWith('.test.mjs') && !fs.existsSync(path.join(top, f)));
+  if (!files.length) throw new Error(`${said}\nNothing was run: no check file fits ${changed.join(', ')}. Name the check files yourself, or run them all: npm test`);
+  return { files, said: `${said}${deleted.length ? ` Deleted: ${deleted.map((f) => path.posix.basename(f)).join(', ')}.` : ''} Check files that changed or use something that did: ${always.length}. That fit by their words: ${ranked.length}.${files.includes('app.test.mjs') || !all.includes('app.test.mjs') ? '' : '\nLeft out: app.test.mjs. It is long; run it too (npm test -- app) if what the phone page or the glasses do has changed.'}` };
 }

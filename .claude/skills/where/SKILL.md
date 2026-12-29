@@ -9,7 +9,7 @@ What the other files are: docs/guide.md, "For developers". `bridge/test/where.te
 ## A sentence, from the microphone to the answer
 1. `app.html` sends it. `server.mjs` `api` takes `ask-audio`, `ask-text` and `ask-again`; `transcribe` turns sound into text.
 2. `server.mjs`, before any feature: yes to an offer (`saysYes`), "shorter" (`spokenAgain`, `againIn`), "no, I said" (`correction`), an app for the computer (`wishFor`).
-3. `features/index.mjs` `featureFor`: what only asks or tells changes nothing (`asks`, `onlyTold`); a command for what is on the display comes first; then the first match in `FEATURES`, whose lines give the reasons for their order.
+3. `features/index.mjs` `featureFor`: what only asks or tells changes nothing (`onlyAsks`, for Chinese also `asks`; `onlyTold`); a command for what is on the display comes first; then the first match in `FEATURES`, whose lines give the reasons for their order.
 4. No match: `server.mjs` `answer` asks the model (`providers.mjs`). An order nobody took is offered to be tapped (`assistant/meant.mjs`, `assistant/reword.mjs`).
 5. `glasses/index.js`: the file that draws the reply's tool.
 
@@ -24,7 +24,7 @@ Typed on the computer: `chat/engine.mjs`, `chat/understand.mjs`; the same featur
 | Calendar | `features/connect.mjs` | `talk/calendar.mjs` | `features/chinese/calendar.mjs` |
 | Apps | `features/glassapps.mjs`, `builder/wish.mjs` | `talk/apps.mjs` | `features/chinese/apps.mjs` |
 
-"Undo", "never mind": `features/takeback.mjs`, `features/calledoff.mjs`. Several orders at once: `assistant/split.mjs`, `features/several.mjs`, `talk/two.mjs`.
+"Undo", "never mind": `features/takeback.mjs`, `features/calledoff.mjs`. Several orders at once: `assistant/split.mjs`, `features/several.mjs`. An order and a question: `talk/two.mjs`.
 
 ## Screens (the English stands where it is used)
 | | Drawn by | Chinese |
@@ -33,7 +33,7 @@ Typed on the computer: `chat/engine.mjs`, `chat/understand.mjs`; the same featur
 | Settings | `panel.html`, `panel.js` | `panel/settings-words.js` |
 | My things, Connectors | `panel/index.js`, `panel/connect.js` | `panel/settings-words.js` |
 | Apps | `panel/builder.js`, `panel.js` | `panel/words.js` |
-| Chat | `panel/chat.js` | `panel/chat-words.js` |
+| Chat | `panel/chat.js` | `panel/chat-words.js` (both languages) |
 | Phone | `app.html`, `glasses/phone.js` | `glasses/phone.js` |
 
 A tool on the glasses holds both languages itself. `glasses/traditional.js` is written by `test/make-traditional.mjs`, not by hand.

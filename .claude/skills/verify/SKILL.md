@@ -39,7 +39,7 @@ Changed words on a screen: search `bridge/test` for the old words and run every 
     cd bridge && npm test
 
 Run it in the background: it says once a minute how far it is and which files are running. One run at a time on a
-computer. A pass is remembered for the day until a file changes; `npm test -- --again` runs it all the same. On GitHub
+computer. On GitHub
 the log also has every file with its time, and why a check was left out.
 
 ## 3. The start files and a day with the app
@@ -139,7 +139,7 @@ tried when this was written; starting and rerunning were not.)
 - Some checks depend on the hour or the date. Ask whether it would fail at night or near midnight;
   `test/fixtures/set-clock.mjs` and `moved-clock.mjs` set the clock.
 - The local hour can be moved for one file: `TZ=Etc/GMT-9 npm test -- NAME` (nine hours ahead of UTC).
-- A check file is stopped after 7 minutes (`420_000` in `bridge/test/all.mjs`). Keep every file far below that.
+- A check file is stopped after 7 minutes, on Node.js 24 after 14 (`420_000` in `bridge/test/all.mjs`). Keep every file far below that.
 - In a copy or worktree, `bridge/node_modules` may be a link. Never add it (no `git add -f`); read
   `git status` before anything is added.
 
