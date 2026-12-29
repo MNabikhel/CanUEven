@@ -2,10 +2,25 @@
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
 each part was tried, with what, and what nobody has tried. Most of it was written up for version 0.6.0, on
-December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29. Many parts were tried on their own,
+December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 on December 29. Many parts were tried on their own,
 before the finished version was put together. The automated checks were run on the finished version.
 
-**What is new in 0.7.0,** and where this page says more:
+**One person has used version 0.7.0 on a Windows computer with the real LM Studio,** on December 29, 2026. Questions
+were answered. LM Studio's own window did not open. That was ordinary use, not a test of every part: where this page says that
+something was not tried on Windows or with LM Studio, nothing more is known about it than before.
+
+**What is new in 0.7.1.** All of it was checked on Linux with stand-ins, and none of it on real glasses, on a person's own
+Windows PC or Mac, or in a real company network:
+
+| New | Tried with | Not tried |
+| --- | --- | --- |
+| "Hears better" with one press, and "Try again" | Checks: the real server with a stand-in for the download site that sends the model, breaks off or refuses it, and the button's own code with a made-up page | A company network that really refuses it |
+| Which AI the phone names, and what is held back | Checks: the phone's real page with made-up glasses, and the real server with a stand-in for OpenAI that records every request. Typed, spoken, a list, a message and an app that asks the AI | A real key, a real phone |
+| "Build it" while a choice is not saved | Checks: the screen's own code with a made-up page, for OpenAI, Anthropic and GitHub Copilot | A real key |
+| Last Time: a tap after a question | Checks: the app's own code with a stand-in for its locked box, in English and Chinese, asked while it was open and while it was closed | Real glasses, a real voice |
+<!-- OPEN for 0.7.1 (change 2): the repair for the rare gap. (change 5): LM Studio opens with its window. Add how each was tried. -->
+
+**What was new in 0.7.0,** and where this page says more:
 
 | New | Tried with | Not tried |
 | --- | --- | --- |
@@ -36,7 +51,7 @@ code and looked at. "Helper" means an AI helper, not a person.
 | The 28 included apps | Their own checks and painted pictures; most also random touches; some in the simulator. The newest nine: see [Apps](#apps) |
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |
-| LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins |
+| LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins. One person used 0.7.0 with it on Windows |
 | Hiding from listeners on the same Wi-Fi | A recorder between Chromium and CanUEven, and between a made-up phone and CanUEven. See [below](#the-same-wi-fi) |
 | Start files and updates | For real, by a program, on Linux; GitHub is set up to do the same on its Windows machine and Mac |
 
@@ -51,7 +66,7 @@ code and looked at. "Helper" means an AI helper, not a person.
   strangers are allowed.
 - Reading the Chinese words: no native Chinese reader has. The interpreter's other languages have not
   been read by native speakers either.
-- CanUEven used by hand on a Mac or a Windows PC, or LM Studio's own window.
+- CanUEven used by hand on a Mac, or LM Studio's own window together with CanUEven.
 - A real Tailscale network, work VPN or virtual machine.
 - A screen reader, Safari, Firefox, or a Chinese input method.
 - Living with it: a noisy kitchen, a real meeting, two people speaking two languages, a whole day's battery.
@@ -61,7 +76,7 @@ reports for the running library once CanUEven's switch is set, and lists one wit
 (`bridge/test/windows-reports.test.mjs`). The switch is one the library has for its own tests and does not
 promise to keep; the same file checks that the library still has it. The Windows run of the start file
 plays a recorded sentence to the app and compares the words, and fails if it cannot
-(`bridge/test/real-start.mjs`). No PC of a person's own was tried.
+(`bridge/test/real-start.mjs`). This was not looked at on a person's own PC.
 
 ## The automated checks
 
@@ -299,7 +314,8 @@ seconds; after two answers that came too late, timers start at once for half an 
 ## Setting up, start files and updates
 
 - **Start files:** used for real on Linux, and by a program on GitHub's Windows machine and Mac: first
-  start, second start, an update. **Nobody has double-clicked them**, also not inside a ZIP. Not tried:
+  start, second start, an update. One person has used CanUEven on Windows; how the start file behaved there was not
+  written down. **Nobody has written down a double-click on any of them**, also not inside a ZIP. Not tried:
   Linux on an ARM chip, a Mac with Apple's chip and a Node.js for Intel, Smart App Control, a virus scanner
   that holds files, and what a Mac or Windows asks on the first opening.
 - **The download from GitHub:** on Linux, the ZIP was unzipped and started with its start file, and it answered
@@ -347,6 +363,8 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
 
 ## LM Studio, cloud services and Work IQ
 
+- **LM Studio, real, on Windows (0.7.0):** one person asked questions and got answers. LM Studio's window did not open.
+  Which model it was, and how long an answer took, was not written down.
 - **LM Studio, real (Linux, up to 0.5.0):** real models (Gemma 3 1B, Qwen3 1.7B, Qwen2.5 Coder 7B, Gemma 4
   E2B); finding and loading a model, the download route, faster answers without "thinking", spoken and typed
   questions in English and Mandarin. LM Studio asking for a token was checked with a stand-in only, and so
