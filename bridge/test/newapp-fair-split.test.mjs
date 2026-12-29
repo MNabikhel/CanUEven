@@ -49,6 +49,20 @@ test('English and Chinese, words and digits, money only when said', async () => 
   }
 });
 
+test('Chinese has no spaces: what was paid for is not part of the name, and a made-up person shares no bill', async () => {
+  for (const [text, payer, amount, what] of [['小王晚饭花了一百二', '小王', 12000, '晚饭'], ['小王付了晚饭一百二十块', '小王', 12000, '晚饭'], ['小王付了晚饭十二块五', '小王', 1250, '晚饭'], ['晚饭小李付了一百二', '小李', 12000, '晚饭'], ['晚饭我付了一百二', '*', 12000, '晚饭'], ['小李 花了八十', '小李', 8000, ''], ['Jo 花了80', 'Jo', 8000, ''], ['小王飞机票花了八百', '小王', 80000, '飞机票'], ['我打车花了三十', '*', 3000, '打车'],
+    ['小王昨天花了八十', '小王', 8000, ''], ['小王电影票花了80元', '小王', 8000, '电影票'], ['小王晚飯花了一百二', '小王', 12000, '晚飯'], ['小王付了門票六十塊錢', '小王', 6000, '門票'], ['小王花了八十', '小王', 8000, ''], ['小王付了一百二买晚饭', '小王', 12000, '晚饭'], ['小王子花了八十买菜', '小王子', 8000, '菜']]) {
+    const a = open('fair-split', { lang: 'zh', kept: { table: { people: ['小李'] } } }); await a.start(); await settled(a); await talk(a, text);
+    const [cost] = a.kept.table?.costs ?? []; assert.deepEqual([cost?.p, cost?.a, cost?.f], [payer, amount, what], text); assert.deepEqual(plain(a.kept.table.people), ['*', '小李'].includes(payer) ? ['小李'] : ['小李', payer], text);
+  }
+  // not sure: nothing is noted, and it says how to say it
+  for (const text of ['晚饭花了一百二', '小李按摩花了两百', '小李妈妈花了两百', '我妈花了八十', '小王没付一百二', '小王替小李付了晚饭一百二', '小王付了小李的晚饭一百二', '小王付了一百二十块三十',
+    '水电煤花了两百', '酒店房间花了八百', '晚饭小王付了一百二', '中午打车花了三十', '昨晚火锅花了三百', '周六晚饭花了三百', '小王付了阿明一百块', '小王付了阿明晚饭一百二', '小王给小李付了打车三十']) {
+    const a = open('fair-split', { lang: 'zh', kept: { table: { people: ['小李'] } } }); await a.start(); await settled(a); await talk(a, text);
+    assert.match(a.text, /请说谁付了多少钱/, text); assert.equal(a.kept.table?.costs?.length ?? 0, 0, text);
+  }
+});
+
 test('no number or name is made up; nothing heard says so; people are added and removed', async () => {
   for (const text of ['Sam paid for milk', 'Sam paid twelve fifty for milk', 'he paid 5 for it', 'Sam paid 5 for me', '']) {
     const a = open('fair-split'); await a.start(); await talk(a, text);

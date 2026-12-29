@@ -252,3 +252,29 @@ test('today\'s reminder is listed with the minute it was set for, a second more 
     assert.ok(got.reply.replace(/\s/g, ' ').includes(`${want} pills`), `${off}: ${want} in ${got.reply}`);
   }
 });
+
+// "Done", to the reminder of Promises: "OK." alone was believed, and the promise stayed open
+test('"done" to a reminder of Promises ticks it off with a tap, and is never only answered "OK."', async (t) => {
+  const off = 13 - new Date().getUTCHours(), d = await together({ env: { TZ: `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` } }); t.after(() => d.close());      // early afternoon there, at every hour
+  const promise = async (who) => { const at = new Date(Date.now() + 2 * 60000 + off * 3600000), said = await d.say(`I promised ${who} to send the budget today at ${at.getUTCHours()}:${String(at.getUTCMinutes()).padStart(2, '0')}`); assert.match(said.reply, /Noted/); };
+  const rings = async () => { await d.pass(8); assert.ok(await d.shows(/Tap: OK|轻点：知道了/), d.screen()); assert.equal(d.tools.open, 'app'); };
+  const open = async (re, why) => assert.match((await d.say('what are my promises')).screen, re, why);
+  await promise('Priya'); await rings();
+  for (const said of ['done', 'Done?', "It's done.", 'I did it', 'tick it off', '搞定了', '已經做完了']) {
+    const got = await d.say(said);
+    assert.equal(got.tool?.asks, true, `${said}: ${got.reply}`); assert.match(d.screen(), /budget[^]*(?:Double tap: don't|点两下：不要)/, said);
+    await d.doubleTap(); await open(/budget/, `${said}: nothing before the tap`); await d.doubleTap(); await rings();
+  }
+  for (const said of ['not done', "it's not done yet", 'is it done?', "don't tick it off", 'thanks', 'never mind', '还没做完', '做完了吗']) { const got = await d.say(said); assert.equal(got.tool, undefined, said); assert.doesNotMatch(got.reply, /Promises|承诺/, said); await rings(); }
+  // with a timer behind it, "done" is still the reminder's
+  await d.say('set a rice timer for 40 minutes'); await d.doubleTap(); await rings();
+  await d.say('done'); await d.pass(1); await d.tap(); await d.pass(1);
+  await open(/No promises left/, 'after the tap'); assert.equal(d.tools.timers.length, 1);
+  await d.doubleTap(); await d.pass(9); assert.doesNotMatch(d.screen(), /Tap: OK/, 'what is done does not remind again');
+  // one reminder for two: it cannot be told which is done, and that is said
+  await promise('Anna'); await promise('Tom'); await rings();
+  assert.equal((await d.say('done')).reply, 'Nothing was changed in Promises. To do that, say: open Promises.');
+  await rings(); assert.equal((await d.say('做完了')).reply, '“承诺”里什么都没有改。要改，请说：打开承诺。'); await rings(); await d.tap();
+  // and with no reminder there it is an ordinary "done"
+  await d.say('stop the rice timer'); assert.doesNotMatch((await d.say('done')).reply, /Promises/);
+});

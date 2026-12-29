@@ -833,7 +833,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     reminders: () => reminders.filter((r) => !r.given).map(({ id, at }) => ({ id, at })),
     /** Does something this app started still come, within half a day? Closing the app does not end that. */
     runsOn: (app) => reminders.some((r) => r.app === app && !r.given && r.at - now() < 12 * 3600000),
-    /** The reminder that is due, once: { name, text }, or {} when it was called off. */
+    /** The reminder that is due, once: { app, name, text }, or {} when it was called off. */
     async due(id, ctx) {
       const r = reminders.find((x) => x.id === id);
       // It stays for a while, in case the answer gets lost on the way and the page asks again.
@@ -841,11 +841,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       if (!r) return {};
       const own = r.lang === 'en' ? WORDS.en : WORDS.zh, text = !await hidden(r.app, ctx?.encrypted) ? r.text : r.lang === 'zh-Hant' && ctx?.script ? await ctx.script(own.sealedNote) : own.sealedNote;
       // The computer or the phone was asleep or away when it was due: it comes now, and says when it was meant.
-      if (now() - r.at < 2 * 60000) return { name: r.name, text, lang: r.lang };
+      if (now() - r.at < 2 * 60000) return { app: r.app, name: r.name, text, lang: r.lang };
       const was = new Date(r.at), locale = r.lang === 'en' ? 'en-GB' : r.lang === 'zh' ? 'zh-CN' : 'zh-TW';
       const day = was.toDateString() === new Date(now()).toDateString() ? '' : `${was.toLocaleDateString(locale, { weekday: 'short' })} `;
       const at = `${day}${String(was.getHours()).padStart(2, '0')}:${String(was.getMinutes()).padStart(2, '0')}`;
-      return { name: r.name, text: r.lang === 'en' ? `(Due ${at}) ${text}` : `（原定 ${at}）${text}`, lang: r.lang };
+      return { app: r.app, name: r.name, text: r.lang === 'en' ? `(Due ${at}) ${text}` : `（原定 ${at}）${text}`, lang: r.lang };
     },
     /** The newest line an app left for the first screen, or null. Not one of an app that looked at something connected, over a connection that may not show it. */
     async home(ctx) {

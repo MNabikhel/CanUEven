@@ -4,25 +4,25 @@
 const EN = {
   sets: ['Work morning', 'School run', 'Airport'],
   steps: [['Wash', 'Get dressed', 'Breakfast', 'Pack your bag', 'Shoes on'], ['Wake the kids', 'Dress the kids', 'Breakfast', 'Teeth', 'Bags and lunch', 'Shoes and coats'], ['Shower', 'Get dressed', 'Last packing', 'Passport, tickets', 'Windows, lights', 'Lock up']],
-  hint: 'When do you leave? Like:\n"quarter past eight"', nothing: 'I did not hear anything.', what: 'I heard no time.', retry: 'Tap to try again.', stopped: 'Run stopped.',
+  hint: 'When do you leave? Like:\n"quarter past eight"', nothing: 'I did not hear anything.', what: 'I heard no time to leave.', retry: 'Tap to try again.', stopped: 'Run stopped.',
   example: 'EXAMPLE', ask: 'Say when you leave', like: '"Quarter past eight"', again: 'Leave at {t} again?', summary: '{s}: {n} steps, {m} min', you: 'you', ghost: 'ghost', starts: 'starts {t}',
   leave: 'Leave {t}', first: 'First: {a}, {m} min', now: '{m} min, leave {t}', spare: 'min to spare', late: 'min late', level: 'right on time', longSpare: 'to spare', longLate: 'late', longEarly: 'early',
   span: '{h} h {m} min', hoursOnly: '{h} h', minute: '1 minute', minutes: '{m} minutes',
   won: 'Ghost beaten!', lost: 'Your ghost won', even: 'Dead heat!', out: 'Out {a}, due {b}', early: 'min early', change: 'Other steps?', newTime: 'Tap to say a new time',
   home: 'Leave at {t}', remind: 'Time to leave. Out of the door!', begin: 'Start now: {a}. You leave at {t}.', saySpare: 'Leaving at {t}: {m} to spare', sayLate: 'Leaving at {t}: {m} late', sayDone: 'You are out of the door',
-  keysAsk: 'Tap: talk   Swipe: other steps', keysAgain: 'Tap: go   Swipe: other steps', keysFirst: 'Tap: done   Up: stop   Down: change', keysRun: 'Tap: done   Up: back   Down: change', keysChange: 'Tap: new time   Up: keep   Down: next', keysDone: 'Tap: new run   Up: back', keysStopped: 'Tap: go on   Swipe: new run',
+  keysAsk: 'Tap: talk   Swipe: other steps', keysAgain: 'Tap: go   Swipe: another time', keysFirst: 'Tap: done   Up: stop   Down: change', keysRun: 'Tap: done   Up: back   Down: change', keysChange: 'Tap: new time   Up: keep   Down: next', keysDone: 'Tap: new run   Up: back', keysStopped: 'Tap: go on   Swipe: new run',
   words: '{n} {u}', wNow: 'Now: {a}',
 };
 const ZH = {
   sets: ['上班早晨', '送孩子上学', '去机场'],
   steps: [['洗漱', '穿衣服', '吃早饭', '收拾包', '穿鞋'], ['叫孩子起床', '给孩子穿衣', '吃早饭', '刷牙', '书包和午饭', '穿鞋穿外套'], ['洗澡', '穿衣服', '最后装箱', '护照和机票', '关窗关灯', '锁门']],
-  hint: '几点出门？比如：\n“八点一刻”', nothing: '没有听到。', what: '没听出时间。', retry: '轻点再试。', stopped: '已经停下了。',
+  hint: '几点出门？比如：\n“八点一刻”', nothing: '没有听到。', what: '没听出几点出门。', retry: '轻点再试。', stopped: '已经停下了。',
   example: '示例', ask: '说出几点出门', like: '“八点一刻”', again: '还是{t}出门？', summary: '{s}：{n}步，{m}分钟', you: '你', ghost: '影子', starts: '{t}出发',
   leave: '{t}出门', first: '先{a}，{m}分钟', now: '{m}分钟，{t}出门', spare: '分钟富余', late: '分钟，晚了', level: '刚刚好', longSpare: '富余', longLate: '晚了', longEarly: '提早',
   span: '{h}小时{m}分', hoursOnly: '{h}小时', minute: '1分钟', minutes: '{m}分钟',
   won: '你赢了影子！', lost: '影子先到了', even: '打成平手！', out: '{a}出门，原定{b}', early: '分钟，提早', change: '换一套步骤？', newTime: '轻点说新的时间',
   home: '{t}出门', remind: '该出门了！', begin: '现在开始：{a}。{t}出门。', saySpare: '{t}出门，还富余{m}', sayLate: '{t}出门，晚了{m}', sayDone: '你已经出门了',
-  keysAsk: '轻点：说话   滑动：换步骤', keysAgain: '轻点：出发   滑动：换步骤', keysFirst: '轻点：完成   上滑：停止   下滑：修改', keysRun: '轻点：完成   上滑：撤回   下滑：修改', keysChange: '轻点：新时间   上滑：确定   下滑：下一套', keysDone: '轻点：再来   上滑：撤回', keysStopped: '轻点：继续   滑动：重新开始',
+  keysAsk: '轻点：说话   滑动：换步骤', keysAgain: '轻点：出发   滑动：换时间', keysFirst: '轻点：完成   上滑：停止   下滑：修改', keysRun: '轻点：完成   上滑：撤回   下滑：修改', keysChange: '轻点：新时间   上滑：确定   下滑：下一套', keysDone: '轻点：再来   上滑：撤回', keysStopped: '轻点：继续   滑动：重新开始',
   words: '{n}{u}', wNow: '现在：{a}',
 };
 // usual minutes of each step
@@ -229,13 +229,13 @@ function screen(g) {
   }
   if (!run) {
     const set = state.set, mins = MINUTES[set], last = offer(g), example = !last && !note, back = gone && fill(w.again, { t: clock(g, gone.leave) });
-    const title = note ? note : last ? fill(w.again, { t: clock(g, last) }) : w.ask, line = note ? `${w.retry} ${w.like}` : last ? w.ask : w.like;
+    const title = note ? note : last ? fill(w.again, { t: clock(g, last) }) : w.ask, line = note ? `${w.retry} ${w.like}` : last ? '' : w.like;
     const shapes = [
-      { text: title, at: [16, 34], size: 36, bold: true, room: 544 }, { text: back || line, at: [16, 74], size: 20, room: 544 },
+      { text: title, at: [16, 34], size: 36, bold: true, room: 544 }, ...(back || line ? [{ text: back || line, at: [16, 74], size: 20, room: 544 }] : []),
       { text: fill(w.summary, { s: w.sets[set], n: mins.length, m: sum(mins) }), at: [16, 106], size: 20, light: 4 },
       ...road({ mins, done: 2, at: (mins[0] + mins[1]) / sum(mins), behind: mins[0] / sum(mins) * 0.6, open: false, names: { you: w.you, ghost: w.ghost } })];
     if (example) shapes.push({ text: w.example, at: [560, 76], size: 20, light: 4, align: 'right' });
-    return { shapes, bottom: back ? w.keysStopped : last && !note ? w.keysAgain : w.keysAsk, words: `${title}\n${back || line}\n${w.sets[set]}` };
+    return { shapes, bottom: back ? w.keysStopped : last && !note ? w.keysAgain : w.keysAsk, words: [title, back || line, w.sets[set]].filter(Boolean).join('\n') };
   }
   const r = race(run, now), mins = MINUTES[run.set], { n, u, long } = amount(r.slack, r.out);
   const head = r.out ? (r.slack > 0 ? w.won : r.slack < 0 ? w.lost : w.even) : r.done ? w.steps[run.set][r.done] : fill(w.leave, { t: clock(g, run.leave) });
@@ -293,16 +293,16 @@ async function listen(g) {
   busy = false;
   if (!said) { note = w.nothing; return draw(g); }
   if (state.run && /^(?:stop|cancel|停|停止|取消|不走了)[.。!！]?$/i.test(said)) return stop(g) ?? draw(g);
-  const set = named(said), t = readTime(said.replace(/^(?:(?:we|i)(?: have to| need to| must)? leave|we're leaving|leaving|leave)?\s*(?:at\s+)?|[.!。！]+$/gi, '').replace(/(?:出门|出門|出发|出發)/g, '')), leave = t && moment(t, ms(g));
+  const set = named(said), t = readTime(said.replace(/^(?:(?:we|i)(?: have to| need to| must)? leave|(?:we're|i'm) leaving|leaving|leave)?(?: for (?:the )?(?:work|office|school|airport))?\s*(?:at\s+)?|[.!。！]+$/gi, '').replace(/(?:出门|出門|出发|出發)/g, '')), leave = t && moment(t, ms(g));
   if (set >= 0) state.set = set;
   else if (state.run) state.set = view === 'change' ? pick : state.run.set;
   if (leave) { begin(g, leave); return draw(g); }
-  // a set named alone changes the steps
-  if (set >= 0) { if (state.run && state.run.set !== set) { state.run.set = set; state.run.taps = []; } pick = set; note = ''; g.save('state', state); if (state.run) tell(g); return draw(g); }
+  // a set named alone changes the steps; with a time beside it that was not understood, that is said, and a run stays as it is
+  if (set >= 0) { note = /\d|half|quarter|noon|[点點]/.test(digits(said.toLowerCase())) ? w.what : ''; pick = set; if (state.run && note) state.set = state.run.set; else if (state.run && state.run.set !== set) { state.run.set = set; state.run.taps = []; } g.save('state', state); if (state.run) tell(g); return draw(g); }
   note = w.what; draw(g);
 }
 function choose(g, by) {
-  if (gone) { gone = null; note = ''; if (state.last) state.last.day = dayOf(ms(g)); g.save('state', state); return draw(g); } // not that time again: another can be said
+  if (gone || (!note && offer(g))) { gone = null; note = ''; if (state.last) state.last.day = dayOf(ms(g)); g.save('state', state); return draw(g); } // not that time again: another can be said
   state.set = (state.set + by + MINUTES.length) % MINUTES.length; note = '';
   g.save('state', state); draw(g);
 }
