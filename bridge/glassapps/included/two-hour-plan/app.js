@@ -528,7 +528,7 @@ function planned(t) {
 async function answer(g, { ask, say, text: t, number: n }) {
   load(g);
   const there = open(g);
-  if (!t) {
+  if (!t || ask) {   // ask: also after an undo
     if (ask ? !plan.blocks.length : !there.length) return false;
     if (!ask && !plan.begin) await use(g, 'tap', 'draft'); else draw(g);
     return true;

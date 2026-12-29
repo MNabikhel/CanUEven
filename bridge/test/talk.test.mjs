@@ -299,6 +299,13 @@ test('where it is not sure, a rule takes nothing: "another one, …", and a sum 
   assert.equal(meaning('another minute', { about, has: ['timer'], apps: [] })?.tool?.do, 'add');
 });
 
+test('a time that has passed today: "tomorrow" is what helps, not "today"', () => {
+  const say = (text, now) => clockAnswer(timerRequest(text), { zone: 'UTC', zh: /[\u3400-\u9fff]/u.test(text), hour12: true, cfg: { workIq: true } }, Date.parse(now)).reply;
+  assert.equal(say('remind me to water the plants at 8:30 pm', '2026-12-22T21:00:00Z').replace(/\s/g, ' '), '8:30 PM has already passed today. For tomorrow, say it with “tomorrow”.');
+  assert.match(say('晚上八点提醒我浇花', '2026-12-22T21:00:00Z'), /已经过了。如果是明天，请说上“明天”。$/);
+  assert.match(say('remind me to water the plants at 9 pm', '2026-12-22T07:00:00Z'), /For later today, say it with “today” or “tonight”/, 'still to come today');
+});
+
 test('several reminders or timers in one sentence: all set and listed, or none and the part is named', async () => {
   const { featureFor } = await import('../features/index.mjs');
   const morning = Date.parse('2026-12-22T08:00:00Z');

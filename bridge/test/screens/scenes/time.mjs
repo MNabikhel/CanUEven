@@ -151,14 +151,14 @@ export default async function ({ add }) {
     const replies = lang === 'en' ? {
       when: ['Remind me', 'When? Say, for example: remind me at three to call home.'],
       far: ['Remind me tomorrow to water the plants', 'That is too far ahead for a reminder here: it is lost when CanUEven closes.\nSay: add water the plants to my to-do list.'],
-      passed: ['Remind me at three today', '3:00 PM has already passed today.'],
+      passed: ['Remind me at three today', '3:00 PM has already passed today. For tomorrow, say it with “tomorrow”.'],
       wake: ['Wake me at seven', "The glasses make no sound, so they can't wake you. Use an alarm on your phone."],
       alarm: ['Set an alarm', 'The glasses make no sound. For an alarm, use your phone. They can show you something, though: "remind me at three to call home".'],
       'breathe-ended': ['Stop the breathing exercise', 'The breathing exercise has ended.'],
     } : {
       when: ['提醒我', '什么时候？例如：三点提醒我打电话回家。'],
       far: ['明天提醒我浇花', '时间太远了：CanUEven 关闭后提醒就没了。\n可以说：把浇花加到待办清单。'],
-      passed: ['今天三点提醒我', '今天的15:00已经过了。'],
+      passed: ['今天三点提醒我', '今天的15:00已经过了。如果是明天，请说上“明天”。'],
       wake: ['七点叫醒我', '眼镜没有声音，叫不醒你。请用手机闹钟。'],
       alarm: ['定个闹钟', '眼镜没有声音，闹钟请用手机。眼镜可以显示提醒，例如：三点提醒我打电话回家。'],
       'breathe-ended': ['停止呼吸练习', '呼吸练习已结束。'],

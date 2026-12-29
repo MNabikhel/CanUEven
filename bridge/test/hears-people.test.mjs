@@ -125,6 +125,11 @@ test('after an undo the same words draw how things stand, and change nothing', a
     assert.notEqual(await a.said(f.words, { ...f.found, ask: true }), false, said); assert.match(a.text, want, said); assert.deepEqual(a.kept, kept, said); assert.deepEqual(a.reminders, [], said);
   }
 });
+test('"done" to a reminder of Promises takes only the promise it names: of two with the same words, none', async () => {
+  const mum = { text: 'Call mum', due: '2026-12-15' }, now = { text: 'Call mum', due: '2026-12-22' }, bread = { text: 'Buy bread', due: '2026-12-22' }, done = { say: 'done', ask: false, text: 'Today: Call mum' };
+  const one = open('promises', { kept: { items: [now, bread] }, at: AT }); assert.notEqual(await one.said('done', done), false); assert.deepEqual(one.kept.items.map((i) => i.text), ['Buy bread']);
+  const two = open('promises', { kept: { items: [mum, now, bread] }, at: AT }); assert.equal(await two.said('done', done), false); assert.equal(two.kept.items.length, 3);
+});
 test('the app opened afterwards reads what was noted, and goes on with it', async () => {
   const a = open('friend-sky', { kept: (await sky('I called Mum')).kept, at: AT }); await a.start(); do await a.down(); while (!a.text.startsWith('Mum')); assert.match(a.text, /^Mum\nIn touch today/);
   const b = open('promises', { kept: (await promise('I promised Anna the report by Friday')).kept, at: AT }); await b.start(); await b.down(); await b.down(); assert.match(b.text, /The report \(Anna\)/); assert.match(b.text, /25 Dec/); assert.equal(b.kept.items.length, 4);

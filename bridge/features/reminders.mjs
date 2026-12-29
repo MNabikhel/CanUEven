@@ -560,12 +560,14 @@ export const reminderDone = (id) => Boolean(offers.get(id)?.done);   // already 
 /** For "undo" (takeback.mjs) soon after the tap that removed them: can they still come back? They are held in memory only. */
 const BACK_MS = 3 * 60000;
 export const removedJustNow = (id) => { const o = offers.get(id); return Boolean(o?.gone && Date.now() - o.doneAt <= BACK_MS); };
+/** How many of the saved ones that are. */
+export const heldRemoved = (id) => offers.get(id)?.gone?.length ?? 0;
 /** Puts them back in the file. Answers '' when that is done, or what to say. */
 export async function putBackRemoved(id, ctx) {
   const { on, unread } = switches(ctx.folder), say = ctx.zh ? SAY.zh : SAY.en, not = unread ? say[unread](path.join(ctx.folder, KEPT_FILE)) : on ? '' : say.off;
   if (not) return ctx.zh ? ctx.script(not) : not;
   const what = offers.get(id), items = readReminders(ctx.folder, 5);
-  write(ctx.folder, [...items, ...what.gone.filter((i) => !items.some((o) => o.id === i.id))]);
+  write(ctx.folder, [...items, ...what.gone.filter((i) => !items.some((o) => o.id === i.id || same(o, i)))]);
   delete what.gone;
   return '';
 }
