@@ -235,7 +235,7 @@ let w, now = 0, own = [], todo = {}, leaveAt = null, run = null, events = [], li
 let broke = false;
 let rolling = false;
 let back = null;
-let doneDay = '', chosen = null, open = null, at = 0, note = '', looking = null, drawn = '', shownFinish = 0, again = 0;
+let doneDay = '', chosen = null, open = null, at = 0, note = '', looking = null, drawn = '', shownFinish = 0;
 function load(g) {
  const k = g.load('day', {});
  const t = g.now().getTime();
