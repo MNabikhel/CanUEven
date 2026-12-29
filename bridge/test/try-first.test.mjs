@@ -369,6 +369,21 @@ test('the same while no AI is chosen: Home asks for the scan, with one button fo
   }
 });
 
+test('LM Studio is off or cannot be started: Home also leads to where Claude or ChatGPT is chosen', { skip: why }, async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
+  for (const [width, height, locale, words] of [[1200, 800, 'en-GB', 'Use Claude or ChatGPT instead'], [390, 800, 'zh-TW', '改用 Claude 或 ChatGPT']]) {
+    const page = await opened(t, w, { width, height, locale }), link = page.locator('#fix-instead'); let startWhy = '';
+    await page.route(/\/health(\?|$)/, async (r) => { const got = await r.fetch(), h = await got.json(); delete h.llm.none; await r.fulfill({ response: got, json: h }); });
+    await page.route(/\/lmstudio$/, async (r) => r.fulfill({ json: { inUse: true, server: false, missing: false, unopened: false, starting: false, startWhy } }));
+    for (startWhy of ['', "LM Studio didn't start its server. This computer did not let CanUEven run it."]) {
+      await page.reload(); await page.locator('#home[data-state="fault"]').waitFor(); await page.locator('#start-lm').waitFor(); assert.ok(await link.isVisible(), startWhy || 'it is only off');
+    }
+    assert.equal((await link.textContent()).trim(), words);
+    await link.click(); await page.locator('#settings input[value="anthropic"]').waitFor(); assert.ok(await page.locator('#from-title').isVisible());
+    assert.deepEqual(page.faults, []);
+  }
+});
+
 test('what rings or arrives is seen on every screen, once: a timer and a text from the glasses', { skip: why }, async (t) => {
   const w = await watched(t, {}), text = (words) => w.ask(`put on my computer: ${words}`);
   await text('an old one');
