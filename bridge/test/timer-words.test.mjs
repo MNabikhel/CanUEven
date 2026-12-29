@@ -16,10 +16,11 @@ after(async () => { for (const end of ends) await end(); });
 
 /** Says one after the other on a page of its own. timers: "pasta 480" is the pasta with eight minutes left; screen: what is drawn last. */
 async function session(...said) {
-  const time = Date.now(); let screen = '', got;
+  let time = Date.now(), screen = '', got;
   const tools = makeTools({ draw(s) { screen = String(s); }, kinds, now: () => time, post: async () => ({}) });
   await w.post('reset', {});
   for (const text of said) {
+    if (text === '<rings>') { time += 5 * 60000 + 500; tools.tick(); continue; }          // the timer of five minutes is up
     tools.away();
     got = await w.ask(text, { query: `zone=${ZONE}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
     if (got.tool) tools.take(got.tool);
@@ -102,6 +103,36 @@ test('a reminder for a time of day beside a timer: "the timer" is the timer, and
 test('"turn the first timer off" is "stop the first timer": the one that was set last is not taken away', async () => {
   await all([PASTA, TEA], [['turn the first timer off', 'tea 300'], ['turn the ten minute timer off', 'tea 300'], ['turn the pasta timer off', 'tea 300'], ['turn the other timer off', 'pasta 600', 'tea 300'], ['turn the kitchen timer off', 'pasta 600', 'tea 300']]);
   await all([PASTA], [['turn the ten minute timer off'], ['turn the kitchen timer off'], ['turn the timer off']]);
+});
+
+test('"the first timer" is none of the reminders, and "the first reminder" none of the timers', async () => {
+  await all([MOM, TEA], [
+    ['turn the first timer off', 'call Mom at'], ['stop the first timer', 'call Mom at'], ['pause the first timer', 'call Mom at', 'tea 300 paused'], ['make the first timer two minutes shorter', 'call Mom at', 'tea 180'],
+    ['stop the first reminder', 'tea 300'], ['stop the second reminder', 'call Mom at', 'tea 300'], ['stop the second timer', 'call Mom at', 'tea 300'],
+  ]);
+  await all([MOM, 'remind me at 5:30 pm to lock up', TEA], [['cancel the second reminder', 'call Mom at', 'tea 300']]);
+  await all([PASTA, TEA], [['stop the second timer', 'pasta 600']]);
+  assert.deepEqual((await session(TEA, 'stop the first reminder')).timers, ['tea 300']);
+});
+
+test('a timer that has just rung, with a reminder beside it: "the timer" is the one that rang', async () => {
+  for (const [said, left] of [['extend the timer to fifteen minutes', 599], ['make the timer two minutes longer', 120], ['make the timer five minutes', 300]]) {
+    const got = await session(MOM, TEA, '<rings>', said);
+    assert.equal(got.timers.length, 2, `${said}: ${got.reply}`); assert.equal(got.timers[0], 'call Mom at', said);
+    assert.ok(Math.abs(Number(got.timers[1].split(' ')[1]) - left) <= 2, `${said}: ${got.timers[1]}`);
+  }
+  // it is over: "the timer" is still not the reminder
+  assert.deepEqual((await session(MOM, TEA, '<rings>', 'stop', 'stop the timer')).timers, ['call Mom at']);
+});
+
+test('what was understood before stays so: words before an order are no name, and a timer without a name can be any', async () => {
+  for (const said of ['快取消计时器', '还是取消计时器吧', '谢谢计时器不要了', '快把计时器停了', '好了计时器关掉吧']) assert.deepEqual((await session(NOODLES, said)).timers, [], said);
+  assert.deepEqual((await session(NOODLES_TW, '還是取消計時器吧')).timers, []);
+  await all(['set a timer for ten minutes'], [['turn the oven timer off'], ["I'm done with the egg timer"]]);
+  await all([PASTA], [['turn that annoying timer off'], ['just stop timer'], ['thanks timer off']]);
+  assert.deepEqual((await session('make the tea timer five minutes')).timers, ['tea 300']);
+  assert.deepEqual((await session('set a timer for 5 pm for the pasta', 'cancel the timer')).timers, []);
+  assert.deepEqual((await session('remind me at 5 pm to buy milk', 'add milk to my shopping list', 'show my shopping list', 'remove buy milk')).timers, []);
 });
 
 test('"remove pasta" with the list on the display takes it off the list, and the pasta timer goes on', async () => {
