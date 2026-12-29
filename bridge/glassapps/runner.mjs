@@ -458,9 +458,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
           for (const [k, v] of changed) { if (JSON.stringify(d.map.get(k)) !== v) news = true; d.map.set(k, JSON.parse(v)); }
           // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
           // one in the middle of something (a question, the microphone, a wait) is behind too: what it was doing is then said to be lost
-          if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app) { o.midway ||= Boolean(o.waits.size || o.dialogs.length); o.stale = true; }
+          if (news && now() - s.movedAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app) { o.midway ||= Boolean(o.waits.size || o.dialogs.length); o.stale = true; }
           // the last change of what it keeps was a touch: "undo" must then not reach for something older
-          if (news && now() - s.touchAt < NEWS_MS) tapped.set(s.app, { at: Date.now(), of: madeAt(s.app) });
+          if (news && now() - s.movedAt < NEWS_MS) tapped.set(s.app, { at: Date.now(), of: madeAt(s.app) });
           d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
         remind: lasts((r) => inScript(s, r, lasts((x) => { if (!s.stale) remind(s, x); else if (s.midway) elsewhere(s); }))),
@@ -502,7 +502,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   const behind = (s) => s.stale && s.box && s.started && !s.problem && !s.dialogs.length && !s.waits.size;
   async function renew(s) {
     const { mark, refused, noAt } = s;
-    stopBox(s); s.touchAt = 0;                                                    // what start(g) saves is no news to the others
+    stopBox(s); s.touchAt = s.movedAt = 0;                                                    // what start(g) saves is no news to the others
     const up = Promise.race([begin(s), sleep(2500)]);
     s.refused = refused; s.noAt = noAt;                                           // a "no" stays a no
     await up;
@@ -652,7 +652,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
 
   /** One touch for an open app. When the app is closed meanwhile (s is in leaving), it still goes to the app, but not one that was meant for a question. */
-  async function take(s, { what, n, seen: shownFor }) {
+  async function take(s, { what, n, seen: shownFor }, said = false) {
     const asked = s.dialogs.length;
     const sealed = await seal(s), carried = leaving.has(s) && !asked && !s.problem && !behind(s);
     if (sealed || (s.closed && !carried)) return sent(s);
@@ -679,9 +679,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (what !== 'tap' && s.pages > 1 && !s.marked && !(what === 'up' ? s.page === 0 : s.page === s.pages - 1)) { s.page += what === 'up' ? -1 : 1; draw(s); return answer(s); }
     if (s.waits.size && !s.startDone) return answer(s);                       // still waiting for what start(g) asked for: the app is not ready for a touch
     if (!s.box || !s.started || !s.has.includes(what) || s.box.waiting >= 5) return answer(s);
-    s.fresh = true; s.touchAt = now();
-    s.noAt = Math.min(s.noAt, s.touchAt - 1);                                 // a no from before this touch, also when the clock was set back
-    if (what === 'tap') { s.tapAt = now(); s.touchUsed = false; }
+    s.fresh = true; s.movedAt = now();
+    // a touch that was said is no finger: it opens no microphone, asks no AI and no service, and lifts no "no"
+    if (!said) { s.touchAt = now(); s.noAt = Math.min(s.noAt, s.touchAt - 1); }                                 // a no from before this touch, also when the clock was set back
+    if (what === 'tap' || said) { s.tapAt = said ? 0 : now(); s.touchUsed = said; }
     const box = s.box;
     // an app that does not answer for a second: the wearer sees that the touch was felt
     const over = box.event(what), slow = setTimeout(() => { if (s.box === box) { s.stuck = true; draw(s); } }, STUCK_MS);
@@ -762,7 +763,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
         id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, zoneLine, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
-        asked: typeof asked === 'string' && store.get(app).included ? asked.slice(0, 200) : '', touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
+        asked: typeof asked === 'string' && store.get(app).included ? asked.slice(0, 200) : '', movedAt: 0, touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
       if (ctx.cfg?.workIq) store.heardWork(app);                              // only used while Work IQ is on: no cloud service later either
@@ -793,14 +794,14 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       }
       return answer(s);
     },
-    /** what: tap, up, down, or no (a double tap on a question). n: the screen it was meant for; seen: for how many ms that one was there. */
-    async touch(id, touched, ctx) {
+    /** what: tap, up, down, or no (a double tap on a question). said: spoken, not a finger. n: the screen it was meant for; seen: for how many ms that one was there. */
+    async touch(id, touched, ctx, { said = false } = {}) {
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
       if (ctx.cfg?.workIq) store.heardWork(s.app);
       s.coming = (s.coming ?? 0) + 1;
-      try { return await take(s, touched); } finally { if (!--s.coming && leaving.has(s)) rest(s); }
+      try { return await take(s, touched, said); } finally { if (!--s.coming && leaving.has(s)) rest(s); }
     },
     /** What the microphone heard for the question with this id: sound, or why there is none: 'no', 'mic' (it did not start), or 'covered' (something else took the display).
      *  A page without a microphone says 'types' first, and then sends what was typed as words. */
@@ -858,6 +859,13 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     fault: (app) => faults.get(app) ?? null,
     /** Has it looked at something connected, that this connection may not show? */
     hidden,
+    /** The lowest line of an app that is on its own screen, as the app wrote it: { app, n, line, turns }, or null while something
+     *  else is there (a question, a fault, an old screen). turns: up and down turn a page now. For what is said to it (features/on-line.mjs). */
+    lowest(id) {
+      const s = there(id);
+      if (!s || s.closed || s.sealed || s.problem || s.dialogs.length || !s.screen?.bottom || !s.started || behind(s) || (s.waits.size && !s.startDone)) return null;
+      return { app: s.app, n: s.n, line: String(s.screen.bottom), turns: s.pages > 1 && !s.marked };
+    },
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
     flush,
     keptAll: (id) => structuredClone(Object.fromEntries(dataOf(id).map)),
