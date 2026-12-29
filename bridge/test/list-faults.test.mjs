@@ -172,3 +172,26 @@ test('"to-do list: call the dentist, pay rent, buy stamps" keeps all three', asy
   assert.match((await say('To-do list: call the dentist and send it to Bob')).reply, /Not done: send it to Bob/);
   assert.match((await say('To-do list: call the dentist, pay rent, set a timer')).reply, /How long for the timer\?/);
 });
+
+test('the first list has the name it was given, and to-dos go on a list of their own', async () => {
+  const en = ['put milk and butter on the shopping list', 'put call the plumber on my to-do list'], zh = ['把牛奶加到购物清单', '把交房租加到待办清单'], hant = ['把牛奶加到購物清單', '把交房租加到待辦清單'];
+  for (const [first, title] of [[en[0], 'Shopping list'], [zh[0], '购物清单'], [hant[0], '购物清单'], ['put socks on my packing list', 'Packing list'], ['add a task: pay the rent', 'To-do list'], ['把袜子放进行李清单', '行李清单']]) assert.equal((await walk(first)).list.about().title, title, first);
+  assert.equal((await walk('add milk to my list')).list.about().title, '', 'no name was said');
+  for (const [two, title, on, show, food] of [[en, 'To-do list', ['call the plumber'], 'show my shopping list', ['milk', 'butter']], [zh, '待办清单', ['交房租'], '显示购物清单', ['牛奶']], [hant, '待办清单', ['交房租'], '顯示購物清單', ['牛奶']]]) {
+    const both = await walk(...two);
+    assert.equal(both.list.about().title, title); assert.deepEqual(both.on, on);
+    assert.deepEqual((await walk(...two, show)).on, food, show);
+    // emptying the one leaves the other
+    assert.deepEqual((await walk(...two, show, title === 'To-do list' ? 'show my to-do list' : '显示待办清单')).on, on);
+  }
+});
+
+test('"undo" takes a whole new list away: there is none again, or the one before it is back', async () => {
+  const list = listTool.create({ open: () => true, tell: () => false }), take = (name, item) => list.take({ kind: 'list', do: 'add', title: '', name, items: [item], lang: 'en' }), undo = () => list.take({ kind: 'list', do: 'undo', lang: 'en' });
+  take('shopping', 'milk'); undo();
+  assert.equal(list.about(), null);
+  take('shopping', 'milk'); take('todo', 'call Sam'); undo();
+  assert.deepEqual([list.about().title, list.about().items.map((i) => i.text)], ['Shopping list', ['milk']]);
+  undo();
+  assert.deepEqual([list.about().title, list.about().items.map((i) => i.text)], ['To-do list', ['call Sam']]);
+});

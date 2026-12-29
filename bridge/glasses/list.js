@@ -83,10 +83,10 @@ export default {
     }
     const within = (l) => { l.at = Math.max(0, Math.min(l.at, l.items.length - 1)); };
     /** Lines go, are ticked, become another or are added. A name that is not there is said, not guessed. */
-    function change({ add = [], off = [], tick = [], untick = [], swap = [], offAt, tickAt }) {
+    function change({ add = [], off = [], tick = [], untick = [], swap = [], offAt, tickAt }, title = '') {
       const was = copy(), missing = [], there = [], names = [];
       let what = '';
-      list ??= { id: ++lists, title: '', items: [], at: 0 };
+      list ??= { id: ++lists, title, items: [], at: 0 };
       // "the first one", said of a list whose words only the glasses have (talk/list.mjs)
       const placed = (which) => (which && list.items.length ? [list.items.at(which === 'last' ? -1 : 0).text] : []);
       off = [...off, ...placed(offAt)]; tick = [...tick, ...placed(tickAt)];
@@ -123,9 +123,10 @@ export default {
           if (was?.items.some((i) => !i.done)) then = () => (was.title && was.title === list.title ? tellTop('oldOne', '') : tellTop('replaced', was.title || words.list)); }
         else if (tool.do === 'add') {
           // "add bananas to my shopping list" with the packing list up: not on that one
-          const got = bring(tool.name, false);
-          if (got === 'none') { setAside(copy()); list = { id: ++lists, title: titleOf(tool.name, tool.lang), items: [], at: 0 }; }
-          then = change({ add: tool.items });
+          const got = bring(tool.name, false), was = copy();
+          if (got === 'none') { setAside(was); list = null; }
+          then = change({ add: tool.items }, TITLES[tool.name] ? titleOf(tool.name, tool.lang) : '');      // a new list has the name that was said
+          if (got === 'none') done.was = was;                                 // "undo": the list before it, not an empty new one
           if (got !== 'same') { const say = then, to = list.title || words.list; then = () => { say(); tellTop('addedTo', to); }; }
         }
         else if (tool.do === 'undo') {
