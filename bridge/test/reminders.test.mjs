@@ -321,6 +321,17 @@ test('the card says before the tap which reminder goes: its words when they are 
   await say('remind me friday at nine to call Sam'); assert.equal((await say('no monday')).tool.text, 'Monday 28 December, 9:00\nCall Sam');
 });
 
+test('a saved reminder called only by its time: its words are not shown where none may be, and it stays', async () => {
+  fs.rmSync(file, { force: true });
+  const p = page(); await set(p, 'remind me friday at nine to call Sam');
+  assert.match((await say("move my nine o'clock reminder to ten")).tool?.text ?? '', /10:00\nCall Sam/);
+  await request('POST', 'pc/kept-switch', { encryptedOnly: true }, false);
+  const got = await say("move my nine o'clock reminder to ten");
+  await request('POST', 'pc/kept-switch', { encryptedOnly: false }, false);
+  assert.equal(got.tool, undefined); assert.match(got.reply, /only over an encrypted connection/); assert.doesNotMatch(got.reply, /Sam/); assert.equal(items().length, 1);
+  fs.rmSync(file, { force: true });
+});
+
 test('"cancel that" said on another phone takes nothing from the one that removed the reminder', async () => {
   fs.rmSync(file, { force: true }); await request('POST', 'reset', {});
   const on = async (who, text, about) => (await request('POST', 'ask-text?zone=UTC', { text }, true, { 'X-Page': who, 'X-Tools': Buffer.from(JSON.stringify({ hour12: false, ...about })).toString('base64') })).json;

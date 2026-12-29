@@ -79,6 +79,28 @@ test('a reminder saved for another day is moved after a tap, and not before', as
   }
 });
 
+test('a reminder called by its time is moved, and of two it is asked which', async (t) => {
+  const open = await phone(t), clocks = (a) => a.timers().map((x) => x.split('|')[3]);
+  for (const [first, said, clock] of [["remind me at five o'clock to call Sam", "move my five o'clock reminder to six", 1080], ['remind me at 5 pm to call Sam', 'move the 5 pm reminder to 6 pm', 1080], ['remind me at 5:30 pm to call Sam', 'change my 5:30 reminder to 7', 1140],
+    ['提醒我三点回电话', '把三点的提醒改到四点', 960], ['提醒我三点回电话', '把下午三点那个提醒改到四点半', 990], ['提醒我三點回電話', '把三點的提醒改到四點', 960]]) {
+    const a = await open([first]), got = await a.say(said);
+    assert.deepEqual(clocks(a), [String(clock)], `${said}: ${got.reply}`);
+  }
+  // a saved one: offered, and only the tap changes it
+  for (const [first, said, words] of [['remind me tomorrow at 3 pm to pay rent', "move my three o'clock reminder to four", /16:00\nPay rent\nInstead of: .*15:00/], ['提醒我明天下午三点交报告', '把明天三点的提醒改到四点', /16:00\n交报告\n替换： .*15:00/]]) {
+    const a = await open([first]), was = await a.stored(), got = await a.say(said);
+    assert.match(got.tool?.text ?? '', words, `${said}: ${got.reply}`); assert.deepEqual(await a.stored(), was, said);
+  }
+  // two at that time: neither is moved, and the answer names both
+  for (const [first, said, words] of [[['remind me at 3 pm to call Sam', 'remind me tomorrow at 3 pm to pay rent'], "move my three o'clock reminder to four", /^More than one reminder is like that\. Say more of its words\.\n.*15:00: Call Sam\n.*15:00: Pay rent$/],
+    [['提醒我三点回电话', '提醒我明天下午三点交报告'], '把三点的提醒改到四点', /^不止一个提醒符合。请多说几个字。\n.*15:00: 回电话\n.*15:00: 交报告$/u]]) {
+    const a = await open(first), was = await a.state(), got = await a.say(said);
+    assert.match(got.reply, words); assert.equal(got.tool, undefined); assert.deepEqual(await a.state(), was);
+  }
+  const b = await open(['提醒我三点回电话', '提醒我明天下午三点交报告']); await b.say('把明天三点的提醒改到四点'); assert.deepEqual(clocks(b), ['900'], 'the day that was said is the other one');
+  await nothing(open, ['remind me at 3 pm to call Sam'], ["move my five o'clock reminder to six", 'move the 3 am reminder to 4 am', "don't move my three o'clock reminder to four", "did you move my three o'clock reminder to four?", 'move my next reminder to four', 'move the reminder at three to four', '把五点的提醒改到六点', '把上午三点的提醒改到四点', '不要把三点的提醒改到四点', '把明天三点的提醒改到四点']);
+});
+
 test('what only speaks of moving a reminder moves none', async (t) => {
   const open = await phone(t);
   await nothing(open, ['remind me at 9 pm to call mum'], ["don't move the call mum reminder to 10 pm", 'did you move the call mum reminder to 10 pm?', 'should I move the call mum reminder to 10 pm?', 'I moved the call mum reminder to 10 pm',

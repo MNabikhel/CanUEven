@@ -361,7 +361,7 @@ const same = (a, b) => a.at === b.at && a.label === b.label;
 // ---- "move the call mum reminder to ten" -------------------------------------------------------
 // One reminder named by what it is for, today's or a saved one, and another time or day. Only an order that begins
 // the sentence; of two that fit, none is moved.
-const MOVE = /^(?:(?:ok|okay|hey|please|oh|actually|no|and|can you|could you|would you|will you)\b[,.]? *)*(?:move|change|push|put|shift|set|switch|reschedule|bring) (?:the|my|that) (?:(?!reminder\b)([\w\u3400-\u9fff' -]{2,40}?) )??reminder\b(.*)$/i;
+const MOVE = /^(?:(?:ok|okay|hey|please|oh|actually|no|and|can you|could you|would you|will you)\b[,.]? *)*(?:move|change|push|put|shift|set|switch|reschedule|bring) (?:the|my|that) (?:(?!reminder\b)([\w\u3400-\u9fff': -]{1,40}?) )??reminder\b(.*)$/i;
 const ZH_MOVE = /^(?:请|帮我|麻烦你?)?(?:把)?(.{0,20}?)的?提醒(?:的时间|时间)?(?:改|挪|调|移|换|推迟|延)(?:到|成|为|至)(.+?)(?:吧)?$/u;
 /** { day, part, time } when the words say a time or a day and nothing else. */
 function newTime(words) {
@@ -374,7 +374,7 @@ function moveSaid(text) {
   if (isChinese(text)) {
     const got = plainZh(bareZh(text).s).replace(/[.!。！\s]+$/u, '').match(ZH_MOVE);
     if (!got || /[别不没]|[吗嘛?？]/u.test(got[1] + got[2])) return null;
-    const when = zhWhen(got[2]), name = got[1].replace(/^(?:那个|那条|这个|我的)+/u, '').replace(/的$/u, '');
+    const when = zhWhen(got[2]), name = got[1].replace(/^(?:那个|那条|这个|我的)+/u, '').replace(/(?:的|那个|那条)+$/u, '');
     return when.used === got[2].length && (when.time || when.day) && !when.day?.repeat && !when.day?.vague ? { name, when } : null;
   }
   const said = halfPast(String(text).trim()).replace(/[’‘]/g, "'");
@@ -394,19 +394,33 @@ function moveSaid(text) {
 /** Is the name said in this reminder's words? Whole words; Chinese has no spaces. */
 const holdsName = (label, name) => (/\p{Script=Han}/u.test(name) ? plainZh(simplifiedNow(label)).includes(plainZh(simplifiedNow(name)))
   : new RegExp(`(?<![a-z0-9'])${name.toLowerCase().replace(/^(?:the|my) /, '').replace(/[^a-z0-9' ]/g, '')}(?![a-z0-9'])`).test(String(label).toLowerCase()));
+/** "The five o'clock reminder", 三点的提醒, 明天三点的提醒: when the name is a time and nothing else, does it stand for this moment? A bare hour is both halves of the day. */
+function timeNamed(name, zh, ctx) {
+  const said = name && (zh ? zhWhen(name) : newTime(name));
+  if (!said?.time || (zh && said.used !== name.length) || said.day?.repeat || said.day?.vague) return null;
+  const { h, m, half } = said.time, read = wallClock(ctx.zone), day = said.day && dayMeant(said.day, Date.now(), ctx.zone);
+  // one on the glasses says itself which minute of the day it shows (clock)
+  return ({ at, timer }) => {
+    const c = read(at), minute = timer ? timer.clock : c.hour * 60 + c.minute;
+    if (said.day && !(day && c.year === day.y && c.month === day.mo && c.day === day.d)) return false;
+    return half === 'exact' ? minute === h * 60 + m : half ? minute === ((h % 12) + (half === 'pm' ? 12 : 0)) * 60 + m : minute % 720 === (h % 12) * 60 + m;
+  };
+}
 function movesOne(text, ctx) {
   if (!ctx.tools || ctx.about?.kind === 'list' || ctx.about?.last?.did === 'rang') return null;
   const got = moveSaid(String(text ?? ''));
-  // "the 9 pm reminder" and "my next reminder" are not names by their words
-  if (!got || /^(?:next|last|first|second|other|new)$|\d/i.test(got.name ?? '')) return null;
-  const { name = '', when } = got, now = Date.now();
+  if (!got) return null;
+  const { name = '', when } = got, now = Date.now(), byTime = timeNamed(name, isChinese(String(text)), ctx);
+  // "my next reminder" is no name by its words, and neither is one with a number that is no time
+  if (!byTime && /^(?:next|last|first|second|other|new)$|\d/i.test(name)) return null;
   let kept = [];
   try { kept = readReminders(ctx.folder); } catch { return { do: 'unreadable' }; }
-  const all = [...(ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((timer) => ({ label: timer.label, timer })), ...kept.filter((i) => i.at > now).map((item) => ({ label: item.label, item }))];
+  const all = [...(ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((timer) => ({ label: timer.label, timer, at: timer.at ? Math.round((now + timer.left * 1000) / 60000) * 60000 : 0 })), ...kept.filter((i) => i.at > now).map((item) => ({ label: item.label, item, at: item.at }))];
   if (!all.length) return null;
   const exact = name ? all.filter((i) => i.label && flat(i.label) === flat(name)) : [];
-  const found = exact.length ? exact : all.filter((i) => !name || (i.label && holdsName(i.label, name)));
-  return { do: 'move', name, found, when };
+  // one with those words and another at that time: two that fit
+  const found = byTime ? all.filter((i) => (i.at && byTime(i)) || (i.label && holdsName(i.label, name))) : exact.length ? exact : all.filter((i) => !name || (i.label && holdsName(i.label, name)));
+  return { do: 'move', name, found, when, byTime: Boolean(byTime) };
 }
 /** "Ten", said of one at nine in the evening, is ten in the evening: the nearer of the two, and of two as near, neither. */
 function halfNear(time, part, clock) {
@@ -416,10 +430,12 @@ function halfNear(time, part, clock) {
   const am = (time.h % 12) * 60 + time.m, away = (c) => Math.min(Math.abs(c - clock), 1440 - Math.abs(c - clock));
   return away(am) === away(am + 720) ? '' : away(am) < away(am + 720) ? 'am' : 'pm';
 }
-async function move({ found, when }, ctx) {
-  const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now();
+async function move({ found, when, byTime }, ctx) {
+  const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now(), kept = switches(ctx.folder);
   if (!found.length) return { reply: say.noMove };
-  if (found.length > 1) return { reply: say.which };
+  // named by its time alone: the words of a saved one were not said, so they are shown only where they may be
+  if (byTime && kept.encryptedOnly && !ctx.encrypted && found.some((i) => i.item)) return { reply: say.hidden };
+  if (found.length > 1) return { reply: [say.which, ...(byTime ? found.slice(0, 5).map((i) => `${i.at ? `${whenText(i.at, ctx, now)}: ` : ''}${i.label ? i.label[0].toUpperCase() + i.label.slice(1) : say.nothing}`) : [])].join('\n') };
   const [{ timer, item }] = found, read = wallClock(ctx.zone);
   const was = read(item ? item.at : now + (timer.left ?? 0) * 1000), clock = timer?.at ? timer.clock : was.hour * 60 + was.minute;
   // a saved one moved to a day that was said: the hour is read as for a new reminder (momentFor)
