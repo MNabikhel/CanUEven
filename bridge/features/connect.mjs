@@ -618,6 +618,8 @@ async function wanted(text, ctx) {
   if (todo && listOff(c, may)) return { do: 'off', name: listOff(c, may) };
   // no service, but a list is held on the glasses: "我的待办有什么" reads the to-do list that lines were added to
   if (todo && !lists(c).length && ctx.has?.includes('list') && /待办|待辦/u.test(text) && /有什么|有什麼|有啥|有哪些|看|查|显示|顯示|打开|打開/u.test(text) && !/加|删|刪|完成/u.test(text)) return { do: 'own-list' };
+  // "cross off pay rent on my to-do list": the one on the glasses (glasses/list.js), which says so itself when it has no such list
+  if (todo?.changes && !todo.task && !lists(c).length && ctx.has?.includes('list')) return null;
   // Without a list a model would make one up. "What do I have to do today?" names no list: that stays a question.
   return todo && !lists(c).length && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'no-todos' } : null;
 }
