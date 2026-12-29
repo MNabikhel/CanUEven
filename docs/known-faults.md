@@ -163,7 +163,14 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the
   glasses for up to 30 seconds (not tried again).
 
+- **Last Time:** its screen "Did you do it now?" is open, you ask it a question, and the answer goes away after about 4
+  seconds. A tap in that moment notes the entry on the screen as done now.
+- **Last Time,** asked while it is closed: the answer is right, but a tap then opens the list on the newest entry.
+
 ## Privacy and smaller things (not tried again)
+
+- The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
+  chose ChatGPT or Claude. What you ask in that time goes to that company.
 
 - A wish for an app with something private in it is noticed only by a list of words. "I have diabetes", said
   in answer to the app maker's question, goes to the company you chose.

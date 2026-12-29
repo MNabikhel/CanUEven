@@ -18,7 +18,7 @@ Windows PC or Mac, or in a real company network:
 | Which AI the phone names, and what is held back | Checks: the phone's real page with made-up glasses, and the real server with a stand-in for OpenAI that records every request. Typed, spoken, a list, a message and an app that asks the AI | A real key, a real phone |
 | "Build it" while a choice is not saved | Checks: the screen's own code with a made-up page, for OpenAI, Anthropic and GitHub Copilot | A real key |
 | Last Time: a tap after a question | Checks: the app's own code with a stand-in for its locked box, in English and Chinese, asked while it was open and while it was closed | Real glasses, a real voice |
-<!-- OPEN for 0.7.1 (change 2): the repair for the rare gap. (change 5): LM Studio opens with its window. Add how each was tried. -->
+| LM Studio opens with its window | Checks with stand-ins, and the real LM Studio 0.4.32 on Linux up to its welcome screen | Windows, a Mac, LM Studio with a model loaded this way |
 
 **What was new in 0.7.0,** and where this page says more:
 
@@ -346,12 +346,12 @@ seconds; after two answers that came too late, timers start at once for half an 
   big for the computer. A real LM Studio's first opening and its download links from a real Mac or PC were
   not tried.
 
-- **LM Studio opening with its window** (new after 0.7.0): **not tried on Windows or a Mac by us.** The owner saw the
+- **LM Studio opening with its window** (new after 0.7.0): **not tried on Windows or a Mac by us.** One person saw the
   fault on Windows: after CanUEven had started LM Studio, its window could not be opened. Checks with stand-ins
   cover the order and the count of what is started. The real LM Studio 0.4.32 was tried on Linux, on a virtual
   screen, without a model and only as far as its welcome screen: CanUEven opened it, its window came, one copy
   ran, its server was on after 9 to 14 seconds, and it stayed when CanUEven was ended. Closing its window
-  there ended LM Studio and its server. The owner's fault was seen there only for a moment: opened within
+  there ended LM Studio and its server. That fault was seen there only for a moment: opened within
   about a second of a hidden start, no window came, and opening it once more showed it. So nobody knows yet
   whether this repairs it on Windows.
 

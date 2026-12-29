@@ -20,14 +20,17 @@ not scan the code again. Coming from an older one, read first what stands under 
   page could say "local AI" for up to half a minute, and what you asked in that time went to the company. Now the page
   changes within about a second, or when you have finished speaking. A question from a page that still names another AI
   is held back, and you read, for example, "Your AI is OpenAI now. Ask again to send this there." A timer needs no AI and is set.
-<!-- OPEN for 0.7.1 (change 2): one more repair for a rare gap is on its way. Read the paragraph above again when it is in. -->
+  If the glasses still show the name from before, the first tap shows the right one, and only the next tap listens.
 - **"Build it" waits until your choice is saved.** If you had marked another choice of who builds your apps, but not saved it,
   your wish still went to the one from before, which could be a company. Now nothing is sent. Your words stay in the field,
   and the screen says which button to press first. The same goes for changing an app.
-- **Last Time: a tap after a question notes nothing.** When you asked "When did I last take my pill?" in the open app, the
+- **Last Time: a tap after a question no longer notes a time.** When you asked "When did I last take my pill?" in the open app, the
   next tap noted the pill as taken now. Now the answer is only shown, and a tap leads to the list. If you asked it such
   questions before, look through its list for times that are not true.
-<!-- OPEN for 0.7.1 (change 5): LM Studio opens with its window when CanUEven starts it. Write it when claude/lane-lm-window is in. -->
+- **LM Studio opens with its window.** When CanUEven starts it, you now see it, and it stays open when CanUEven closes. Before, it
+  ran hidden and could not always be opened. Minimise its window rather than close it: closing it can stop the answers.
+  A tick in **Settings** brings back the start without a window. If LM Studio still runs hidden from before, restart the
+  computer once. This was tried with the real LM Studio on Linux only.
 
 ## 0.7.0
 
