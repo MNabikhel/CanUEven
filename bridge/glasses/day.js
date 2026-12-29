@@ -10,7 +10,7 @@
 // Under it lies the day as one strip, always at one place: what is to come keeps its place on it, the mark of now moves
 // along, and what is over is gone. Everything is worked out from the whole minute, so the picture changes once a minute at most.
 import { L, T, quiet, bar, MARK } from './lens.js';
-import { wideOf, canPaint } from './pick.js';
+import { wideOf, canPaint, clockShapes } from './pick.js';
 import { keys } from './menu.js';
 import { pixelsOf, timeText } from './text.js';
 
@@ -164,7 +164,7 @@ export function dayPicture({ now, pieces, calendar, readAt, partly = false, note
   const line = (text, more = {}) => { shapes.push(T(text, L.left, S.line, Z.text, more)); words.push(text); };
   // the one line that runs on is what is next itself: it is said once, with its arrow
   const same = Boolean(note && next?.line && next.line === note.text);
-  if (state === 'soon') { const text = fill(w.min, { m: minutes }); corner(); big(text); words.push(text); } else big(clock);
+  if (state === 'soon') { const text = fill(w.min, { m: minutes }); corner(); big(text); words.push(text); } else shapes.push(...clockShapes(clock));
   if (same) {
     const much = state === 'soon' ? '' : fill(w.in, { d: span(w, minutes) }), room = L.right - L.mark - (much ? wide(much, Z.small) + 16 : 0);
     shapes.push(...(note.opens ? [{ icon: 'down', at: [MARK, S.line], size: L.icon.mark, width: L.line, light: L.on }] : []), T(note.text, L.mark, S.line, Z.text, { room }));

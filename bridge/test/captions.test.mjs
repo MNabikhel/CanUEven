@@ -215,7 +215,7 @@ function setUp({ mic = true, answer = {}, free = () => true } = {}) {
     draw: (s) => g.drawn.push(s), say: (s) => g.aloud.push(s), home: () => { g.home++; g.drawn.push('HOME'); }, current: () => g.drawn.at(-1) ?? '', now: () => g.t, free,
     hear: async (fn) => { g.starts++; onSound = fn; if (g.gate) await g.gate; const on = typeof mic === 'function' ? mic() : mic; if (!on || onSound !== fn) return false; g.micOn = true; return true; },
     deaf: () => { onSound = null; g.micOn = false; },
-    get: async () => { g.gets++; if (g.down) throw new Error(typeof g.down === 'string' ? g.down : "Can't reach the computer."); return { ok: true }; },
+    get: async (name) => { if (name === 'reminders-due') return { due: g.due ?? [] }; g.gets++; if (g.down) throw new Error(typeof g.down === 'string' ? g.down : "Can't reach the computer."); return { ok: true }; },
     post: async (name, body, signal) => {
       if (signal) g.signals.push(signal);
       g.posts.push({ name, body });
@@ -253,6 +253,20 @@ test('what is said appears phrase by phrase with the numbers on the top line, an
   await g.say('In room 214.'); assert.match(g.screen.split('\n')[0], /room 214/); assert.match(g.text, /3:30 pm\. In room 214\./, 'the same line runs on');
   await g.hear(4000, ROOM); await g.say('Any questions?'); assert.match(g.screen, /\nAny questions\?/, 'a long pause starts a new line');
   assert.ok(g.posts.every((p) => !p.name.includes('missed')), 'the model is not asked by itself');
+});
+test('a reminder that falls due while captions run is said on the top line for a moment, and comes as a whole after them', async () => {
+  for (const lang of ['en', 'zh', 'zh-Hant']) {
+    const g = setUp({ free: () => !g.micOn }), first = () => g.screen.split('\n')[0], due = (id, label) => ({ id, at: new Date(2026, 11, 29, 9, 5).getTime(), label, lang });
+    await g.begin(false, lang); await g.say('We meet in room 214.'); assert.match(first(), /room 214/);
+    g.due = [due('a', 'Call Ann')]; await g.hear(12000, ROOM); assert.match(first(), /9:05.* Call Ann$/); assert.match(g.screen, /We meet in room 214/); assert.ok(g.micOn, 'the captions run on');
+    await g.hear(20000, ROOM); assert.match(first(), /room 214/, 'the top line is free again');
+    g.due.push(due('b', 'Take the very long parcel down to the post office before it closes')); await g.hear(12000, ROOM); assert.match(first(), /9:05.* Take/); assert.ok(first().includes('...') && widthOf(first()) <= LINE_WIDTH, first());
+    await g.hear(20000, ROOM); assert.match(first(), /room 214/);
+    g.tools.close(); await g.pass(1000); assert.match(g.screen, /Call Ann[\s\S]*Take/);
+  }
+  // the last minute says when the microphone goes off, whatever is due
+  const g = setUp({ free: () => !g.micOn }); await g.begin(); for (let i = 0; i < 7; i++) { await g.hear(240000, ROOM); await g.say('Yes.'); }
+  while (!/ends in/.test(g.screen)) await g.hear(1000, ROOM); g.due = [{ id: 'a', at: 1, label: 'Call Ann', lang: 'en' }]; await g.hear(12000, ROOM); assert.match(g.screen, /ends in/);
 });
 test('text that comes early is marked as unfinished and replaced, never shown twice', async () => {
   const g = setUp(); await g.begin();

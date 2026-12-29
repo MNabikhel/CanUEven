@@ -6,9 +6,9 @@
 unset ORT_DISABLE_TELEMETRY                      # set by some cloud computers; it would hide a fault
 case $1 in /*) log=$1 ;; *) log=$PWD/$1 ;; esac
 cd "$(dirname "$0")/../../../bridge" || exit 2
-# the test files come from bridge/package.json: app.test.mjs is one half, all the others are the second
-rest=$(node -p "require('./package.json').scripts.test.split(' ').filter((w) => w.endsWith('.test.mjs') && !w.endsWith('/app.test.mjs')).join(' ')")
-[ -n "$rest" ] || { echo "no test files found in bridge/package.json"; exit 2; }
+# the test files are those in bridge/test, as test/all.mjs finds them: app.test.mjs is one half, all the others are the second
+rest=$(ls test/*.test.mjs | grep -vx test/app.test.mjs)
+[ -n "$rest" ] || { echo "no test files found in bridge/test"; exit 2; }
 run=(node --test --test-timeout=420000 --test-reporter=tap)
 "${run[@]}" test/app.test.mjs > "$log-a.log" 2>&1 & a=$!
 "${run[@]}" $rest > "$log-b.log" 2>&1 & b=$!

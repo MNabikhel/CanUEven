@@ -274,7 +274,7 @@ const KEY_WRONG = "This code is old. Scan the one on CanUEven's Home screen.";
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
 const LOST = 'The connection to the computer was lost. Try again.';
-// an app is in use and the answer never came: the computer may have counted what was said all the same
+// what was asked arrived and the answer did not, or an app is in use: the computer may have set or counted something all the same
 const MAY_BE_DONE = "Can't reach the computer. It may have been done: look before you say it again.";
 const STOPPED = 'Stopped.';                // the person stopped it with a tap
 let asking = null;                         // stops the question that is on its way: an AbortController
@@ -292,7 +292,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
     let r;
     // which AI this page says is answering: compared before words go to a company (server.mjs)
     const headers = { ...init?.headers, 'X-Page': PAGE, ...(health?.llm ? { 'X-CanUEven-Shown': health.llm.cloud ? health.llm.provider : 'here' } : {}) };
-    try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
+    try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch (e) { throw ctl.signal.aborted ? over() : new Error(e.arrived ? LOST : CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
@@ -532,8 +532,8 @@ const errorNote = (message) => {
 };
 /** What the page itself says, for the glasses in their language. What the computer says stays as it came. */
 const inOwn = (text) => wordsIn(menuLang, ZH, FORMS)(text), twoLines = (text) => text.replace(/\. |。/, (dot) => `${dot.trim()}\n`);
-/** What went wrong, and that a tap tries again: said once. */
-const problemText = (message) => `${inOwn(message).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${wordsFor(menuLang).retry}`;
+/** What went wrong, and that a tap tries again: said once. Not where it may have been done: there a tap only talks. */
+const problemText = (message) => `${inOwn(message).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${wordsFor(menuLang)[message === MAY_BE_DONE ? 'talk' : 'retry']}`;
 let leaving = false;                       // the glasses ask "exit?": nothing is drawn again until a touch shows that the person stays
 let draws = 0;                             // counts what was put on the display, so that a repeat never covers something newer
 let neverTaken = null;                     // draws the screen the glasses did not take at all, once they are back
@@ -620,7 +620,7 @@ function showCard(options) {
   cardShown = true;
   const text = cardText(card), all = [...card.parts, card.fresh].filter(Boolean), whole = all.join('\n\n');
   $('lens').setAttribute('data-from', String(all.length > 1 ? text.indexOf(whole) + whole.length - all.at(-1).length : 0));   // where the newest part begins: the phone goes there
-  const screen = cardScreen(card, { back: !tools.open && tools.waiting, wait: waited() }), word = voiceWords(card.lang).thinking;
+  const screen = cardScreen(card.writing && cardPages(card).length ? { ...card, note: card.note || upNow() } : card, { back: !tools.open && tools.waiting, wait: waited() }), word = voiceWords(card.lang).thinking;
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
   const drawn = letters.big && !card.writing && cardPages(card).length && paints() ? bigScreen(screen) : null;      // bigger letters
@@ -630,7 +630,8 @@ function showCard(options) {
 // An answer that changes while the model works. Only its newest state is drawn, never two
 // display updates at once, and with a pause between them so the glasses keep up.
 const LIVE_GAP_MS = 500, HEARD_MS = 30;    // HEARD_MS: a tool that is known at once comes right behind the words that were heard
-let liveNew = null, liveLoop = null, hurry = false, endGap = () => {};
+const FIRST_GAP_MS = 100;                  // after the first word of an answer, which stands there alone: the sentence follows as soon as the computer sends it
+let liveNew = null, liveLoop = null, hurry = false, nextGap = LIVE_GAP_MS, endGap = () => {};
 const gap = (ms) => new Promise((r) => { endGap = r; setTimeout(r, ms); });
 /** The first words of an answer, or its end: they wait neither for the pause after "Thinking" nor for its sign. */
 const overtake = () => { newestDraw++; hurry = true; endGap(); };
@@ -640,11 +641,11 @@ function cardChanged(draw = () => { thinkNow = null; return showCard({ same: fal
   liveNew = draw;
   liveLoop ??= (async () => {
     if (wait) await gap(wait);
-    while (liveNew) { const now = liveNew; liveNew = null; hurry = false; if (!closed) await now(); if (!hurry) await gap(LIVE_GAP_MS); }
+    while (liveNew) { const now = liveNew; liveNew = null; hurry = false; if (!closed) await now(); if (!hurry) { const ms = nextGap; nextGap = LIVE_GAP_MS; await gap(ms); } }
     liveLoop = null;
   })();
 }
-async function endLive() { liveNew = null; overtake(); await drawing; }
+async function endLive() { liveNew = null; nextGap = LIVE_GAP_MS; overtake(); await drawing; }
 
 // The newest part of the thinking that fits on the display under the "Thinking..." line.
 // A Chinese, Japanese or Korean character takes the room of two Latin letters.
@@ -721,7 +722,7 @@ function drawWaiting() {
   })();
 }
 /** The page needs the display: the tool on it makes way (a running timer runs on), and nothing of it is drawn any more. */
-function endTool() { askedOver = cardShown; notice = null; tools.away(); toolButtons(); toolText = null; coming = false; draws++; }
+function endTool() { askedOver = cardShown; notice = null; tools.away(cardShown); toolButtons(); toolText = null; coming = false; draws++; }
 // ---- the day on the first screen (glasses/day.js) ----
 // What the computer knows of today (features/day.mjs), as it was last heard, and the timers that run on this page. It is kept
 // when the computer cannot be reached; day.js marks what is old and drops it.
@@ -818,19 +819,35 @@ const toolButtons = () => { $('tool-row').hidden = !tools.open; $('tool-row').se
 let askedOver = false;                     // the question that is being asked was asked while the last answer was on the display
 let notice = null;                         // the menu's "can't change this screen" is over a tool: { over: the tool, rings: did it ring then }
 let started = false;                       // the start-up text has been decided: before that no tool may take the display
+// The timers and the lists outlast this page: glasses/carried.js. Its mark and its numbers are kept as the first steps are.
+const CARRY_KEY = 'canueven-carried';
+const carry = {
+  async load() {
+    let kept = '', app = '';
+    try { kept = localStorage.getItem(CARRY_KEY); } catch { /* the Even app's own, then */ }
+    try { app = await Promise.race([bridge.getLocalStorage(CARRY_KEY), sleep(kept ? 700 : 2000).then(() => '')]); } catch { /* not in the Even app */ }
+    const n = (t) => { try { return JSON.parse(t).n; } catch { return -1; } };
+    return n(app) > n(kept) ? app : kept;                                // each address has a storage of its own (home, from anywhere), the Even app one for all
+  },
+  save(text) { try { localStorage.setItem(CARRY_KEY, text); } catch {} Promise.resolve().then(() => bridge.setLocalStorage(CARRY_KEY, text)).catch(() => {}); },
+  // not in the open: with an old code anybody on the same Wi-Fi can read what is sent
+  ready: () => started && Boolean(health) && !health.open && !health.workIq?.needsEncryption && wipedSeen !== null,
+  wiped: () => wipedSeen ?? '', work: () => health?.workIqAt ?? 0, lang: () => menuLang, look: () => checkHealth(),
+};
 const tools = makeTools({
-  draw: (text, full, picture, drawn, voice, told) => {
+  carry, draw: (text, full, picture, drawn, voice, told) => {
     // the message about the menu can be read first; the tool is drawn anew after it. Not when a timer goes off, or another screen comes
     if (notice && tools.open === notice.over && tools.rings === notice.rings) return;
     notice = null; drawTool(text, full, picture ?? null, drawn ?? null, false, voice ?? null, told ?? false);
   }, confirms: true, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => {
     notice = null;
-    if (under && card && under === cardText(card)) { toolText = null; showCard(); return; }   // a timer had covered the answer
+    if (under && card && under === cardText(card)) { toolText = null; showCard(); arrived(LATE_BACK_MS); return; }   // a timer had covered the answer
     // the first screen is drawn anew: what it said about a timer is old by now, and it never says "ready" when it is not
     const why = (under && !saysReady(under)) || lost() ? '' : notReady(menuLang), text = why || (under && !saysReady(under) ? under : homeText()),
       home = text === homeText(), picture = home ? homeDrawn() : null;
     drawTool(text, false, picture, null, home ? Boolean(health) : text === promised); say(text);
+    if (under) arrived(LATE_BACK_MS, Boolean(toolLoop));                    // a second tap to stop the ring must not switch the microphone on
     if (home) homeKey = homeKeyOf(picture);
     if ((why || lost()) && !under) st(notReady(), `not ready: ${notReady()}`);
   },
@@ -922,7 +939,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   const known = () => { if (card === before) begin(question); };
   if (!again) lastAsked = { q: question, turn: '' };
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
-  let r, problem = null, how = again;
+  let r, problem = null, how = again, asks = false;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
   init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, card: tools.card, offered: tools.offered, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
   try {
@@ -934,12 +951,13 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
         else if (!again) begin(ev.heard);
         Object.assign(card, { lang: ev.lang ?? card.lang, turn: ev.turn ?? card.turn }); if (ev.lang) spokenIn(ev.lang);
         if (ev.source === 'open' && !(how === 'more' && card.mark)) card.mark = wordsFor(card.lang).source;
-      } else if (ev.thinking) { known(); if (!card.fresh) card.thinking = newest(ev.thinking); }
+      } else if (ev.question) { asks = true; return; }
+      else if (ev.thinking) { known(); if (!card.fresh) card.thinking = newest(ev.thinking); }
       else if (ev.answer) {
         known();
         // the thinking is wiped as soon as the answer starts
         if (!card.fresh && card.parts.length) card.at = cardPages(card).length;
-        if (!card.fresh) overtake();
+        if (!card.fresh) { overtake(); nextGap = FIRST_GAP_MS; }
         card.thinking = ''; card.note = ''; card.fresh = ev.answer;
       } else return;
       if (next && card !== before) card.note = menuLabel(card.lang, next);
@@ -947,7 +965,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     };
     r = await callAsk(route, init, onEvent);
     if (r.resend) r = await callAsk(whole.route, { ...whole.init, headers: init.headers }, onEvent);
-  } catch (e) { problem = e; }
+  } catch (e) { problem = Object.assign(e, { asks }); }
   const wrote = card !== before && card?.fresh;
   await endLive();
   if (problem) {
@@ -988,6 +1006,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
 // ("Tap: stop", "Tap to send"): it does nothing. Longer after a question that was sent by itself, and
 // where a tap would switch the microphone on: that screen says first who is to be asked.
 const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000;
+const LATE_BACK_MS = LATE_LONG_MS / 2;     // what a timer that rang had covered is back: as long as on a tool that is back (glasses/index.js)
 let newAt = -Infinity, newFor = 0, coming = false;   // coming: it is on its way to the glasses, which show the screen before it
 const arrived = (ms, onItsWay = false) => { newAt = performance.now(); newFor = ms; coming = onItsWay; };
 const toolArrived = () => arrived(tools.listens ? LATE_LONG_MS : LATE_MS, Boolean(toolLoop));
@@ -1025,7 +1044,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     }
     if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
-    if (inApp && [CANT_REACH, LOST].includes(e.message)) e.message = MAY_BE_DONE;      // LOST: it had arrived, and the answer broke off
+    if (inApp ? [CANT_REACH, LOST].includes(e.message) : e.message === LOST && !again && !e.shown && !e.asks) e.message = MAY_BE_DONE;   // LOST: it had arrived, and the answer broke off. "Shorter" does nothing twice, and where words had come it was a question
     next = ''; mayBeWrong = Boolean(card || lastAsked.turn);
     const stopped = e.message === STOPPED;
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;
@@ -1079,15 +1098,19 @@ function showBack() {
 const LONG_S = 8, SAID_S = 4, BEAT_S = 2;
 let busySince = 0;
 const seconds = () => (busy ? Math.floor((performance.now() - busySince) / 1000) : 0), beat = () => Math.floor(seconds() / BEAT_S);
-const waited = () => (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
+// a timer that is up rings only after the answer: until then its name stands there, instead of how long the answer takes
+const UP_WIDTH = 26, upNow = () => (busy && tools.dueNow ? cut(tools.dueNow, UP_WIDTH) : '');
+const waited = () => upNow() || (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
 let thinkKey = '', thinkNow = null;        // thinkNow: "Thinking" before the computer has said what it heard
 setInterval(() => {
   if (!busy || closed || leaving || tools.open) { thinkKey = ''; return; }
-  const early = thinkNow, key = `${paints() ? beat() : ''} ${waited()}`;
-  if (!early && !(cardShown && card?.writing && !cardPages(card).length)) return;
+  const early = thinkNow;
+  if (!early && !(cardShown && card?.writing)) return;
+  // once the words come in, only a timer that is up changes the line below them
+  const key = !early && cardPages(card).length ? `words ${upNow()}` : `${paints() ? beat() : ''} ${waited()}`;
   if (key === thinkKey) return;
   const was = thinkKey; thinkKey = key;
-  if (was) cardChanged(early ?? undefined);
+  if (was || upNow()) cardChanged(early ?? undefined);
 }, 1000);
 // "Shorter" and the like, chosen while the answer is still on its way: done as soon as it is there.
 let next = '';

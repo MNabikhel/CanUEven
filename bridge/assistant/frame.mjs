@@ -27,18 +27,21 @@ export function worthAsking(text) {
 }
 
 // ---- asking, and what comes of it -----------------------------------------------------------
-const FAILS = new Map();                   // by model: replies in a row that were no form. A server or a model that cannot do it is not asked for ever
+// By model: { times: replies in a row that were no form, at: the last one }. A server or a model that cannot do it is
+// left alone after two, and asked once more after half an hour: it may have been a bad moment
+const FAILS = new Map(), RESTS_MS = 30 * 60000;
+const rests = (model) => { const f = FAILS.get(model); return f?.times >= 2 && Math.abs(Date.now() - f.at) < RESTS_MS; };
 /** One request to the model on this computer: { frame, offers }, or null when it could not be asked so, and the sentence
  *  goes the way it went before. ask: the provider's; carried(line, holds): the line, when the rules do what it says. */
 export async function framed(sentence, { ask, model = '', offerTo, kept = [], carried, zone = '', onProgress = null, cancel = null }) {
-  if (!worthAsking(sentence) || (FAILS.get(model) ?? 0) >= 2) return null;
+  if (!worthAsking(sentence) || rests(model)) return null;
   const now = await nowOf(sentence, { ...offerTo, kept });
   let frame = null, answered = '', counts = true;
   try {
     const { message, refused, model: by } = await ask({ system: SYSTEM, history: [{ role: 'user', content: wantFor(sentence, now) }], schema: { name: 'deed', schema: schemaFor(now) }, onProgress, cancel, needs: 1, think: false, exact: true, most: 70 });
     answered = by; frame = refused ? null : readFrame(message?.content);
   } catch (e) { if (!e?.noForm) throw e; counts = e.never; }      // the server takes no form: as before. Anything else is a failure like any other
-  if (counts) FAILS.set(model, frame ? 0 : (FAILS.get(model) ?? 0) + 1);
+  if (counts) FAILS.set(model, { times: frame ? 0 : (FAILS.get(model)?.times ?? 0) + 1, at: Date.now() });
   if (!frame) return null;
   const offers = [];
   for (const { line, ...want } of linesOf(frame, now, { zone })) offers.push(...await carried(line, (deed) => does(want, deed)));

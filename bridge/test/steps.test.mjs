@@ -170,7 +170,7 @@ test("steps: a step's timer that was taken away is offered again, and only one t
   }
   // misheard: only what that request started goes, the timer of the step runs on
   const misheard = started(); misheard.tools.take(T('start', { seconds: 300, label: '' })); misheard.tools.take(T('stop', { instead: [{ seconds: 300, label: '' }] })); assert.match(back(misheard), /Timer: 8:00 left/);
-  for (const [how, end] of [['a tap', (g) => g.tools.tap()], ['a double tap', (g) => g.tools.close()], ['the glasses taken off', (g) => g.tools.away()], ['a minute more, then stopped', (g) => { g.tools.up(); g.tools.take(T('stop')); }]]) {
+  for (const [how, end] of [['a tap', (g) => g.tools.tap()], ['a double tap', (g) => g.tools.close()], ['the glasses taken off', (g) => { g.pass(1); g.tools.away(); }], ['a minute more, then stopped', (g) => { g.tools.up(); g.tools.take(T('stop')); }]]) {
     const g = started(); g.pass(480); assert.match(g.screen, /Time's up/); end(g);
     assert.match(back(g), /Timer: done\nTap: ask {3}Down: next$/, how);
   }
@@ -448,7 +448,7 @@ test('steps left by a stray double tap come back with a swipe, but only from the
 
 // ---- with the real bridge, and a stand-in for the model that writes slowly --------------------
 const KEY = 'test-key-0123456789abcdefghijklmn', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-'));
-const lm = { requests: [], lines: [], pause: 0, stopped: 0 };
+const lm = { requests: [], lines: [], pause: 0, stopped: 0, other: '' };      // other: the answer, at once, to whatever is not a wish for steps
 let bridge, port, log = '';
 const fake = http.createServer((req, res) => {
   let body = ''; req.on('data', (c) => { body += c; });
@@ -457,12 +457,13 @@ const fake = http.createServer((req, res) => {
     if (req.url !== '/v1/chat/completions') { res.statusCode = 404; return res.end('{}'); }
     const mine = JSON.parse(body); lm.requests.push(mine);
     res.on('close', () => { if (!res.writableEnded) lm.stopped++; });
-    if (!mine.stream) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: lm.lines.join('') } }] })); }
+    const quick = lm.other && mine.messages[0].content !== STEPS_RULES;
+    if (!mine.stream) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: quick ? lm.other : lm.lines.join('') } }] })); }
     res.setHeader('Content-Type', 'text/event-stream');
-    for (const line of lm.lines) {
+    for (const line of quick ? [lm.other] : lm.lines) {
       if (res.destroyed) return undefined;
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: line } }] })}\n\n`);
-      await new Promise((r) => setTimeout(r, lm.pause));
+      await new Promise((r) => { const wait = setTimeout(r, quick ? 0 : lm.pause); res.once('close', () => { clearTimeout(wait); r(); }); });
     }
     return res.end('data: [DONE]\n\n');
   });
@@ -482,8 +483,8 @@ after(async () => {
   await stopped(bridge);
   fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true });
 });
-const ask = async (text, about) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', body: JSON.stringify({ text }),
-  headers: { 'Content-Type': 'application/json', ...(about === undefined ? {} : { 'X-Tools': Buffer.from(JSON.stringify({ about })).toString('base64') }) } })).json();
+const ask = async (text, about, page = '') => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', body: JSON.stringify({ text }),
+  headers: { 'Content-Type': 'application/json', ...(page ? { 'X-Page': page } : {}), ...(about === undefined ? {} : { 'X-Tools': Buffer.from(JSON.stringify({ about })).toString('base64') }) } })).json();
 /** The mark steps on the page came with; the program answers questions about them only with the one it has now. */
 const mark = async () => (await ask('next', { kind: 'steps', title: 'x', need: [], steps: ['a', 'b'], at: 1 })).tool.since;
 const fetchMore = async (id) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/do/steps-more?id=${id}`)).json();
@@ -516,6 +517,29 @@ test('a question about a step goes to the model with that step, and nothing of i
   const odd = await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tools': 'nonsense' }, body: '{"text":"hello"}' });
   assert.equal(odd.status, 200);
   for (const bad of [{ kind: 'steps' }, { kind: 'steps', steps: [1, {}, null], need: 'x', at: 'y', before: 3 }, 7]) assert.ok((await ask('hello there', bad)).reply);
+});
+
+test('what is asked after the first step is answered beside the rest of the steps, which still arrive', async () => {
+  const about = { kind: 'steps', title: 'Tyre', need: [], steps: ['Park.'], at: 1, since: await mark() }, quick = async (text, on) => { const t0 = Date.now(), got = await ask(text, on, 'onephone1'); return [got.tool?.answer ?? got.reply, Date.now() - t0 < 2000]; };
+  Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Turn.\n', '4. Lower.\n', '5. Drive.\n'], pause: 1000, other: 'Lima.' });
+  const { tool } = await ask('Walk me through changing a tyre', null, 'onephone1');
+  assert.deepEqual(await quick('What is the capital of Peru?', about), ['Lima.', true], 'with the steps on the display');
+  assert.deepEqual(await quick('What is the capital of Peru?', null), ['Lima.', true], 'with the steps closed');
+  assert.equal((await fetchMore(tool.id)).done, false, 'they are still being written');
+  let got; for (let i = 0; i < 80 && !got?.done; i++) { got = await fetchMore(tool.id); await new Promise((r) => setTimeout(r, 100)); }
+  assert.deepEqual([got.steps.map((s) => s.text), got.broken], [['Park.', 'Lift.', 'Turn.', 'Lower.', 'Drive.'], false], 'whole');
+  // a model that goes quiet in the middle of them. Other steps, asked for on the same page, end these; those of another page do not
+  Object.assign(lm, { lines: ['1. Park.\n2. Lift.\n', '3. Turn.\n'], pause: 30000 });
+  const quiet = await ask('Walk me through changing a tyre', null, 'onephone1'); assert.ok(quiet.tool.id);
+  assert.deepEqual(await quick('What is the capital of Peru?', about), ['Lima.', true]);
+  Object.assign(lm, { lines: ['1. Mix.\n2. Bake.\n'], pause: 0 });
+  const gone = lm.stopped; await ask('Walk me through baking bread', null, 'another22'); assert.equal((await fetchMore(quiet.tool.id)).done, false);
+  await ask('Walk me through baking bread', null, 'onephone1'); assert.deepEqual([(await fetchMore(quiet.tool.id)).broken, lm.stopped], [true, gone + 1]);
+  // "forget everything" ends a quiet one at the model too, at once
+  Object.assign(lm, { lines: ['1. Park.\n2. Lift.\n', '3. Turn.\n'], pause: 30000 });
+  await ask('Walk me through changing a tyre', null, 'onephone1'); await ask('Forget everything', null, 'onephone1');
+  for (let i = 0; i < 40 && lm.stopped < gone + 2; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(lm.stopped, gone + 2); Object.assign(lm, { pause: 0, other: '' });
 });
 
 test('a model that gives no steps is said in plain words', async () => {

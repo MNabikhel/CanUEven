@@ -76,7 +76,7 @@ test('open: every way of taking back takes what was just added, and none of them
     const a = open('home-by', { at });
     const names = () => (a.kept.day?.own ?? []).map((o) => o.name);
     const toTalk = async () => { for (let i = 0; i < 8 && !/Tap: (talk|say)/.test(a.text); i++) { await a.down(); await a.wait(0.05); } };
-    await a.start(); await a.tap(); await a.wait(1); await a.say('budget 45 minutes, email 20'); await a.wait(0.05); await toTalk();
+    await a.start(); await a.wait(1); await a.say('budget 45 minutes, email 20'); await a.wait(0.05); await toTalk();
     assert.deepEqual(names(), ['Budget', 'Email'], back);
     await a.say(back); await a.wait(0.05);
     assert.deepEqual(names(), [], back);

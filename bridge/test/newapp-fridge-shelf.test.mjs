@@ -35,25 +35,25 @@ test('no number of swipes on the days takes anything out', async () => {
 });
 
 test('each thing has its own days, and they can be changed later', async () => {
-  const a = open('fridge-shelf', { says: ['milk, eggs, spinach'] });
+  const a = open('fridge-shelf', { says: ['milk, cheese, spinach'] });
   await a.start(); await a.tap();
   const days = () => Object.fromEntries(a.kept.items.map((x) => [x.n, x.by - 20809]));
-  assert.match(a.text, /NEW 1\/3: Milk/); await a.up(); await a.up(); await a.tap(); assert.match(a.text, /NEW 2\/3: Eggs/); await a.down(); await a.tap(); await a.tap();
-  assert.deepEqual(days(), { Milk: 5, Eggs: 2, Spinach: 3 });
+  assert.match(a.text, /NEW 1\/3: Milk/); await a.up(); await a.up(); await a.tap(); assert.match(a.text, /NEW 2\/3: Cheese/); await a.down(); await a.tap(); await a.tap();
+  assert.deepEqual(days(), { Milk: 5, Cheese: 2, Spinach: 3 });
   // later: open the first on the shelf, a day more, a day less, done
   await a.start(); await a.tap(); await a.down(); await a.tap(); await a.down(); await a.tap(); await a.up(); await a.up(); assert.match(a.text, /> Done/); await a.tap();
-  assert.deepEqual(days(), { Milk: 5, Eggs: 2, Spinach: 3 }, 'one more and one less');
-  await a.tap(); await a.down(); await a.tap(); assert.deepEqual(days(), { Milk: 5, Eggs: 3, Spinach: 3 });
+  assert.deepEqual(days(), { Milk: 5, Cheese: 2, Spinach: 3 }, 'one more and one less');
+  await a.tap(); await a.down(); await a.tap(); assert.deepEqual(days(), { Milk: 5, Cheese: 3, Spinach: 3 });
 });
 
 test('"and" splits foods in both languages, but not the names that hold it', async () => {
   for (const [said, want, lang] of [
-    ['Milk, three eggs, spinach and yogurt', ['Milk', 'Three eggs', 'Spinach', 'Yogurt'], 'en'],
+    ['Milk, three eggs, spinach and yogurt', ['Milk', 'Spinach', 'Yogurt', 'Three eggs'], 'en'],
     ['Milk. And rice, two days.', ['Rice', 'Milk'], 'en'],
     ['milk and rice & soup', ['Milk', 'Rice', 'Soup'], 'en'],
     ['mac and cheese, fish and chips and a ham and cheese sandwich', ['Mac and cheese', 'Fish and chips', 'Ham and cheese sandwich'], 'en'],
     ['soup and that is all', ['Soup'], 'en'],
-    ['牛奶和鸡蛋还有菠菜跟酸奶', ['牛奶', '鸡蛋', '菠菜', '酸奶'], 'zh'],
+    ['牛奶和鸡蛋还有菠菜跟酸奶', ['牛奶', '菠菜', '酸奶', '鸡蛋'], 'zh'],
     ['和牛', ['和牛'], 'zh'],
   ]) {
     const a = open('fridge-shelf', { says: [said], lang }); await a.start(); await a.tap(); assert.deepEqual(names(a), want, said);

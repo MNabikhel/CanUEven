@@ -16,9 +16,10 @@ import { makeMaker } from '../builder/maker.mjs';
 import { makeBuilder, buildChanges, builderView, bestOf, costOf, ADVICE } from '../builder/model.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeTools } from '../glasses/index.js';
-import { LINES, LINE_WIDTH, widthOf, twelve } from '../glasses/text.js';
+import { LINES, LINE_WIDTH, pixelsOf, widthOf, twelve } from '../glasses/text.js';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { writeText } from '../lib.mjs';
 
 const COUNTER = `app({
   start(g) { this.n = g.load('n') || 0; this.draw(g); },
@@ -231,11 +232,24 @@ test('the glasses say how far it is, what could not be built, and "ready"; a tap
   const c = glasses([{ id: 'b', state: 'building', step: 'writing', request: 'weather' }, { id: 'b', state: 'failed', cannot: true, why: 'There is no weather here.' }]);
   c.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en' }); await c.pass(5); assert.match(c.on(), /cannot be built[^]*no weather/);
 });
+test('a double tap that was meant for "Building your app" does not put away "ready", which came in that moment', async () => {
+  const g = glasses([{ id: 'a', state: 'building', step: 'writing', request: 'count my water' }, { id: 'a', state: 'ready', name: 'Water Count' }]);
+  g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); while (!/is ready/.test(g.on())) await g.pass(1);
+  g.tools.close(); assert.equal(g.tools.open, 'builder'); await g.pass(1); g.tools.close(); assert.equal(g.tools.open, '', 'a second later it closes');
+});
+test('an answer about the app that got lost on the way does not keep "ready" from coming: it is asked for again', async () => {
+  let clock = 1e6, asked = 0, on = '';
+  const lost = [], get = (route, ms = 330000) => (!route.startsWith('builder-news') ? Promise.resolve({}) : asked++ ? Promise.resolve({ id: 'a', state: 'ready', name: 'Water Count' }) : new Promise((_, no) => { lost.push({ at: clock + ms, no }); }));
+  const tools = makeTools({ draw: (t) => { on = t; }, now: () => clock, get, post: async () => ({}), ask() {} });
+  tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' });
+  for (let i = 0; i < 25; i++) { clock += 1000; for (const l of lost) if (clock >= l.at) l.no(new Error('The computer took too long.')); tools.tick(); await new Promise((r) => { setImmediate(r); }); }
+  assert.match(on, /"Water Count" is ready/);
+});
 test('the question: a tap goes to the microphone, a double tap says "you decide"; in Mandarin everything fits too', async () => {
   const long = 'What should the quiz be about, and how many questions should it ask you each time you open it, and shall it keep the score?';
   const g = glasses([{ id: 'a', state: 'asking', question: long }]);
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1);
-  assert.match(g.on(), /Tap: answer {3}Double tap: you decide/); assert.deepEqual(g.posts, [['builder-asked', { id: 'a' }]]); assert.equal(g.tools.tap(), false);
+  assert.match(g.on(), /Tap: answer {3}Double tap: you decide/); assert.deepEqual(g.posts, [['builder-asked', { id: 'a' }]]); await g.pass(1); assert.equal(g.tools.tap(), false);
   g.tools.close(); assert.deepEqual(g.posts.at(-1), ['builder-decide', { id: 'a' }]);
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const n of [{ state: 'asking', question: long }, { state: 'asking', open: true, question: '这个应用要做什么？' }, { state: 'ready', name: 'A name that is really forty letters long' }, { state: 'failed', why: long.repeat(3) }, { state: 'failed', change: true, name: 'X', why: long.repeat(3) }, { state: 'building', step: 'fixing', request: long.repeat(3) }, { state: 'gone' }]) {
     const t = glasses([{ id: 'a', ...n }]); t.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang }); await t.pass(1);
@@ -399,6 +413,26 @@ test('the app looked at last is meant only until something else is said', async 
   assert.equal(w.maker.current().id, id); w.maker.passed(); assert.equal(w.maker.current().id, '');
   w.runner.openNow = () => [{ session: 's', app: id }]; assert.deepEqual(w.maker.current(), { id, open: true }, 'an open one is meant all the same');
   w.maker.passed(); assert.equal(w.maker.current().id, '', 'an answer is on the display over it'); w.maker.look(id); assert.equal(w.maker.current().id, id);
+});
+test('a finished app that cannot be saved that second waits in memory and is saved a little later; stop, and a disk that stays full, end that', async (t) => {
+  const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more')), reply('Two'), reply('三', COUNTER.replace('Glasses: ', '杯数：').replace('Tap: one more', '轻点：加一')), reply('Four')]), lines = [], file = (id, f) => path.join(w.dir, id, f);
+  const inTurn = ((queue) => (fn) => (queue = queue.then(fn)))(Promise.resolve()), runner = { open: async () => {}, close() {}, openNow: () => [], drop() {}, fault: () => null };
+  const maker = makeMaker({ store: w.store, runner, builder: () => w.builder(), inTurn, log: (...a) => lines.push(a.join(' ')), again: 50, most: 4000, told: (e) => e.message, check: async () => ({ problems: [], preview: [] }),
+    writable: (id) => { for (const f of ['app.js', 'about.json']) writeText(file(id, f), fs.readFileSync(file(id, f), 'utf8')); } });
+  const begin = (wish, how) => maker.begin(wish, { tapped: true, from: 'glasses', ...how }).id, settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; }), waits = (id) => until(() => { const n = maker.news(id); return /^Not saved yet|^还没保存/.test(n.request) && n; }, 15000);
+  const rename = fs.renameSync; let busy = true; const held = t.mock.method(fs, 'renameSync', (from, to) => { if (busy && String(to).startsWith(w.dir)) throw Object.assign(new Error('EBUSY: rename'), { code: 'EBUSY', syscall: 'rename' }); return rename(from, to); });
+  const one = begin('count my water'); let now = await waits(one);
+  assert.match(now.request, /another program may be using its file/); assert.deepEqual([now.state, now.drawn], ['building', undefined]); assert.ok(pixelsOf(now.request) * 21 / 17.5 < 2 * 306 * 0.9, 'both lines of the picture hold it');
+  busy = false; assert.equal((await settled(one)).state, 'ready'); assert.equal(w.store.code(one), COUNTER);
+  // a change: no second copy of the version before it, so that "undo" goes back to it and there is nothing behind it
+  busy = true; begin('shorter', { id: one }); await waits(one); await new Promise((r) => setTimeout(r, 100)); busy = false;
+  assert.equal((await settled(one)).state, 'ready'); assert.match(w.store.code(one), /Tap: more/); maker.undo(one); assert.equal(w.store.code(one), COUNTER); assert.equal(w.store.get(one).canUndo, false);
+  busy = true; const two = begin('two'); await waits(two); maker.drop(two); busy = false; await new Promise((r) => setTimeout(r, 200)); assert.equal(maker.news(two).state, 'stopped'); assert.equal(w.store.list().length, 1);
+  held.mock.restore(); const write = fs.writeFileSync; let full = true; t.mock.method(fs, 'writeFileSync', (to, ...rest) => { if (full && String(to).startsWith(w.dir)) throw Object.assign(new Error('ENOSPC: write'), { code: 'ENOSPC', syscall: 'write' }); return write(to, ...rest); });
+  const three = begin('数一数', { lang: 'zh' }); now = await waits(three); assert.match(now.request, /没有空间/); maker.forget('everything'); full = false;
+  await new Promise((r) => setTimeout(r, 200)); assert.equal(maker.news(three).state, 'stopped'); assert.equal(w.store.list().length, 1);
+  full = true; const four = begin('four'); now = await settled(four); full = false; assert.deepEqual([now.state, now.request], ['failed', 'four']); assert.match(now.why, /^The disk is full\./);
+  assert.equal(w.asked.length, 5, 'the model was asked once for each'); assert.doesNotMatch(lines.join('\n').replace(/\|.*/g, ''), /water|数一数|four/);
 });
 test('an undone change can be put back; reminders stay; an undo that is refused touches nothing', async () => {
   const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more'))]);

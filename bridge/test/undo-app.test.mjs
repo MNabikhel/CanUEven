@@ -44,7 +44,7 @@ test('over a card that waits it closes that card; while an app is being built, a
 
 test('a change by the model: undone once it is there, also after a tap on its card; one that failed takes nothing older', async (t) => {
   const w = await wearer(t); await w.says(MAKE, 'add milk to my shopping list', 'open push-ups', 'make the goal 30');
-  w.answers.push(reply('Push-Ups', 'bigger digits')); await w.says('make the numbers bigger'); assert.ok(await w.shows(/is changed|is ready/), w.screen()); await w.tap(); assert.match(w.screen(), /bigger digits/);
+  w.answers.push(reply('Push-Ups', 'bigger digits')); await w.says('make the numbers bigger'); assert.ok(await w.shows(/is changed|is ready/), w.screen()); await w.pass(1); await w.tap(); assert.match(w.screen(), /bigger digits/);   // a tap in the first 0.6 s was meant for the screen before
   await w.says('undo that'); assert.match((await w.says('open push-ups')).screen, /of 30/); assert.deepEqual(w.holds(), [['milk'], []]);
   for (let i = 0; i < 4; i++) w.answers.push('I cannot.');
   await w.says('make the numbers bigger'); assert.ok(await w.shows(/could not be changed/), w.screen());

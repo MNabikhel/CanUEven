@@ -251,6 +251,17 @@ test('a black picture on a new page is not sent, unless it hides a text', async 
   await d.show(rows('', 'bread', 0)); d.gone(); g.did.length = 0; await d.show(rows('', 'bread', 0)); assert.deepEqual(g.did, ['page 2: ', 'image 21']);
 });
 
+/** Lines as a picture over the same lines as text, in two pieces one above the other. */
+const lines = (n) => ({ words: [n], texts: [{ x: 16, y: 44, w: 260, h: n * 27 + 2, text: 'x\n'.repeat(n).trim(), under: true }], pictures: [40, 140].map((y, i) => ({ x: 0, y, w: 288, h: 100, key: `${i} ${n}`, draw: () => { const p = makePicture(288, 100); if (i ? n > 3 : true) p.box(0, 0, 10 * n, 9); return p; } })) });
+test('a text behind a picture may be longer or shorter: that is no new page, and none of it is left to be seen', async () => {
+  const g = glasses(), d = onGlasses(g);
+  await d.show(lines(6)); g.did.length = 0;
+  for (const n of [5, 2, 4]) { await d.show(lines(n)); assert.deepEqual(g.did.splice(0), ['image 20', 'image 21'], `${n} lines`); }
+  // a second swipe before any picture had arrived: the lower piece is black, and the long text of the first is still behind it
+  d.gone(); await d.show(lines(6), () => g.did.length > 0); assert.deepEqual(g.did.splice(0).map((s) => s.slice(0, 4)), ['page']);
+  await d.show(lines(2)); assert.deepEqual(g.did.splice(0), ['image 20', 'image 21']);
+});
+
 test('something newer stops a drawing between two images', async () => {
   const g = glasses({ slow: 20 }), d = onGlasses(g);
   let newer = false; setTimeout(() => { newer = true; }, 5);

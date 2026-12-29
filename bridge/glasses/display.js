@@ -25,10 +25,10 @@ const touches = (p, t) => t.x < p.x + p.w && p.x < t.x + t.w && t.y < p.y + p.h 
  *  The page of the app calls these one at a time, in the same queue as its ordinary text (draw in app.html). */
 export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 }) {
   let layout = '';                         // the arrangement on the glasses now; '' is an ordinary page, or not known
-  let said = '', shown = [], sent = [];    // the words, the texts, and the bytes of each piece, on the glasses now
+  let said = '', shown = [], sent = [], laid = [];    // the words, the texts, and the bytes of each piece, on the glasses now; laid: where the texts were put when the page was made
   let wordsUntil = 0;                      // the glasses refused a picture: words until then, not a new page every second
   /** The next drawn screen is sent whole. What was said on the last one is not kept. */
-  const forget = () => { layout = said = ''; shown = []; sent = []; };
+  const forget = () => { layout = said = ''; shown = []; sent = []; laid = []; };
   /** What a call answers, or false when it has not answered in time. */
   const within = (call) => {
     let timer;
@@ -45,7 +45,8 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
   async function draw(screen, stale) {
     const { texts, images } = names(screen), plain = page();
     if (images.length > MOST_IMAGES) return false;
-    const now = JSON.stringify([plain, screen.page ?? '', ...texts.map((t) => [box(t), Boolean(t.dim)]), ...images.map(box)]);
+    // How high a text behind a picture is makes no new page, which is empty at first: nobody sees that text once the picture is there
+    const now = JSON.stringify([plain, screen.page ?? '', ...texts.map((t) => [t.under ? { ...box(t), height: 0 } : box(t), Boolean(t.dim)]), ...images.map(box)]);
     // the very same screen again: the app came back, and the glasses may have lost it
     const again = now === layout && String(screen.words) === said && images.every((p, i) => sent[i]?.key === screen.pictures[p.n].key);
     if (now !== layout || again) {
@@ -56,7 +57,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
         imageObject: images.map(box),
       }));
       if (!ok) return false;
-      layout = now; shown = texts.map((t) => t.text); sent = [];
+      layout = now; laid = texts.map(({ x, y, w, h }) => ({ x, y, w, h })); shown = texts.map((t) => t.text); sent = [];
     }
     said = String(screen.words);
     const drawn = [];
@@ -66,7 +67,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
       if (sent[i]?.key === key) return true;
       const bytes = gray4(drawn[p.n] ??= make(), p.fromX, p.fromY, p.w, p.h);
       // on a new page a picture is empty: a black piece changes nothing there, unless it has a text to hide
-      const differs = sent[i] ? bytes.some((b, n) => b !== sent[i].bytes[n]) : bytes.some(Boolean) || texts.some((t) => touches(p, t));
+      const differs = sent[i] ? bytes.some((b, n) => b !== sent[i].bytes[n]) : bytes.some(Boolean) || laid.some((t) => touches(p, t));
       const { containerID, containerName } = p;
       if (differs && await within(bridge().updateImageRawData({ containerID, containerName, imageData: bytes })) !== 'success') return false;
       sent[i] = { key, bytes };

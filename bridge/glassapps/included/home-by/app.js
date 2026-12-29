@@ -1,8 +1,8 @@
 const WORDS = {
  en: {
  by: 'Home by', about: 'All done about', noCal: 'All done by', sample: 'Home by, a sample day', asOf: 'as of {t}', past: 'Leave {l}|{t} too long', before: 'Leave {l}|{t} spare', right: 'Leave {l}|right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
- guess: 'guess', cur: 'Now: {name}', nc: 'no calendar', without: 'If you skip {name}: done by {t}', dropped: '{name} is off today. It fits', off: '{name} is off today', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: say your own day   Up: take it back', keysTake: 'Tap: change   Up: take it back', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
- now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: not today   Swipe: next', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: move',
+ guess: 'guess', cur: 'Now: {name}', next: 'First: {name}', nc: 'no calendar', without: 'If you skip {name}: done by {t}', dropped: '{name} is off today. It fits', off: '{name} is off today', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: say your own day   Up: take it back', keysTake: 'Tap: change   Up: take it back', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
+ now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysFirst: 'Tap: change or start   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: not today   Swipe: next', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: move',
  add: 'Add: say a task and how long', empty: 'Tap, then say a task and how long', like: 'Like: "budget 45 minutes, email 20, leave at six"', noTodos: 'No to-do list connected: say your tasks.', hint: 'What is still to do? Like:\n"budget 45 minutes, email 20"', deaf: 'I did not hear anything. Tap to try again.',
  choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: '{t} (counted {now})', wait: 'Looking at your day...',
  added: 'Added: {t}', leaves: 'You leave at {t}', see: 'Tap to see your home time', ask: 'When can you go home?',
@@ -11,8 +11,8 @@ const WORDS = {
  },
  zh: {
  by: '可以下班', about: '大约做完', noCal: '预计做完', sample: '下班时间（示例）', asOf: '{t} 的数据', past: '{l}走|超出{t}', before: '{l}走|富余{t}', right: '{l}走|刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
- guess: '估计', cur: '现在：{name}', nc: '没有日历', without: '如果不做{name}，{t}做完', dropped: '今天不做{name}，来得及', off: '今天不做{name}', keysOwn: '轻点：说说你的一天   滑动：下一项', keysUndo: '轻点：说说你的一天   上滑：撤回', keysTake: '轻点：修改   上滑：撤回', more: '还有{n}项', unnamed: '{n}项没有日期，没算进去', meeting: '会议', task: '任务', came: '临时有事',
- now: '现在', comma: '，', keys: '轻点：修改   滑动：下一项', keysMeet: '轻点：查看   滑动：下一项', keysAdd: '轻点：说话   滑动：下一项', keysTalk: '轻点：今天不做   滑动：下一项', keysBack: '轻点：返回', keysPick: '轻点：确定   滑动：选择',
+ guess: '估计', cur: '现在：{name}', next: '先做：{name}', nc: '没有日历', without: '如果不做{name}，{t}做完', dropped: '今天不做{name}，来得及', off: '今天不做{name}', keysOwn: '轻点：说说你的一天   滑动：下一项', keysUndo: '轻点：说说你的一天   上滑：撤回', keysTake: '轻点：修改   上滑：撤回', more: '还有{n}项', unnamed: '{n}项没有日期，没算进去', meeting: '会议', task: '任务', came: '临时有事',
+ now: '现在', comma: '，', keys: '轻点：修改   滑动：下一项', keysFirst: '轻点：修改或开始   滑动：下一项', keysMeet: '轻点：查看   滑动：下一项', keysAdd: '轻点：说话   滑动：下一项', keysTalk: '轻点：今天不做   滑动：下一项', keysBack: '轻点：返回', keysPick: '轻点：确定   滑动：选择',
  add: '添加：说一件事和要多久', empty: '轻点，说一件事和要多久', like: '比如：“预算45分钟，邮件20分钟，六点下班”', noTodos: '没有连接待办清单：直接说出来。', hint: '还有什么要做？比如：\n“预算45分钟，邮件20分钟”', deaf: '什么也没听到。轻点再试一次。',
  choices: ['做完了', '现在开始', '多15分钟', '少15分钟', '今天不做', '返回'], planned: '安排在 {t}', running: '进行中', not: '没能勾掉。', home: '{t}（{now} 算的）', wait: '正在看今天的安排……',
  added: '已加上：{t}', leaves: '记下了：打算{t}走', see: '轻点看几点能下班', ask: '几点能下班？',
@@ -295,7 +295,6 @@ function day() {
  const sample = loaded && !calendar && !todos && !broke && !own.length && leaveAt === null && doneDay !== dayOf(now);
  if (sample) { const s = sampleDay(); return { ...plan(now, s.leave, s.meetings, s.tasks), leave: s.leave, meetings: s.meetings, tasks: s.tasks, sample }; }
  lives(now);
- lives(now);
  const tasks = tasksNow(), leave = leaveTs;
  const meetings = [...events, ...own.filter((t) => t.at && t.day === dayOf(now)).map((t) => ({ title: t.name, start: t.at, end: t.at + t.min * MIN, allDay: false, own: t.id, guess: t.guess }))];
  return { ...plan(now, leave, meetings, tasks), leave, meetings, tasks, sample };
@@ -313,19 +312,7 @@ const D = (() => {
  const parts = (t) => String(t).match(/[\u2e80-\uffef]|\s+|[^\s\u2e80-\uffef]+/g) ?? [];
  const rows = (t, size, room) => { let n = 1, at = 0; for (const p of parts(t)) { const w = wide(p, size); if (at && p.trim() && at + w > room) { n += 1; at = 0; } if (at || p.trim()) at += w; } return n; };
  const fit = (t, room, sizes) => { const [size, lines] = sizes.find(([s, n]) => rows(t, s, room) <= n && parts(t).every((p) => wide(p, s) <= room)) ?? sizes.at(-1); return { size, lines, rows: Math.min(lines, rows(t, size, room)) }; };
- const ring = (share, [x, y, r] = [108, 138, 88], lit = true) => [{ circle: [x, y, r], line: 1, width: 8 }, ...(share >= 1 ? [{ circle: [x, y, r], line: lit ? 15 : 4, width: 8 }] : share > 0 ? [{ arc: [x, y, r, 0, Math.round(share * 3600) / 10], line: lit ? 15 : 4, width: 8 }] : [])];
- const bar = (share, y, { x = 16, room = 544, lit = true } = {}) => [{ path: [x + 4, y, x + room - 4, y], line: 1, width: 8 }, ...(share > 0 ? [{ path: [x + 4, y, x + 4 + Math.max(1, 2 * Math.round((room - 8) * Math.min(1, share) / 2)), y], line: lit ? 15 : 4, width: 8 }] : [])];
  const top = (title, clock = '') => [quiet(title, 16, 18, 20, { room: clock ? 430 : 544 }), ...(clock ? [quiet(clock, 560, 18, 20, { align: 'right' })] : [])];
- const beside = (title, lines = [], x = 232, middle = 138) => {
- const room = 560 - x, all = lines.filter((l) => l && (l.text ?? l)).map((l) => (l.text ? l : { text: l })).map((l) => { const f = fit(l.text, room * thin, [[24, 1], [20, l.most ?? 2]]); return { ...l, ...f, high: 32 + (f.rows - 1) * f.size * 1.22 }; });
- const name = fit(title, room, all.length > 2 ? [[36, 1], [24, 2], [20, 3]] : [[36, 2], [24, 3], [20, 4]]), high = name.rows * (name.size > 24 ? 44 : name.size * 1.22) + (name.size > 24 ? 0 : 8);
- while (high + all.reduce((n, l) => n + l.high, 0) > 208) all.pop();
- let y = middle - (high + all.reduce((n, l) => n + l.high, 0)) / 2;
- const out = [T(title, x, y + high / 2, name.size, { bold: true, room, lines: name.lines })]; y += high + 18;
- for (const l of all) { out.push((l.lit ? T : quiet)(l.text, x, y + (l.rows - 1) * l.size * 0.61, l.size, { room, lines: l.lines })); y += l.high; }
- return out;
- };
- const middle = (number, unit) => [T(number, 108, unit ? 128 : 140, [60, 36, 24].find((s) => wide(number, s) <= 150) ?? 24, { bold: true, align: 'center', room: 150 }), ...(unit ? [quiet(unit, 108, 172, 20, { align: 'center', room: 130 })] : [])];
  const sign = (icon, title, text = '', lit = false) => {
  const name = fit(title, 442, [[36, 2], [24, 3]]), about = fit(text, 432 * thin, [[24, 3], [20, 5]]), y = name.rows > 1 ? name.rows * name.size * 0.61 + 74 : 88, from = y + (name.rows * name.size * 1.22) / 2 + 30;
  return [{ circle: [60, 88, 40], line: lit ? 15 : 1, width: 3 }, { icon, at: [60, 88], size: 44, width: 3 }, T(title, 128, y, name.size, { bold: true, room: 440, lines: name.lines }), ...(text ? [quiet(text, 128, from + (about.rows - 1) * about.size * 0.61, about.size, { room: 432, lines: about.lines })] : [])];
@@ -334,7 +321,7 @@ const D = (() => {
  const high = Math.min(40, (232 - y) / Math.max(1, list.length - 1)), size = high < 32 ? 20 : 24;
  return list.flatMap((t, i) => { const on = i === at; return [{ circle: [28, y + i * high, 8], line: on ? 15 : 4, width: 3, ...(on ? { fill: 15 } : {}) }, (on ? T : quiet)(t, 64, y + i * high, size, { bold: on, room: 496 })]; });
  };
- return { T, quiet, wide, rows, fit, ring, bar, top, beside, middle, sign, choice };
+ return { T, quiet, wide, top, sign, choice };
 })();
 let clock = String;
 const span = (ms) => { const m = Math.round(ms / MIN); return m < 60 ? say(w.min, { n: m }) : say(m % 60 ? w.hours : w.whole, { h: Math.floor(m / 60), m: m % 60 }); };
@@ -399,7 +386,7 @@ function lower(d, pick) {
  const other = without(d, pick), bits = [span(t.min * MIN), ...(t.running ? [w.running] : []), ...(t.guess ? [w.guess] : []), ...(calendar || t === d.tasks[0] ? [] : [w.nc])];
  let most = 24, line, rest;
  const long = () => X + D.wide(line, 20) + 14 + D.wide(rest, 20) > 560;
- do { const name = short(t.name || w.task, most); line = t === d.tasks[0] && going(d, t) ? say(w.cur, { name }) : other !== d.finish ? say(w.without, { name, t: clock(other) }) : name; let k = bits.length; do rest = bits.slice(0, k).join(w.comma); while (long() && --k > +!!t.running); }
+ do { const name = short(t.name || w.task, most); line = t === d.tasks[0] && going(d, t) ? say(t.running ? w.cur : w.next, { name }) : other !== d.finish ? say(w.without, { name, t: clock(other) }) : name; let k = bits.length; do rest = bits.slice(0, k).join(w.comma); while (long() && --k > +!!t.running); }
  while (long() && (most -= 2) >= 8);
  return [line, rest];
 }
@@ -434,7 +421,7 @@ function head(d, shown) {
  return out;
 }
 let shownAsk = null, prompted = '';
-let ticked = '', stood = null, asking = true, askedOn = [];
+let ticked = '', stood = null, asking = true, askedOn = []; // asking: not a swipe yet. Then a tap on the sample day says your own
 function standing(d) {
  const key = JSON.stringify([events, list, own, todo, run, leaveAt, left?.id, calendar, todos, d.sample]), step = Math.floor(now / STRIP);
  if (stood?.key !== key || stood.step !== step) stood = { key, step, at: now, d };
@@ -466,10 +453,10 @@ function draw(g, moving = null) {
  shownFinish = d.finish;
  const today = dayOf(now), wanted = d.leave === null && asking && !d.sample && !looking && !shownAsk && (askedOn.includes(today) || askedOn.length < 2);
  if (wanted && !askedOn.includes(today)) { askedOn.push(today); keep(g); }
- const first = d.tasks[0], cur = going(d, first) ? say(w.cur, { name: short(first.name || w.task, 20) }) : '';
+ const first = d.tasks[0], cur = going(d, first) ? say(first.running ? w.cur : w.next, { name: short(first.name || w.task, 20) }) : '';
  const beside = (s) => [s, D.wide(s, 20) + D.wide(cur, 20) < 520 ? cur : ''];
  const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : ticked ? beside(say(w.ticked, { name: short(ticked, 26) })) : heardBack ? beside(heardBack) : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
- const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
+ const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!asking && !left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : chosen === first?.id && !first.running && going(d, first) ? w.keysFirst : w.keys;
  const late = Math.round((d.finish - d.leave) / MIN);
  const was = standing(d);
  return put(g, { words: [`${titleOf(d)} ${clock(d.finish)}`, oneLine(howFar(d, late)), looking ? line : short([line, rest].filter(Boolean).join(w.comma), 80)].filter(Boolean).join('\n'), bottom: keys },
@@ -676,7 +663,7 @@ app({
  if (open) return choose(g, at);
  if (shownAsk) { open = shownAsk; return choose(g, 0); }
  const d = day();
- const sampled = d.sample && !left && d.tasks.find((t) => t.id === chosen);
+ const sampled = d.sample && !asking && !left && d.tasks.find((t) => t.id === chosen);
  if (sampled) return change(g, () => { left = sampled; chosen = null; back = () => { left = null; chosen = null; }; });
  if (d.sample || d.empty || chosen === '+') return talk(g, undo);
  const piece = d.pieces.find((p) => p.id === chosen);

@@ -8,11 +8,15 @@ import { L, MARK, SIGN, RING, sign } from '../glasses/lens.js';
 import { linesOf, pagesOf, cardScreen, newCard, widthOf as dotsOf, PAGE_WIDTH } from '../glasses/card.js';
 import chartTool from '../glasses/bars.js';
 import { homePicture, firstPicture, shortPicture, pairPicture, listenShapes, thinkShapes } from '../glasses/voice.js';
+import { dayPicture } from '../glasses/day.js';
 import { pieces } from '../glasses/display.js';
 import { makeTools } from '../glasses/index.js';
 import { parted, pixelsOf, widthOf, wrap, wrapDots, LINE_WIDTH } from '../glasses/text.js';
 
 const LONG = 'a very long line that goes on and on until it has been cut off somewhere, and then a little more of the same', ZH = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
+/** AM or PM stands right after the digits of the time, and the digits right after 上午 or 下午. */
+const gapOf = (first, then) => then.at[0] - first.at[0] - (pixelsOf(first.text) * first.size) / 17;
+const besides = (one, shapes) => { const find = (form) => shapes.map(([s]) => s).find((s) => form.test(s.text)), digits = find(/^\d+:\d\d$/), before = find(/^[上下]午$/), [first, then] = before ? [before, digits] : [digits, find(/^[AP]M$/)]; return Boolean(first) && then === one && gapOf(first, then) > 4 && gapOf(first, then) < 20; };
 /** What in a picture has a size, a width, a light or a left edge that is not in lens.js, or stands too low: every screen is made of the same few numbers. */
 function odd(s) {
   const out = [], shapes = [], within = (list, x = 0, y = 0) => { for (const one of list) if (one.group) within(one.group, x + one.at[0], y + one.at[1]); else shapes.push([one, x, y]); };
@@ -25,7 +29,7 @@ function odd(s) {
     if (one.text !== undefined) {
       const lines = one.lines ?? 1, y = one.at[1] + dy;
       if (!Object.values(L.size).includes(one.size)) no('size'); if (one.light === L.track) no('words too dark');
-      if (!(one.align === 'right' ? x === L.right : one.align === 'center' ? middles.includes(x) : lefts.includes(x))) no('left edge');
+      if (!(one.align === 'right' ? x === L.right : one.align === 'center' ? middles.includes(x) : lefts.includes(x) || besides(one, shapes))) no('left edge');
       if (y + (lines === 1 ? one.size / 2 : 0) > L.last + 2) no('too low');
     } else if (one.icon) { if (!Object.values(L.icon).includes(one.size) || !middles.includes(x)) no('icon'); } else if (one.path) { if (x !== L.left + L.share / 2) no('left edge'); } else if (!middles.includes(x)) no('ring');
   }
@@ -120,6 +124,15 @@ function worn(more = {}) {
   it.all = () => it.scene.texts.map((t) => t.text).join('\n'); it.shapes = () => JSON.stringify(it.scene.pictures.map((p) => p.key)); it.bottom = () => it.scene.texts.at(-1).text; it.pass = (s) => { for (let i = 0; i < s; i++) { it.now += 1000; it.tools.tick(); } };
   return it;
 }
+test('the time of day at the top of an open step and an open list goes on: at most one more drawing a minute, and nothing is read out for it', () => {
+  worn(); const steps = { kind: 'steps', do: 'start', title: 'Pancakes', need: [], steps: [{ text: 'Mix it all.', seconds: 0 }, { text: 'Turn it over.', seconds: 0 }] }, list = { kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'] };
+  for (const [lang, two, ten] of [['en', /2:00 PM|14:00/, /2:10 PM|14:10/], ['zh', /下午2:00|14:00/, /下午2:10|14:10/], ['zh-Hant', /下午2:00|14:00/, /下午2:10|14:10/]]) for (const tool of [steps, list]) {
+    let clock = new Date(2026, 11, 22, 14, 0).getTime(), at = null, on = '', drawings = 0; const said = [], tools = makeTools({ draw: (t, full, p, drawn) => { on = t; at = drawn; drawings++; }, say: (t) => said.push(t), now: () => clock, confirms: true, get: async () => ({}), post: async () => ({}) });
+    tools.take({ ...tool, lang }); tools.shown(on); const top = () => at.texts.map((t) => t.text).join('\n'), read = said.length, from = drawings; assert.match(top(), two, tool.kind);
+    for (let i = 0; i < 600; i++) { clock += 1000; tools.tick(); }
+    assert.match(top(), ten, `${tool.kind}, ten minutes later`); assert.equal(drawings - from, 10); assert.equal(said.length, read);
+  }
+});
 test('focus: a ring that empties, the minutes large in it, and both touches on one line', () => {
   const g = worn(); g.tools.take({ kind: 'focus', do: 'start', work: 25, rest: 5, lang: 'en' }); fits(g.scene, 'focus');
   assert.match(g.shapes(), /circle[^]*"text\\":\\"25\\"[^]*Round 1/); assert.equal(g.bottom(), 'Tap: pause   Double tap: close, it runs on'); assert.match(g.shapes(), /until (14:25|2:25 PM)/); assert.match(g.all(), /^Focus\n/);
@@ -197,6 +210,39 @@ test("time's up: the ring blinks as a whole, the name and the words stay, and a 
 });
 test('the clock is drawn in every language, and says what runs on behind it', () => {
   for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到点|到點/); }
+});
+test('the time of day is written one way: large digits, and AM/PM or 上午/下午 small and quiet right beside them, in the language of the screen', () => {
+  const real = Intl.DateTimeFormat; Intl.DateTimeFormat = function (...with_) { const f = new real(...with_), was = f.resolvedOptions.bind(f); f.resolvedOptions = () => ({ ...was(), hour12: true }); return f; };
+  try {
+    for (const lang of LANGS) {
+      const g = worn(), zh = lang !== 'en', half = zh ? '下午' : 'PM', time = zh ? '下午2:00' : '2:00 PM', flat = (shapes) => shapes.flatMap((s) => (s.group ? flat(s.group) : s.text === undefined ? [] : [s])), drawn = () => g.scene.pictures.flatMap((p) => JSON.parse(p.key));
+      const all = [['first screen', homePicture({ lang, time, words: '' }).shapes], ['the day', dayPicture({ now: g.now, pieces: [{ kind: 'reminder', title: 'x', start: g.now + 3 * 3600000 }], lang, hour12: true }).shapes]];
+      g.tools.take({ kind: 'clock', lang }); all.push(['clock', drawn()]); assert.ok(g.text.includes(time), g.text);
+      g.tools.take({ ...TIMER, lang, seconds: 3600, label: 'x', at: g.now + 3600000, clock: 15 * 60 }); all.push(['reminder', drawn()]);
+      for (const [name, shapes] of all) {
+        const said = flat(shapes), digits = said.find((s) => s.size === L.size.hero), side = said.find((s) => s.text === half), note = `${lang} ${name}`;
+        assert.match(digits?.text ?? '', /^\d:00$/, `${note}: the digits alone are large`); assert.ok(side?.light === L.quiet && side.size === L.size.title, `${note}: ${half} is there and quiet`);
+        const gap = zh ? gapOf(side, digits) : gapOf(digits, side); assert.ok(gap > 4 && gap < 20, `${note}: ${gap} between them`); if (zh) assert.ok(!said.some((s) => /[AP]M/.test(s.text)), `${note}: English`);
+      }
+    }
+  } finally { Intl.DateTimeFormat = real; }
+});
+test('a list stays one page while its lines are ticked and chosen: a new page is an empty display first', () => {
+  for (const words of [['milk', 'eggs', 'bread', 'rice', 'tea', 'oats', 'salt'], ['milk', LONG.slice(0, 90), 'bread', ZH, 'tea', 'oats', 'salt']]) for (let n = 2; n <= words.length; n++) {
+    const g = worn(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: words.slice(0, n), lang: 'en' });
+    const page = () => JSON.stringify([g.scene.page ?? '', g.scene.texts.map((t) => [t.x, t.y, t.w, t.under ? 0 : t.h, Boolean(t.dim)]), g.scene.pictures.flatMap(pieces)]), was = page();
+    for (const does of [...Array(n).fill('down'), ...Array(n).fill('up'), ...Array(n).fill('tap')]) { g.tools[does](); fits(g.scene, `${n} ${does}`); assert.equal(page(), was, `${n} lines, after ${does}`); }
+  }
+});
+test('steps: the question about a timer stands where the step stood, as large', () => {
+  for (const lang of LANGS) for (const seconds of [600, 4530]) {
+    const g = worn(); g.tools.take({ kind: 'steps', do: 'start', lang, title: 'Pancakes', steps: [{ text: 'Mix it' }, { text: 'Let it rest', seconds }, { text: 'Bake it' }] });
+    for (let i = 0; i < 4 && !(g.scene && /Let it rest/.test(g.shapes())); i++) g.tools.down();
+    const texts = () => g.scene.pictures.flatMap((p) => JSON.parse(p.key)).flatMap((s) => s.group ?? [s]).filter((s) => s.text), step = texts(), page = g.scene.page; assert.equal(step[0].text, '2/3');
+    g.tools.down(); assert.ok(g.scene, `${lang}: drawn`); fits(g.scene, `${lang} ${seconds}`); const ask = texts();
+    assert.deepEqual(ask[0], step[0], 'the ring and its count stay'); assert.match(ask[1].text, /[?？]$/); assert.equal(ask[1].at[0], step[1].at[0]); assert.ok(ask[1].size >= L.size.text && ask[1].light === L.on); assert.notEqual(g.scene.page, page, 'its words are there before its picture');
+    assert.equal(g.scene.texts[0].text, 'Pancakes'); g.tools.up(); assert.match(g.shapes(), /Let it rest/);
+  }
 });
 test('cards: a letter, a sentence and Chinese are drawn whole; a very long answer is shown in words', () => {
   const g = worn(), deck = (cards, lang = 'en') => g.tools.take({ kind: 'cards', lang, title: 'Words', cards, keep: true });

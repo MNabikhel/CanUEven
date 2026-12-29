@@ -141,8 +141,8 @@ for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('clic
 // ---- the glasses wait for something to be connected (features/connect.mjs) ----------
 let wantSeen = '';
 const wantLine = document.createElement('p'), wantGo = document.createElement('button');
-wantLine.className = 'warn'; wantLine.id = 'wanted-top'; wantLine.hidden = true; wantLine.setAttribute('role', 'status');
-const wantText = document.createElement('span'); wantGo.type = 'button'; wantGo.className = 'act small';
+wantLine.className = 'care'; wantLine.id = 'wanted-top'; wantLine.hidden = true; wantLine.setAttribute('role', 'status');
+const wantText = document.createElement('span'); wantGo.type = 'button'; wantGo.className = 'btn';
 wantLine.append(wantText, ' ', wantGo); document.querySelector('main').prepend(wantLine);
 const goToWanted = async (wanted) => { wantLine.hidden = true; if ($('connectors').hidden) go('connectors'); await whenConnect.show(wanted); };
 /** Somebody is in the middle of something here: they are asked, not moved. */
@@ -234,6 +234,7 @@ function drawStatus() {
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily', 'try first'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
   if (scanAgain && !now.scan) codeOpen = false;                 // the phone has scanned it
+  $('settings-held').hidden = !pc?.settingsShut;
   scanAgain = now.scan; $('scan-again').hidden = !scanAgain;
   const above = $(scanAgain ? 'scan-again' : 'works'); if ($('connect').previousElementSibling !== above) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
