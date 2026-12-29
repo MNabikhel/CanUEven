@@ -247,6 +247,8 @@ microphone is on, for 30 minutes at most. It does not know who is speaking, and 
 come out badly. What others say is never sent to a cloud service.
 A timer or a reminder that comes due does not end them. The top line says it beside "MIC ON" ("Time is up: Pasta")
 until a swipe down says that you saw it, and the whole message comes when the captions end.
+A double tap ends captions and forgets the text. Made while you read what you missed, or read back, it switches
+the microphone off and leaves the last lines to read, for five minutes or until the next double tap.
 
 **Speak without notes.** Write points or a whole script on **My things**, under **Talks**.
 Points tick themselves off as you say them; a script moves along with your voice. A double

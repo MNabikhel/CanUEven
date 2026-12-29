@@ -133,6 +133,7 @@ async function captions(lang, zh, L, snap) {
 
   // the microphone off, and why
   for (const why of ['left', 'worn', 'covered', 'display']) { g = await on(2); g.tools.rest(why); snap(`cap-off-${why}`, g); }
+  g = await on(8); g.tools.up(); g.tools.close(); snap('cap-off-tap', g, 'a double tap while reading back');
   g = await on(0); g.tools.rest('left'); snap('cap-off-empty', g, 'nothing had been said');
   g = await on(8); g.tools.rest('left'); snap('cap-off-long', g, 'off with much to read');
   g = await on(2); g.t += 30 * 60000; g.tools.tick(); snap('cap-off-time', g);

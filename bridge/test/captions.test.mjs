@@ -290,6 +290,21 @@ test('a tap in captions says what was missed, the microphone stays on and says s
   assert.match(g.screen, /^● MIC ON {3}What you missed\n- The review moved to Thursday\n\(AI, can be wrong\)/); assert.equal(g.posts.at(-1).body.text, 'The review moved to Thursday.');
   await g.say('And bring cake.'); assert.match(g.screen, /What you missed/, 'the answer stays while they talk on'); g.tools.tap(); assert.match(g.text, /And bring cake\./);
 });
+test('a double tap while the wearer reads switches the microphone off and leaves the text for five minutes; a second one forgets it', async () => {
+  const answer = { 'captions-missed': { lines: ['The bus is late'], here: true } }, talk = async (g) => { await g.begin(); for (let i = 0; i < 12; i++) { await g.say(`Sentence number ${i} is long enough for a line.`); await g.hear(3000, ROOM); } };
+  for (const [what, read] of [['what was missed', async (g) => { g.tools.tap(); await settle(); assert.match(g.screen, /The bus is late/); }], ['still being worked out', async (g) => { g.hold = new Promise(() => {}); g.tools.tap(); }], ['read back', async (g) => g.tools.up()]]) {
+    const g = setUp({ answer }); await talk(g); await read(g); assert.match(g.screen, /^● MIC ON[\s\S]*Double tap: microphone off$/, what);
+    g.tools.close(); assert.ok(!g.micOn, `${what}: the microphone is off`); assert.equal(g.tools.open, 'captions'); assert.match(g.screen, /^Microphone off\nYou switched it off[\s\S]*number 11[\s\S]*Tap: start again {3}Double tap: close$/, what);
+    g.t += 200; g.tools.tap(); await settle(); assert.equal(g.starts, 1, 'a third tap that slipped in does not switch it on again');
+    const n = g.posts.length; await g.pass(4 * 60000); assert.match(g.screen, /number 11/); assert.equal(g.posts.length, n); await g.pass(70000); assert.doesNotMatch(g.screen, /number/, 'forgotten after five minutes'); assert.ok(!g.micOn); assert.equal(g.starts, 1);
+    const twice = setUp({ answer }); await talk(twice); await read(twice); twice.tools.close(); await twice.pass(2000); twice.tools.close(); assert.equal(twice.screen, 'HOME'); assert.ok(!twice.micOn);
+    twice.hold = null; await twice.begin(); assert.doesNotMatch(twice.screen, /number/); assert.doesNotMatch(twice.aloud.join(), /number/);
+  }
+  // on the captions as they run, with nothing to read, and listening along, a double tap ends it at once
+  const g = setUp({ answer }); await talk(g); assert.match(g.screen, /Double tap: end$/); g.tools.close(); assert.equal(g.screen, 'HOME'); assert.ok(!g.micOn);
+  const none = setUp(); await none.begin(); none.tools.tap(); assert.match(none.screen, /Nothing has been said yet[\s\S]*Tap: back$/); none.tools.close(); assert.equal(none.screen, 'HOME'); assert.ok(!none.micOn);
+  const along = setUp(); await along.begin(true); await along.say('Is it five?'); along.tools.tap(); await settle(); along.tools.close(); assert.equal(along.screen, 'HOME'); assert.ok(!along.micOn);
+});
 test('without a model the last words are shown instead of a summary, with the reason', async () => {
   const g = setUp({ answer: { 'captions-missed': { lines: [], here: false } } }); await g.begin(); await g.say('The bus is late.');
   g.tools.tap(); await settle(); assert.match(g.screen, /The last things said:\nThe bus is late\.\n\(Summing up needs a model on this computer\.\)/);

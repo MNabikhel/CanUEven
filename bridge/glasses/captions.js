@@ -6,7 +6,7 @@
 // The microphone is started by a tap, each time, on a screen that says to ask the others first.
 // It is on exactly while the top line says so, and goes off by itself. Sound and text are held in
 // this page's memory only and forgotten when the tool closes.
-import { cut, wrap, widthOf, clock, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, widthOf, clock, inLanguage, LINE_WIDTH, LINES, STAY } from './text.js';
 import { makePhrases, BYTES_A_SECOND, PAUSE } from './phrases.js';
 import { canPaint } from './pick.js';
 import { askedScene } from './scenes.js';
@@ -23,6 +23,7 @@ const FIRST_PIECE = 10, NEXT_PIECE = 24, APART = 10000;   // seconds of speech w
 const EARLY = 1500, TOO_SLOW = 5000;       // ms: how much new sound is worth an early look, and when the computer is too slow for any
 const NEW_LINE = 2000;                     // a pause of this many ms starts a new line
 const SHOWN = 2 * MINUTE;                  // what a tap brought up leaves the display by itself
+const STRAY = 700;                         // ms: a tap this soon after the double tap that switched the microphone off does not switch it on again
 const DUE_READ = 1000;                     // ms: a swipe down says "seen" to what is due only when it could be read by then
 const ASK_AGAIN = MINUTE;                  // off for longer than this: other people may be there, so the first screen comes again
 const TRIES = 3, TRY_AGAIN = 1500, SOUND_WAIT = 30000, WORDS_WAIT = 90000, PING_EVERY = 15000, PING_WAIT = 8000;
@@ -50,7 +51,9 @@ const TEXT_LINES = LINES - 2;              // between the top line and the one t
 // A timer or a reminder that is due ends nothing: the top line says it beside "MIC ON" until the captions end, or until a
 // swipe down on the running captions (or on the almost empty display) says that it was seen. It comes as a whole afterwards.
 //
-// A double tap ends it everywhere. With the microphone off none of these are there any more: the end screen is.
+// A double tap switches the microphone off everywhere. Made while the wearer reads (what was missed, or captions swiped up), it
+// leaves the text on the end screen, as when the microphone goes off by itself; anywhere else it closes the tool.
+// With the microphone off none of these are there any more: the end screen is.
 
 const WORDS = {
   en: {
@@ -60,14 +63,14 @@ const WORDS = {
     starting: 'Starting the microphone...', on: '● MIC ON', waiting: 'Listening. Swipe up to read back.',
     keys: 'Tap: what did I miss?   Double tap: end', older: 'Down: back to now', behind: 'some words left out', seen: 'Down: OK', more: '{n} more', ends: 'ends in {t}', reaching: 'computer not answering',
     alongKeys: 'Tap: what was I asked?   Double tap: end', all: 'All words', writing: 'Writing out the last 30 seconds...', nothing: 'No speech was heard in the last minute.', move: 'Tap: back   Swipe: move', moveRetry: 'Tap: try again   Swipe: move',
-    missed: 'What you missed', thinking: 'Looking for what mattered...', lastSaid: 'The last things said:', needsModel: '(Summing up needs a model on this computer.)', back: 'Tap: back', byAi: '(AI, can be wrong)',
+    missed: 'What you missed', thinking: 'Looking for what mattered...', lastSaid: 'The last things said:', needsModel: '(Summing up needs a model on this computer.)', back: 'Tap: back', micOff: 'Double tap: microphone off', byAi: '(AI, can be wrong)',
     asked: 'What you were asked', noSummary: '(No summary this time.)', heard: 'heard: ', askedIt: 'Asked: ', noWords: 'Nothing has been said yet.',
     upWords: 'Up: all words', upMore: 'Up: more',
     downAsked: 'Down: the question',
     noAnswer: 'The computer did not answer.', retry: 'Tap: try again   Down: back', olderLost: '(What was said before this is missing.)',
     off: 'Microphone off', again: 'Tap: start again   Double tap: close',
     why: { time: 'It stops by itself after 30 minutes.', quiet: 'No speech was heard for 5 minutes.', sound: 'The glasses stopped sending sound.', lost: "Can't reach the computer. Is CanUEven running there?",
-      mic: 'The microphone did not start. It needs the glasses, and the microphone allowed in the Even app.', covered: 'Something else needed the display.', left: 'You left this screen.', worn: 'The glasses were taken off.', display: 'The glasses did not show that it was on.' },
+      mic: 'The microphone did not start. It needs the glasses, and the microphone allowed in the Even app.', covered: 'Something else needed the display.', left: 'You left this screen.', tap: 'You switched it off. Closing forgets the text.', worn: 'The glasses were taken off.', display: 'The glasses did not show that it was on.' },
   },
   zh: {
     captions: '字幕', along: '旁听',
@@ -75,13 +78,13 @@ const WORDS = {
     starting: '正在打开麦克风……', on: '● 麦克风已开', waiting: '正在听。上滑可以看前面说过的。',
     keys: '轻点：我错过了什么？   点两下：结束', older: '下滑：回到现在', behind: '漏了几句', seen: '下滑：知道了', more: '还有{n}个', ends: '{t} 后结束', reaching: '电脑没有回应',
     alongKeys: '轻点：问了我什么？   点两下：结束', all: '全部文字', writing: '正在写出最近 30 秒……', nothing: '最近一分钟没有听到有人说话。', move: '轻点：返回   滑动：移动', moveRetry: '轻点：再试一次   滑动：移动',
-    missed: '刚才错过了什么', thinking: '正在找重点……', lastSaid: '刚才说的话：', needsModel: '（总结需要本机上的模型。）', back: '轻点：返回', byAi: '（AI 写的，可能有错）',
+    missed: '刚才错过了什么', thinking: '正在找重点……', lastSaid: '刚才说的话：', needsModel: '（总结需要本机上的模型。）', back: '轻点：返回', micOff: '点两下：关麦克风', byAi: '（AI 写的，可能有错）',
     asked: '别人问了你什么', noSummary: '（这次没有总结。）', heard: '听到：', askedIt: '有人问：', noWords: '还没有人说话。',
     upWords: '上滑：所有原话', upMore: '上滑：更多',
     downAsked: '下滑：看问题',
     noAnswer: '电脑没有回应。', retry: '轻点：再试一次   下滑：返回', olderLost: '（再前面的话没有写出来。）',
     off: '麦克风已关', again: '轻点：重新开始   点两下：关闭',
-    why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '收不到眼镜传来的声音了。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', left: '你离开了这个画面。', worn: '眼镜被摘下了。', display: '眼镜没能显示提示，麦克风已关。' },
+    why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '收不到眼镜传来的声音了。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', left: '你离开了这个画面。', tap: '你关掉了麦克风。关闭后，这些文字就不再保留。', worn: '眼镜被摘下了。', display: '眼镜没能显示提示，麦克风已关。' },
   },
   'zh-Hant': {
     captions: '字幕', along: '旁聽',
@@ -89,13 +92,13 @@ const WORDS = {
     starting: '正在打開麥克風……', on: '● 麥克風已開', waiting: '正在聽。上滑可以看前面說過的。',
     keys: '輕點：我錯過了什麼？   點兩下：結束', older: '下滑：回到現在', behind: '漏了幾句', seen: '下滑：知道了', more: '還有{n}個', ends: '{t} 後結束', reaching: '電腦沒有回應',
     alongKeys: '輕點：問了我什麼？   點兩下：結束', all: '全部文字', writing: '正在寫出最近 30 秒……', nothing: '最近一分鐘沒有聽到有人說話。', move: '輕點：返回   滑動：移動', moveRetry: '輕點：再試一次   滑動：移動',
-    missed: '剛才錯過了什麼', thinking: '正在找重點……', lastSaid: '剛才說的話：', needsModel: '（總結需要本機上的模型。）', back: '輕點：返回', byAi: '（AI 寫的，可能有錯）',
+    missed: '剛才錯過了什麼', thinking: '正在找重點……', lastSaid: '剛才說的話：', needsModel: '（總結需要本機上的模型。）', back: '輕點：返回', micOff: '點兩下：關麥克風', byAi: '（AI 寫的，可能有錯）',
     asked: '別人問了你什麼', noSummary: '（這次沒有總結。）', heard: '聽到：', askedIt: '有人問：', noWords: '還沒有人說話。',
     upWords: '上滑：所有原話', upMore: '上滑：更多',
     downAsked: '下滑：看問題',
     noAnswer: '電腦沒有回應。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
     off: '麥克風已關', again: '輕點：重新開始   點兩下：關閉',
-    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '收不到眼鏡傳來的聲音了。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒能顯示提示，麥克風已關。' },
+    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '收不到眼鏡傳來的聲音了。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', left: '你離開了這個畫面。', tap: '你關掉了麥克風。關閉後，這些文字就不再保留。', worn: '眼鏡被摘下了。', display: '眼鏡沒能顯示提示，麥克風已關。' },
   },
 };
 
@@ -248,10 +251,12 @@ export default {
     const titled = (what) => topLine('', () => what);
     /** The lowest line of the captions as they run: with something due, a swipe down says that it was seen. */
     const liveKeys = (keys) => (unseen().length ? keys.replace('   ', `   ${w().seen}   `) : keys);
+    /** Is the wearer reading what was said before, in the captions? Then a double tap leaves it to be read, with the microphone off. */
+    const reads = () => s?.stage === 'on' && !s.listen && (s.view === 'missed' || s.up > 0) && Boolean(whole());
     function panelScreen() {
-      const t = w(), p = s.panel;
-      if (p.busy) return [titled(t.missed), ...filled(['', t.thinking]), t.back];
-      return [titled(t.missed), ...filled(p.lines.slice(0, TEXT_LINES)), t.back];
+      const t = w(), p = s.panel, keys = reads() ? `${t.back}   ${t.micOff}` : t.back;
+      if (p.busy) return [titled(t.missed), ...filled(['', t.thinking]), keys];
+      return [titled(t.missed), ...filled(p.lines.slice(0, TEXT_LINES)), keys];
     }
     /** All that was written out, the newest at the bottom, where it stays; and what the touches do there. */
     function heardScreen() {
@@ -418,9 +423,10 @@ export default {
         if (s.view) return panelScreen();
         if (s.listen) return [top(), ...filled([]), liveKeys(t.alongKeys)];
         const all = lines();
-        return [top(), ...filled(all.length ? part(all, s.up) : ['', ...wrap(t.waiting, LINE_WIDTH, 2)]), s.up ? t.older : liveKeys(t.keys)];
+        return [top(), ...filled(all.length ? part(all, s.up) : ['', ...wrap(t.waiting, LINE_WIDTH, 2)]), s.up ? `${t.older}   ${t.micOff}` : liveKeys(t.keys)];
       },
       tap() {
+        if (s.why === 'tap' && now() - s.offAt < STRAY) return;
         if (s.stage === 'off' && now() - s.offAt > ASK_AGAIN) { s = { lang: s.lang, listen: s.listen, stage: 'ask' }; return; }
         if (s.stage === 'ask' || s.stage === 'off') return void start();
         if (s.stage !== 'on') return;
@@ -457,7 +463,7 @@ export default {
           : p.empty ? t.noWords : s.view === 'heard' ? (heardLines().length ? t.all : t.nothing) : t.missed;
         return [all[0].split('   ')[0], dueLine(), what, all.at(-1)].filter(Boolean).join('\n');
       },
-      close: forget,
+      close() { if (!reads()) return forget(); stop('tap'); return STAY; },
       away: forget,
       forget,
       /** The page has switched the microphone off, but this keeps the display. */
