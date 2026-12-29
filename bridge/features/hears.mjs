@@ -109,7 +109,7 @@ export default {
   async match(text, ctx) {
     if (!text || text.length > 200) return null;
     if (ctx.due && saysDone(text)) return doneWith(ctx.due, text, ctx);
-    const { store, runner } = glassApps(ctx), fits = [];
+    const { store, runner } = glassApps(ctx), fits = [], sentence = text;
     const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
     // "could you stop the focus tree app" is "stop Focus Tree"
     const ends = /\bstop\b/i.test(text) ? appWish(text, all, { heard: !ctx.typed }) : null;
@@ -143,7 +143,7 @@ export default {
     }
     const c = lasting(ctx, ctx.lang), waits = [];
     let slow = null;                       // an app that ran out of time: the sentence was for it, and goes nowhere else
-    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c, slow: () => { slow = app; } }).catch(() => null);   // its file is held: it hears nothing
+    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c, sentence, slow: () => { slow = app; } }).catch(() => null);   // its file is held: it hears nothing
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
     const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
     if (mine.length) return { waits: open.length ? open : mine.slice(0, 1) };

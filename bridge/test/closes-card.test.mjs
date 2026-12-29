@@ -231,8 +231,10 @@ test('"stop the focus tree" and "stop door run" really stop it, after a tap: no 
   for (const said of ['could you stop the focus tree', 'stop the focus tree app', 'Can you stop the Focus Tree app, please?']) { assert.ok((await g.say(said)).tool?.asks, said); g.tools.close(); }
   await g.call('pc/glassapp-forget', { id: 'focus-tree' });
   // said, too, not only with the swipe under the picture
-  await g.say('start a focus tree for 25 minutes'); g.tools.close(); await g.say('stop the focus tree'); await g.pass(1); await g.tap(); assert.deepEqual(await left(), ['', 0]);
-  assert.match((await g.say('take that back')).reply, /^Taken back/); assert.deepEqual(await left(), ['Focus Tree', 1]);
+  await g.say('start a focus tree for 25 minutes'); g.tools.close();
+  const card = (await g.say('stop the focus tree')).screen; assert.match(card, /^Focus Tree\n\nDo this\?\n"stop the focus tree"\nAfter a tap: Seed kept\./, 'not a word of "done" before the tap');
+  await g.pass(1); assert.match(await g.tap(), /^Focus Tree\n\nSeed kept/); assert.deepEqual(await left(), ['', 0]);
+  const back = await g.say('take that back'); assert.match(back.reply, /^Taken back/); assert.match(back.screen, /25 minutes left/); assert.doesNotMatch(back.screen, /Seed kept/); assert.deepEqual(await left(), ['Focus Tree', 1]);
   assert.match((await g.say('stop door run')).reply, /^Door Run is closed\.$/, 'nothing of it runs');
 });
 test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async (t) => {
