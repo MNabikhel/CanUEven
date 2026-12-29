@@ -35,7 +35,7 @@ import * as more from '../talk/more.mjs';
 import { inWords } from '../talk/times.mjs';
 import { orderAndQuestion, twoOrders } from '../talk/two.mjs';
 import { REMARK } from '../talk/answers.mjs';
-import { calendarOpen } from './connect.mjs';
+import { calendarDay, calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
 import { toolOff, offSaid } from './off.mjs';
 import { offerStated, another } from './stated-time.mjs';
@@ -45,7 +45,7 @@ const LONGEST = 400;                       // characters: who talks longer than 
 
 /** What is there while a sentence is said. Looked at once: the other features change it while they are asked. */
 function now(ctx) {
-  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], timers: ctx.about?.timers ?? ctx.timers ?? [], last: ctx.last ?? null, older: ctx.older, unplain: ctx.unplain, calendar: calendarOpen(), typed: ctx.typed,
+  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], timers: ctx.about?.timers ?? ctx.timers ?? [], last: ctx.last ?? null, older: ctx.older, unplain: ctx.unplain, calendar: calendarOpen(), day: calendarDay(), typed: ctx.typed,
     get apps() { try { return glassApps(ctx).store.list().filter((a) => !a.broken); } catch { return []; } } };
 }
 /** The first rule that knows this sentence. sure: only one that is sure. */
@@ -70,7 +70,7 @@ function byName(asked, ctx) {
 async function doer(got, ctx) {
   if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
   if (got.tool || got.say === undefined) return { ...got, ctx };                  // nothing to ask a feature: a tool, or only words
-  const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
+  const plain = { ...ctx, text: got.say, heard: ctx.unplain ?? ctx.text, typed: true };       // typed: nothing in it can be misheard any more; heard: the words themselves
   for (const feature of others(ctx)) { const asked = byName(await feature.match?.(got.say, plain), ctx); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain, ...(got.redo ? { redo: got.say } : {}) }; }      // "ask" about the step: no rule knew it
   return null;
 }

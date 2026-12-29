@@ -401,7 +401,7 @@ test('while an app is built or changed the Apps list stays put, and a finished c
     text() { return this.textContent + this.children.map((k) => k.text()).join(' '); }
   }
   const ids = {};
-  const page = vm.createContext({
+  const page = vm.createContext({ ownApps: null,
     document: { activeElement: null, createElement: (tag) => new Node(tag), addEventListener() {} },
     setTimeout, moves: 0, said: [], served: [],
     $: (id) => (ids[id] ??= new Node(id === 'app-list' ? 'ul' : 'div')),
