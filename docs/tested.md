@@ -405,6 +405,11 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   - whether the program runs on a real Windows PC or Mac with its virus scanner, or behind a company's proxy.
 - **A conversation too long for the model, or an answer a service declines:** stand-ins only. How a real
   LM Studio words its refusal was written from memory.
+- **Work IQ, the buttons in Settings** (terms, sign-in, check): with a stand-in only, on Linux, and the screen in
+  Chromium. There, Enter or Space pressed twice or held, a double click, a slow second click on the same place, and a click meant for Stop accepted
+  nothing (`bridge/test/real-work-iq-terms.mjs`, by hand). Nobody has accepted the terms, signed in or asked with them in the real program, nor seen the extra
+  window on Windows. What only a company computer can show is listed in
+  [work-iq.md](work-iq.md#what-was-tested).
 - **Work IQ:** Microsoft's real program (version 1.0.1) was started on Linux up to the point where it needs
   a sign-in and its licence terms; CanUEven passed the refusal on and accepted nothing. Beyond that a
   stand-in returned made-up work information to a real LM Studio with Qwen3 1.7B (four of four as meant) and

@@ -217,7 +217,7 @@
   #lm-checks .bad { color: inherit; } #lm-checks .bad .detail { color: var(--stop); }
   #lines .in > * + *, #workiq-part > * + *, #workiq-part > div > * + * { margin-top: 12px; } #lines .in [role=radiogroup] { margin-top: 0; }
   #workiq-warn ul { margin-top: 8px; display: grid; gap: 4px; } #workiq-warn li { list-style: disc; margin-left: 20px; }
-  #workiq-part pre { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; background: var(--fill); border-radius: 12px; padding: 12px 16px; overflow-x: auto; }
+  #workiq-setup > * + * { margin-top: 8px; }
   .care > .option:last-child { margin-top: 8px; }
   .save:not(:has(> :not([hidden]))), #unsaved:has(~ #saved:not([hidden])) { display: none; }
   #save-bar span { overflow-wrap: anywhere; min-width: 0; } #saved { flex: 1 1 280px; } #saved.busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--edge); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
@@ -770,10 +770,7 @@
                 <label class="option"><input type="radio" name="workiqVia" value="lmstudio"><span>Through LM Studio<small>For when Work IQ is already set up there. Needs LM Studio's API token.</small></span></label>
               </div>
               <div id="workiq-program-part">
-                <p class="small soft">Do this once in a terminal on this computer, so that the program is signed in to Microsoft:</p>
-                <pre class="small" translate="no" tabindex="0" aria-label="Two lines for the terminal">npx -y @microsoft/workiq accept-eula
-npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
-                <p class="small soft">If the second line answers, it works here too.</p>
+                <div id="workiq-setup"></div>
               </div>
               <div id="workiq-lmstudio-part" hidden>
                 <label class="small soft over" for="workiq-server">Its name in LM Studio's mcp.json</label>

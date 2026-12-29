@@ -68,7 +68,7 @@ const ERRORS = {
   'speech-part-missing': NOT_READY['speech-part-missing'],
   'speech-intel-node': NOT_READY['speech-intel-node'],
   'others-speech': { en: `What others say is heard only by the speech recognition built into CanUEven, not by your speech program. The built-in one is not ready. ${NOT_READY['speech-getting']}`, zh: `别人说的话只用 CanUEven 内置的语音识别，不会交给你的语音程序。内置的还没有准备好。${NOT_READY['speech-getting']}` },
-  'workiq-licence': "Work IQ's licence terms have not been accepted on this computer. Open a terminal there and run: npx -y @microsoft/workiq accept-eula",
+  'workiq-licence': "Work IQ's licence terms have not been accepted on this computer. Read Microsoft's terms for Work IQ at https://github.com/microsoft/work-iq and decide whether you accept them (on a company computer: ask IT). If you do, open Settings on the computer and press \"I accept Microsoft's terms\" under Work IQ.",
   'workiq-server': 'LM Studio could not use the server "workiq" from its mcp.json. Check that Work IQ is listed there under that name, is switched on, and is signed in. LM Studio said: Failed to connect to MCP server: the process exited before the handshake was complete (code 1).',
   'workiq-allow': 'LM Studio did not let CanUEven use Work IQ. In LM Studio\'s Server Settings, switch on "Require Authentication" and "Allow calling servers from mcp.json", and use an API token that is allowed to use them.',
   'workiq-wrote-out': 'The model tried to use Work IQ but wrote the request out as text instead of making it. Choose another model in Settings: this one does not handle tools well.',

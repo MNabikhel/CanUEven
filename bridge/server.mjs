@@ -33,7 +33,8 @@ import {
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
   openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
-import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
+import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION, WORK_IQ_PROGRAM, LICENCE_FIRST } from './workiq.mjs';
+import { workIqSetup } from './workiq-setup.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { stopCopilot } from './copilot.mjs';
@@ -313,9 +314,13 @@ function lookUpFor(workIq) {
   if (workIq?.via !== 'program') return null;
   const shown = workIq.command.join(' ');
   if (workIqProgram?.shown !== shown) { workIqProgram?.stop(); workIqProgram = toolProgram(workIq.command); }
-  return programLookUp(workIqProgram, workIq);
+  const lookUp = programLookUp(workIqProgram, workIq), told = (f) => (...a) => f(...a).catch((e) => { if (e.message === LICENCE_FIRST) setUpWorkIq.noTerms(); throw e; });
+  return { ...lookUp, call: told(lookUp.call), check: told(lookUp.check) };      // the sentence names a button in Settings: it has to be there
 }
 function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
+/** The terms, the sign-in and the check in Settings, each on its own press (workiq-setup.mjs). */
+const setUpWorkIq = workIqSetup({ command: () => { try { return env.WORK_IQ_CMD ? parseCommand(env.WORK_IQ_CMD) : WORK_IQ_PROGRAM; } catch { return []; } }, note: (what) => log(what) });
+const workIqSetupView = () => { if (cfg.workIq?.via === 'program') setUpWorkIq.inUse(); return setUpWorkIq.view(); };
 // Work IQ switched off or changed in Settings: a question that may use it ends at once, at the model too. Stopping
 // the program is not enough: LM Studio looks up by itself, and an answer may be in the making from what was found.
 let workIqChanged = new AbortController();
@@ -1971,7 +1976,9 @@ async function applySettingsNow(input, overtaken) {
   // So is Work IQ, when it is switched on or something it depends on changes: does Microsoft's
   // program start and have the tool, or does LM Studio allow it?
   const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
+  if (cfg.workIq?.via === 'program') setUpWorkIq.inUse();                // on already: nothing more is asked of anybody
   if (fresh.workIq?.via === 'program') {
+    if (otherWorkIq && !setUpWorkIq.ready()) throw Object.assign(new Error(setUpWorkIq.view().first), { status: 400 });      // nothing of Microsoft's is started or fetched before that
     if (otherWorkIq) {
       try { await unlessOvertaken(lookUpFor(fresh.workIq).check()); }
       catch (e) { programAsBefore(); throw bad(e); }
@@ -2087,7 +2094,7 @@ function openSimulator() {
   simulator = child;
   return { already: false };
 }
-process.on('exit', () => { stopFetch(); stopCopilot({ now: true }); });
+process.on('exit', () => { stopFetch(); stopCopilot({ now: true }); setUpWorkIq.stop(); });
 process.on('exit', () => { try { simulator?.kill(); } catch { /* already gone */ } });
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(0));
 
@@ -2253,6 +2260,7 @@ async function pcOnly(req, res, route, query, version) {
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'copilot') return json(res, 200, partView(paths.local));
+    if (route === 'workiq') return json(res, 200, workIqSetupView());
     if (route === 'update') return json(res, 200, updateView());
     if (route.startsWith('pc/')) return featureAnswer('pc', req, res, route.slice(3), query);
     return false;
@@ -2260,7 +2268,7 @@ async function pcOnly(req, res, route, query, version) {
   if (req.method === 'POST' && route.startsWith('pc/')) return fromOwnScreen(req) ? featureAnswer('pc', req, res, route.slice(3), query) : send(res, 403, 'text/plain', 'not from this app');
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   const upd = route.match(/^update\/(check|download|forget)$/);
-  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload', 'copilot/get', 'copilot/stop', 'copilot/remove'].includes(route))) return false;
+  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload', 'copilot/get', 'copilot/stop', 'copilot/remove', 'workiq/terms', 'workiq/signin', 'workiq/check', 'workiq/stop'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -2293,6 +2301,15 @@ async function pcOnly(req, res, route, query, version) {
     if (asked?.cloudOk === true) tell(String(asked.provider));
     if (asked?.build?.cloudOk === true) tell(String(asked.build.provider));
     return json(res, 200, { ok: true, ...(await settingsNow()) });
+  }
+  // Microsoft's Work IQ program: each step only on its own press, and only after "My company allows this"
+  if (route === 'workiq/stop') return json(res, 200, setUpWorkIq.stop());
+  if (route.startsWith('workiq/')) {
+    const what = route.slice(7), asked = await readJson(req);
+    if (asked?.company !== true && cfg.workIq?.via !== 'program') throw Object.assign(new Error('Tick "My company allows this" first.'), { status: 400 });
+    if (what === 'terms' && asked?.accept !== true) throw Object.assign(new Error("Microsoft's terms are accepted only by a press on the button that says so."), { status: 400 });
+    workIqSetupView();
+    return json(res, 200, setUpWorkIq.go(what));
   }
   // GitHub's program for Copilot: fetched when the person presses for it, and never otherwise (copilot-part.mjs)
   if (route === 'copilot/get') { fetchPart(paths.local).then(() => { for (const c of [cfg.provider, cfg.builder?.provider]) c?.renew?.(); const { state, problem } = partView(paths.local); log(`GitHub's program for Copilot: ${state === 'here' ? 'downloaded' : problem || 'the download was stopped'}`); }); return json(res, 200, partView(paths.local)); }
