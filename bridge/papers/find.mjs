@@ -21,7 +21,7 @@ const ALIKE = [
   'doctor physician gp', 'price cost fee charge expense', 'phone telephone mobile call', 'start begin commence commencement', 'buy purchase', 'child kid', 'boss manager supervisor employer', 'landlord lessor owner', 'tenant lessee renter',
   'fix repair maintenance mend', 'warranty guarantee', 'baby maternity paternity parental', 'late overdue delay', 'fine penalty charge', 'job employment work position', 'home house flat apartment premises', 'rubbish trash garbage bin waste refuse',
   'send return post ship', 'refund reimburse repay return', 'refundable returned', 'deadline due', 'email e-mail mail', 'quit resign resignation notice terminate', 'fire dismiss dismissal terminate', 'sublet sublease', 'heating boiler radiator', 'break pause rest', 'party guest visitor', 'insurance insured cover coverage',
-  'allowed permitted permission', 'forbidden prohibited', 'password code pin', 'bike bicycle', 'overtime extra', 'raise increase', 'garage parking', 'money sum payment', 'website site online', 'medicine medication drug tablet', 'eat food meal', 'arrive arrival check-in', 'depart departure check-out', 'luggage baggage bag suitcase',
+  'allowed permitted permission', 'forbidden prohibited', 'password code pin', 'bike bicycle', 'overtime extra', 'raise increase', 'garage parking', 'money sum payment', 'website site online', 'medicine medication drug tablet', 'eat food meal', 'arrive arrival checkin', 'depart departure checkout', 'luggage baggage bag suitcase',
 ];
 const ALIKE_ZH = ['押金 保证金 定金', '工资 薪资 薪水 报酬 月薪', '解除 终止 解约 取消 退租', '年假 休假 假期 放假', '宠物 猫 狗 动物', '租金 房租', '费用 价格 收费 价钱', '电话 手机 号码', '开始 起始 生效', '结束 到期 届满', '维修 修理 保修', '辞职 离职', '病假 生病', '邮件 邮箱', '违约金 罚款', '医生 大夫', '房东 出租人', '租客 承租人', '老板 雇主 用人单位', '退款 退还 退回'];
 
@@ -42,7 +42,9 @@ export function stem(word) {
   if (w.endsWith('y') && w.length > 3) w = `${w.slice(0, -1)}i`;
   return w;
 }
-const plain = (s) => String(s ?? '').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, ' ').normalize('NFKC').toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[’‘ʼ]/g, "'").replace(/\bwi[- ]fi\b/g, 'wifi').replace(/\b(e|check|sign|log)-(mail|in|out|up)\b/g, '$1$2');
+// "when must I check out" is about the check-out; "check in my lease", "check out the lease" and "check in which paper" only say where to look
+const STAY = /\bcheck(?:s|ed|ing)? (in|out)\b(?! (?:my|the|our|your|his|her|their|this|that|these|those|all|any|every|a|an|if|whether|what|which|where|how)\b)/g;
+const plain = (s) => String(s ?? '').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, ' ').normalize('NFKC').toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[’‘ʼ]/g, "'").replace(/\bwi[- ]fi\b/g, 'wifi').replace(/\b(e|check|sign|log)-(mail|in|out|up)\b/g, '$1$2').replace(STAY, 'check$1');
 const HAN = /[\u3400-\u9fff\uf900-\ufaff]/, KANA = /[\u3040-\u30ff\uac00-\ud7a3]/;
 /** The words of a text as they are looked up: endings off, "three" as 3, Chinese in pairs of characters. */
 export function wordsOf(text) {
@@ -127,7 +129,7 @@ const KINDS = {
   reach: [/\b(?:phone|telephone|number|call|e-?mail|address|contact)\b|电话|電話|邮箱|郵箱|地址|联系|聯繫/i, /\b\d[\d ()/-]{5,}\d\b|\S@[^\s@]{1,100}\.\w|\b\d+[a-z]? [A-Z]\w+ (?:street|st|road|rd|lane|ave|avenue|way|square)\b|[路街号號]\s*\d+/i],
   who: [/\bwho\b|\bwhom\b|谁|誰/i, /\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u],
 };
-const ZH_EMPTY = /(?:是|有|要|需要|可以|能|能不能|可不可以|会|會)?(?:多久|多长时间|多長時間|多少钱|多少錢|多少天|多少|几个月|幾個月|几天|幾天|几点|幾點|什么时候|什麼時候|什么|什麼|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|哪里|哪裡|哪天|哪个|哪個|谁|誰|为什么|為什麼|如何|是否|有没有|有沒有|吗|嗎|呢|吧)|[的了是在和与與就把被]|需要|可以|关于|關於|我们|我們|他们|我|你|您|请|請|告诉|告訴|规定|規定|提到|写|寫|说|說/gu;
+const ZH_EMPTY = /(?:是|有|要|需要|可以|能|能不能|可不可以|会|會)?(?:办理|多久|多长时间|多長時間|多少钱|多少錢|多少天|多少|几个月|幾個月|几天|幾天|几点|幾點|什么时候|什麼時候|什么|什麼|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|哪里|哪裡|哪天|哪个|哪個|谁|誰|为什么|為什麼|如何|是否|有没有|有沒有|吗|嗎|呢|吧)|[的了是在和与與就把被]|需要|可以|关于|關於|我们|我們|他们|我|你|您|请|請|告诉|告訴|规定|規定|提到|写|寫|说|說/gu;
 
 const alikeOf = (w) => ALIKE.filter((g) => g.split(' ').some((x) => stem(x) === w)).flatMap((g) => g.split(' ').map(stem));
 /** What a question looks for: { terms: [{ word, weight, also }], kinds }. simple: turns Chinese into Simplified. */
