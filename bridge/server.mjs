@@ -847,7 +847,7 @@ const LIST_ADD = /^(?:(?:(?:can|could|would) you|please|and|also|then|oh),? +)*a
 const addsBought = (text) => { const m = LIST_ADD.exec(String(text).trim()); return Boolean(m && things(m[1] ?? m[2])?.every((x) => thing(x) >= 0)); };
 async function chatRules(text, at = {}) {
   const list = at.around?.list?.kind === 'list' && (LIST_TALK.test(text) || addsBought(text)) ? at.around.list : null;
-  const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), alarms: timeReminders(at.around?.alarms), ...(Array.isArray(at.around?.timers) ? { timers: heldTimers(at.around.timers) } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn(true) }), cameIn = forgotten;
+  const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), alarms: timeReminders(at.around?.alarms), ...(Array.isArray(at.around?.timers) ? { timers: heldTimers(at.around.timers) } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', hour12: at.hour12, turn: newTurn(true) }), cameIn = forgotten;
   ctx.desk = true;                                                         // the chat on the computer, not the glasses
   if (at.away) ctx.maker = { ...maker, current: () => ({ id: '', open: false }) };      // on a screen without an app: one is meant only by its name
   ctx.timersUnknown = !Array.isArray(at.around?.timers);                    // then nothing may say that there is none
