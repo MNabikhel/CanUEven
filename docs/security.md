@@ -576,7 +576,8 @@ which no app can change. The box is made so that:
   afterwards.
 - **The first screen shows your reminders of today.** The page on your phone asks your computer for them when it
   opens, every five minutes, and after a reminder changed or an answer came. Notes that are switched off, or allowed only over an encrypted connection, count here
-  too. The words stay in the page's memory, are not logged, and go to no model.
+  too. The words stay in the page's memory, are not logged, and go to no model. The same holds when you ask "What do I have
+  tomorrow?" or "What is next?": this computer answers with your reminders and timers, and no model is given them.
 - **An app can leave one line on the first screen**, and up to 12 more that follow it, each at its
   time. They are held in memory only. A line with a time goes then; one without
   stays until the app takes it away, CanUEven closes, or you say "forget everything". If the app has looked at a connected service and you ticked "only over an
