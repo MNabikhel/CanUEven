@@ -36,13 +36,15 @@ const ZH_BACK = new RegExp(`^(?:(?:哦|对了|还是)[，,]?)*(?:把)?(?<x>.+?)(
 
 // ---- "where's my list gone?" ---------------------------------------------------------------
 const MINE = new RegExp(`\\b(?:my|the|that|this|our)\\b (?:(?:last|old|same|previous|whole|current|little|other|first) )?(?:${TYPE} ?)?list\\b(?! of\\b)`);
-const SEE = /\b(?:see|show|where|pull|bring|get|go|look|read|display|open|again|back|gone|view|give|there|what (?:was|is)|what's|what do (?:i|we) have|need|check(?= (?:my|the)\b))\b|^is .+ on my\b/;
+const ON_IT = new RegExp(`^(?:is|are) .+ on (?:my\\b|the (?:${TYPE} ?)?list(?: (?:already|yet|now))?$)`);      // "is milk on the list?"; "the list the doctor gave me" is another
+const ZH_ON_IT = new RegExp(`^(?:我的)?${ZH_LIST}(?:里|上)面?(?:有没有[^，,。]{1,12}|(?:已经)?有[^，,。]{1,12}吗)$|^[^，,。]{1,12}在(?:我的)?${ZH_LIST}(?:里|上)面?了?吗$`, 'u');
+const SEE = /\b(?:see|show|where|pull|bring|get|go|look|read|display|open|again|back|gone|view|give|there|what (?:was|is)|what's|what do (?:i|we) have|need|check(?= (?:my|the)\b))\b/;
 const NOT_SEE = /\b(?:add|remove|delete|off|cross|tick|why|how|should|best|clear|empty|share|send|print|email|long|too|means?|mistakes?|better|order|new|another)\b/;
 const ZH_MINE = new RegExp(`${ZH_LIST}|(?:记|列|写)(?:下来?|好|过)?的(?:那|这|东西|菜|些|个)`, 'u'), ZH_SEE = /看|调出|打开|显示|在哪|去哪|哪儿|哪里|回[到去]|show|呢$|咧|拿出来|找出来|翻出来|再/u, ZH_NOT_SEE = /为什么|怎么[写列做样]|是什么|什么是|意思|加[上到入]?|删|去掉|换成|改成|新的?|(?:[写列做建]|(?<!打)开)[一个张份]|发给|好看|电影|讲|一回事/u;
 function shows(s, zh) {
   if (s.length > 160) return false;
-  if (zh) return ZH_MINE.test(s) && !ZH_NOT_SEE.test(s) && (ZH_SEE.test(s) || new RegExp(`^(?:我的|这个?|那个?|刚才的?)*${ZH_LIST}(?:(?:里|上)面?有(?:些)?(?:什么|哪些|啥).*)?$`, 'u').test(s));
-  return MINE.test(s) && !NOT_SEE.test(s) && !/\bget rid\b/.test(s) && (SEE.test(s) || new RegExp(`^(?:the|my|that) (?:${TYPE} ?)?list(?: again| from (?:before|earlier))?$`).test(s));
+  if (zh) return ZH_MINE.test(s) && !ZH_NOT_SEE.test(s) && (ZH_SEE.test(s) || ZH_ON_IT.test(s) || new RegExp(`^(?:我的|这个?|那个?|刚才的?)*${ZH_LIST}(?:(?:里|上)面?有(?:些)?(?:什么|哪些|啥).*)?$`, 'u').test(s));
+  return MINE.test(s) && !NOT_SEE.test(s) && !/\bget rid\b/.test(s) && (SEE.test(s) || ON_IT.test(s) || new RegExp(`^(?:the|my|that) (?:${TYPE} ?)?list(?: again| from (?:before|earlier))?$`).test(s));
 }
 
 // ---- "make a list, uh, soy sauce, ginger" ---------------------------------------------------

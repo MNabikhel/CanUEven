@@ -195,3 +195,10 @@ test('"undo" takes a whole new list away: there is none again, or the one before
   undo();
   assert.deepEqual([list.about().title, list.about().items.map((i) => i.text)], ['To-do list', ['call Sam']]);
 });
+
+test('"is milk on the list?" opens the list, as "on my list" does; another list is left to the AI', async () => {
+  const shown = async (words, more) => { const got = await say(words, { behind: true, ...more }); return got?.tool?.kind === 'list' && got.tool.do === 'show'; };
+  for (const way of WAYS) for (const words of ['is milk on my list', 'is milk on the list', 'is milk on the list?', 'is the milk on the shopping list?', 'are the eggs on the list?', '牛奶在清单上吗', '清单上有牛奶吗？', '清單上有沒有牛奶']) assert.ok(await shown(words, { way }), `${way}: ${words}`);
+  for (const words of ['is Sam on the guest list', 'is Sam on the guest list?', 'is aspirin on the list the doctor gave me?', 'is Pluto on the list of planets?', 'why is milk on the list?', '小王在客人清单上吗']) assert.ok(!await shown(words), words);
+  assert.ok(!await shown('is milk on the list?', { behind: false }), 'there is no list');
+});
