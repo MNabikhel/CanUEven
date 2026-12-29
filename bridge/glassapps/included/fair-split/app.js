@@ -6,7 +6,7 @@ const WORDS = {
     example: 'Example', iou: (n) => (n === 1 ? 'IOU' : 'IOUs'), payment: (n) => (n === 1 ? 'payment' : 'payments'), was: (a, b) => `${a} IOUs, now ${b}`,
     square: 'All square', add: 'Say a cost', back: 'Take back', paid: 'Paid', fresh: 'New here', colon: ': ', shares: 'share new costs', alone: ['Add someone to share with first.', 'Say "add Priya", then the cost again.'], added: (n) => `Added ${n}`, gone: (n) => `${n} left`,
     hint: 'Who paid what? Like:\n"Sam paid 12 for milk"\nA new person: "add Priya"',
-    first: 'Tap, then say: "Sam paid 12 for milk"', keysArrow: 'Tap: paid   Swipe: next', keysAdd: 'Tap: talk   Swipe: next', keysBack: 'Tap: undo   Swipe: next', keysSaid: 'Tap: OK   Down: take it back', keysPaid: 'Tap: OK   Down: not paid', keysNo: 'Tap: try again   Swipe: back', keysWait: 'Tap: skip',
+    sayWho: 'Say who paid what', first: 'Tap: talk', keysArrow: 'Tap: paid   Swipe: next', keysAdd: 'Tap: talk   Swipe: next', keysOpen: 'Tap: talk   Down: settle up', only: (list) => `only ${list.length > 1 ? `${list.slice(0, -1).join(', ')} and ` : ''}${list.at(-1)}`, some: (n, of) => `for ${n} of ${of}`, you: 'you', keysBack: 'Tap: undo   Swipe: next', keysSaid: 'Tap: OK   Down: take it back', keysPaid: 'Tap: OK   Down: not paid', keysNo: 'Tap: try again   Swipe: back', keysWait: 'Tap: skip',
     deaf: ['I did not hear anything.', 'Tap to try again.'], lost: 'Say who paid, how much, and for what:', like: '"Sam paid 12 for milk"', full: ['The table is full.', 'Eight people, or 100 costs, at most.'], tied: (n) => [`${n} paid for something.`, 'Take that cost back first.'], nobody: ['Nobody by that name', 'is on the table.'], mixed: (c) => [`This table counts in ${c}.`, 'Say the amount in that money.'],
   },
   zh: {
@@ -14,7 +14,7 @@ const WORDS = {
     example: '示例', iou: () => '笔欠账', payment: () => '笔付款', was: (a, b) => `${a}笔账变${b}笔`,
     square: '两清了', add: '说一笔花销', back: '撤回', paid: '已付清', fresh: '新加入', colon: '：', shares: '平摊之后的花销', alone: ['先加上一起分账的人。', '说“加上小王”，再说这笔花销。'], added: (n) => `加上${n}`, gone: (n) => `${n}退出了`,
     hint: '谁付了什么？比如：\n“小李花了12块买牛奶”\n加人：“加上小王”',
-    first: '轻点后说：“小李花了12块买牛奶”', keysArrow: '轻点：付清了   滑动：下一笔', keysAdd: '轻点：说话   滑动：下一个', keysBack: '轻点：撤回它   滑动：下一个', keysSaid: '轻点：好   下滑：撤回', keysPaid: '轻点：好   下滑：其实没付', keysNo: '轻点：再说一次   滑动：返回', keysWait: '轻点：跳过',
+    sayWho: '说说谁付了什么', first: '轻点：说话', keysArrow: '轻点：付清了   滑动：下一笔', keysAdd: '轻点：说话   滑动：下一个', keysOpen: '轻点：说话   下滑：结清', only: (list) => `只有${list.length > 1 ? `${list.slice(0, -1).join('、')}和` : ''}${list.at(-1)}`, some: (n, of) => `${of}人中的${n}人分`, you: '我', keysBack: '轻点：撤回它   滑动：下一个', keysSaid: '轻点：好   下滑：撤回', keysPaid: '轻点：好   下滑：其实没付', keysNo: '轻点：再说一次   滑动：返回', keysWait: '轻点：跳过',
     deaf: ['什么也没听到。', '轻点再试一次。'], lost: '请说谁付了多少钱、买什么：', like: '“小李花了12块买牛奶”', full: ['桌子坐满了。', '最多8个人、100笔花销。'], tied: (n) => [`${n}付过一笔。`, '请先撤回那笔花销。'], nobody: ['桌上没有', '叫这个名字的人。'], mixed: (c) => [`这桌账用的是${c}。`, '请用同一种钱说金额。'],
   },
 };
@@ -142,7 +142,30 @@ function person(s) {
   return data.people.find((n) => n.toLowerCase() === t.toLowerCase()) ?? words.map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
 }
 const thing = (s) => String(s ?? '').trim().replace(/[.。!！]+$/, '').replace(/^(the|a|an|some) /i, '').slice(0, 24);
-/** { add: [names] }, { drop: name }, { p, a, f, cur }, or null. */
+const OF_US = { two: 2, both: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+/** Who shares it, when that stands at the end of what it was for: { f, w } with w only when it is not everyone,
+ * { nobody } for a name that is not at the table, { more } for more people than sit there, null when it is not sure. */
+function whose(f, payer) {
+  const all = [...new Set([...members(data), payer])], cjk = /[\u3400-\u9fff]/.test(f);
+  const who = (s) => (/^(me|i|myself|我)$/i.test(s) ? ME : all.find((n) => n.toLowerCase() === s.toLowerCase()) ?? null);
+  const bare = (s) => String(s ?? '').replace(cjk ? /[\s，,、]*(?:只|就)?(?:给|給|是|算)?$/ : /,?(?: (?:just|only|split|shared))*[ ,]*$/i, '');
+  // the names first: "me and Cat", 我和小李两个人
+  let m = f.match(cjk ? /^(.*?)((?:\p{Script=Han}{1,4}?|[a-z'-]+)(?:(?:和|跟|、)(?:\p{Script=Han}{1,4}?|[a-z'-]+))+)(?:[两兩三四五六七八]个人|[俩倆])?(?:一起|平分|平摊|平攤|分|的)*$/iu : /^(?:(?:(.*) )?(?:for|between) )?(?:just |only |both )?(.+)$/i);
+  if (m) {
+    let names = m[2].split(cjk ? /[和跟、]/ : /\s*,\s*(?:and )?| and | ?& ?/i).filter(Boolean), what = m[1];
+    // Chinese has no spaces: the first name is what is left once the thing before it is off
+    if (cjk) { const first = [...names[0]].map((_, i, c) => c.slice(i).join('')).find((x) => who(x)) ?? names[0]; what += names[0].slice(0, names[0].length - first.length); names = [first, ...names.slice(1)]; }
+    const list = names.map(who), me = list.includes(ME);
+    // one name alone is only sure for me: "a gift for Ben" can be from everyone
+    if (list.every(Boolean) && (list.length > 1 || (me && what && payer !== ME))) return { f: bare(what), ...(all.every((n) => list.includes(n)) ? {} : { w: all.filter((n) => list.includes(n)) }) };
+    if (me && names.length === 2 && names.every((n) => who(n) || person(n))) return { nobody: true };
+  }
+  m = f.match(cjk ? /^(.*?)(?:给|給)?(?:我们|我們|咱们|咱們)?([两兩三四五六七八2-8])个人(?:一起|平分|平摊|平攤|分|的)*$/ : /^(?:(?:(.*) )?for )?(?:(?:all|the) (?:of )?)?(two|three|four|five|six|seven|eight|[2-8]|both) of us$/i);
+  if (m) { const n = Number(m[2]) || ZN[m[2]] || OF_US[m[2].toLowerCase()]; return n === all.length ? { f: bare(m[1]) } : n > all.length ? { more: true } : null; }
+  m = f.match(cjk ? /^(.*?)(?:给|給)?(?:大家|所有人)(?:一起|平分|平摊|平攤|分|的)*$/ : /^(?:(?:(.*) )?for )?(?:everyone|everybody|all of us|us all|all)$/i);
+  return { f: m ? bare(m[1]) : f };
+}
+/** { add: [names] }, { drop: name }, { p, a, f, cur, w }, or null. */
 function understand(text) {
   const t = String(text).trim().replace(/[.。!！?？]+$/, '').replace(/^(and|so|ok|okay)[, ]+/i, '');
   let m = t.match(/^(?:please )?add (.+?)(?: to (?:the|our) (?:split|table))?$/i) || t.match(/^(?:分账里?)?(?:加上|添加|加)(.+)$/);
@@ -168,17 +191,24 @@ function understand(text) {
     }
   }
   const payer = person(p), a = Math.round(n * 100);
-  f = thing(f);
+  f = String(f ?? '').trim();
+  // "no wait, 16": which of the two amounts is meant is not guessed
+  if (/\b(?:no,? wait|i mean)\b|, ?(?:no|sorry|actually|make (?:that|it))\b|\b(?:sorry|actually|make (?:that|it)),? (?:it was )?[$£€]?\d|不对|不對|说错|說錯|应该是|應該是/i.test(f)) return null;
+  const by = payer ? whose(f, payer) : null;
+  if (!by || by.nobody || by.more) return by;
+  f = thing(by.f);
   // "for me" and "for Ben" are not for everyone, so they are not taken for a shared cost
   // two costs in one sentence: taking one would lose the other
   if (!payer || !whole(a) || /\b(?:paid|pays|spent)\b|付了|花了/i.test(f) || /^(me|him|her|them|us|you|我|他|她)$/i.test(f) || data.people.some((x) => x.toLowerCase() === f.toLowerCase())) return null;
-  return { p: payer, a, f, cur: curOf(c) };
+  return { p: payer, a, f, cur: curOf(c), ...(by.w ? { w: by.w } : {}) };
 }
 /** Puts what was said on the table. Sets view and note; true when something changed. */
 function act(said) {
   const before = sound(data), fresh = [];
   const seat = (n) => { if (n !== ME && !data.people.includes(n)) { data.people.push(n); fresh.push(n); } };
   const no = (lines) => { data = before; view = 'message'; note = { lines }; return false; };
+  if (said.nobody) return no(w.nobody);
+  if (said.more) return no(w.alone);
   if (said.drop) {
     if (!data.people.includes(said.drop)) return no(w.nobody);
     if (data.costs.some((c) => c.p === said.drop)) return no(w.tied(said.drop));
@@ -197,7 +227,7 @@ function act(said) {
     if (!fresh.length) { view = 'main'; at = 0; return false; }
     last = { what: w.added(fresh.join(zh ? '、' : ', ')), before };
   } else {
-    data.costs.push({ p: said.p, a: said.a, f: said.f, w: members(data) });
+    data.costs.push({ p: said.p, a: said.a, f: said.f, w: said.w ?? members(data) });
     if (said.cur) data.cur = said.cur;
     last = { what: `${name(said.p, 8)} ${money(said.a)}${said.f ? ` ${cut(said.f, 10)}` : ''}`, before };
   }
@@ -261,7 +291,7 @@ function labels(S, drawn, more) {
   return out;
 }
 /** The table, the people and the arrows. show: 0 the whole web, 1 half set off, 2 the payments. */
-function picture(d, { show = 2, chosen = -1, fresh = [], ticked = null } = {}) {
+function picture(d, { show = 2, chosen = -1, fresh = [], ticked = null, sharers = [] } = {}) {
   const all = members(d), S = seats(all), iou = web(d), out = [{ area: TABLE, smooth: true, fill: 1, line: 3, width: 2 }];
   const list = fewest(d), most = Math.max(1, ...list.map((x) => x.a));
   let lit = [];
@@ -277,7 +307,7 @@ function picture(d, { show = 2, chosen = -1, fresh = [], ticked = null } = {}) {
     out.push(...labels(S, drawn, ticked && list.length ? [{ line: arrow(S, ticked, 3, 4), width: 3 }] : []));
   }
   for (const n of all) {
-    const [x, y] = S.get(n), isNew = fresh.includes(n), on = isNew || lit.includes(n);
+    const [x, y] = S.get(n), isNew = fresh.includes(n), on = isNew || lit.includes(n) || sharers.includes(n);
     if (isNew) out.push({ circle: [x, y, R + 2], fill: 0, line: 15, width: 5 }); else out.push({ circle: [x, y, R], fill: 0, line: on ? 15 : 5, width: 3 });
     out.push(T(name(n, 6), x, y + 1, 20, { bold: on, light: on ? 15 : 9 }));
   }
@@ -285,14 +315,14 @@ function picture(d, { show = 2, chosen = -1, fresh = [], ticked = null } = {}) {
   return out;
 }
 /** Five rows at the right: a small head, a line, the hero, a line, a small foot. */
-function panel({ head, top, big, icon, low, foot, headLight = 7 }) {
+function panel({ head, top, big, icon, low, foot, headLight = 7, footLight = 7 }) {
   const out = [];
   if (head) out.push(T(head, P, 22, 20, { light: headLight, room: 164 }));
   if (top) out.push(T(top, P, 68, 24, { room: 164 }));
   if (big) out.push(T(big, P, 126, wide(big) > 5 ? 36 : 60, { bold: true, room: 168 }));
   if (icon) out.push({ icon, at: [P, 126], size: 64 });
   if (low) out.push(T(low, P, 184, 24, { room: 164, lines: 2 }));
-  if (foot) out.push(T(foot, P, 236, 20, { light: 7, room: 168 }));
+  if (foot) out.push(T(foot, P, 236, 20, { light: footLight, room: 168 }));
   return out;
 }
 /** Everyone just added, each name to be read: one on a line, or two when there are many. */
@@ -301,11 +331,15 @@ function newcomers(fresh) {
   const size = two ? 20 : rows.length > 2 ? 24 : 36, step = size + 10;
   return [T(w.fresh, P, 22, 20, { light: 15, room: 164 }), ...rows.map((row, i) => T(row, P, 112 + (i - (rows.length - 1) / 2) * step, size, { bold: true, room: 172 })), T(w.shares, P, 210, 24, { room: 168, lines: 2 })];
 }
+/** Beside the table it speaks of, so that what to say does not look like part of the example. */
+const EXAMPLED = () => T(w.example, 52, 22, 20);
 const count = (n) => `${n}${zh ? '' : ' '}${w.payment(n)}`;
 const pays = (x) => (x.from === ME ? w.youPay : w.pays(name(x.from)));
 const gets = (x) => (x.to === ME ? w.toYou : w.to(name(x.to)));
-/** The stops a swipe goes through: each payment, then a new cost, then the way back. */
-const stops = () => [...fewest(data).map((x) => ({ x })), { add: true }, ...(last ? [{ undo: true }] : [])];
+/** Who shares it, when not everyone does: else nobody could see that it was understood. */
+const only = (list) => { const t = w.only(list.map((n) => (n === ME ? w.you : name(n, 6)))); return wide(t) > 17 ? w.some(list.length, members(data).length) : t; };
+/** The stops a swipe goes through: a new cost first, so that a tap on opening never pays; then each payment, then the way back. */
+const stops = () => [{ add: true }, ...fewest(data).map((x) => ({ x })), ...(last ? [{ undo: true }] : [])];
 function draw(g) {
   let shapes, bottom, words;
   const demo = empty() && view === 'main', d = demo ? (zh ? EXAMPLE_ZH : EXAMPLE) : data;
@@ -314,30 +348,30 @@ function draw(g) {
     bottom = w.keysNo; words = note.lines.join('\n');
   } else if (stage < 2) {
     const n = (stage ? pairs(web(d)) : web(d)).length;
-    shapes = [...picture(d, { show: stage, fresh: note?.fresh }), ...panel({ head: demo ? w.example : '', headLight: 15, big: String(n), low: w.iou(n) })];
-    bottom = demo ? w.first : w.keysWait; words = `${demo ? `${w.example}: ` : ''}${n} ${w.iou(n)}`;
+    shapes = [...picture(d, { show: stage, fresh: note?.fresh }), ...panel({ big: String(n), low: w.iou(n) }), ...(demo ? [EXAMPLED()] : [])];
+    bottom = demo ? w.first : view === 'main' ? w.keysOpen : w.keysWait; words = `${demo ? `${w.example}: ` : ''}${n} ${w.iou(n)}`;
   } else if (view === 'said') {
     const n = fewest(data).length, fresh = note.fresh, names = fresh.map((x) => name(x)).join(zh ? '、' : ', ');
     const head = fresh.length ? `${w.fresh}${w.colon}${names}` : '';
-    shapes = [...picture(data, { fresh }), ...(note.add ? newcomers(fresh) : panel({ head, headLight: 15, top: note.p === ME ? w.youPaid : w.paidBy(name(note.p)), big: money(note.a), low: cut(note.f, 24), foot: n ? count(n) : w.square }))];
-    bottom = w.keysSaid; words = note.add ? `${w.fresh}: ${names}` : `${note.p === ME ? w.youPaid : w.paidBy(name(note.p))} ${money(note.a)} ${note.f}\n${head}`;
+    shapes = [...picture(data, { fresh, sharers: note.w }), ...(note.add ? newcomers(fresh) : panel({ head, headLight: 15, top: note.p === ME ? w.youPaid : w.paidBy(name(note.p)), big: money(note.a), low: cut(note.f, 24), foot: note.w ? only(note.w) : n ? count(n) : w.square, footLight: note.w ? 15 : 7 }))];
+    bottom = w.keysSaid; words = note.add ? `${w.fresh}: ${names}` : [`${note.p === ME ? w.youPaid : w.paidBy(name(note.p))} ${money(note.a)} ${note.f}`, note.w && only(note.w), head].filter(Boolean).join('\n');
   } else if (view === 'paid') {
     const n = fewest(data).length;
     shapes = [...picture(data, { ticked: note.x }), ...panel({ head: w.paid, headLight: 15, top: pays(note.x), icon: 'check', low: `${money(note.x.a)} ${gets(note.x)}`, foot: n ? count(n) : w.square })];
     bottom = w.keysPaid; words = `${w.paid}: ${pays(note.x)} ${money(note.x.a)} ${gets(note.x)}\n${n ? count(n) : w.square}`;
   } else if (demo) {
     const x = fewest(d)[0];
-    shapes = [...picture(d, { chosen: 0 }), ...panel({ head: w.example, headLight: 15, top: pays(x), big: money(x.a), low: gets(x), foot: w.was(web(d).length, 1) })];
-    bottom = w.first; words = `${w.example}: ${pays(x)} ${money(x.a)} ${gets(x)}\n${w.was(web(d).length, 1)}`;
+    shapes = [...picture(d, { chosen: 0 }), EXAMPLED(), T(w.sayWho, P, 92, 28, { bold: true, room: 172, lines: 2 }), T(w.like, P, 184, 20, { room: 172, lines: 2 })];
+    bottom = w.first; words = `${w.sayWho}\n${w.like}\n${w.example}: ${pays(x)} ${money(x.a)} ${gets(x)}`;
   } else {
     const list = stops(), here = list[at = Math.min(at, list.length - 1)], n = list.filter((s) => s.x).length;
     if (here.x) {
       const was = web(data).length;
-      shapes = [...picture(data, { chosen: at }), ...panel({ head: n > 1 ? `${at + 1}/${n}` : '', top: pays(here.x), big: money(here.x.a), low: gets(here.x), foot: was > n ? w.was(was, n) : count(n) })];
+      shapes = [...picture(data, { chosen: at - 1 }), ...panel({ head: n > 1 ? `${at}/${n}` : '', top: pays(here.x), big: money(here.x.a), low: gets(here.x), foot: was > n ? w.was(was, n) : count(n) })];
       bottom = w.keysArrow; words = `${pays(here.x)} ${money(here.x.a)} ${gets(here.x)}\n${n} ${w.payment(n)}`;
     } else if (here.add) {
-      shapes = [...picture(data), ...panel({ head: n ? '' : w.square, headLight: 15, icon: 'plus', low: w.add, foot: last ? cut(last.what, 16) : '' })];
-      bottom = w.keysAdd; words = `${n ? count(n) : w.square}\n${w.add}`;
+      shapes = [...picture(data), ...panel({ head: n ? count(n) : w.square, headLight: 15, icon: 'plus', low: w.add, foot: last ? cut(last.what, 16) : '' })];
+      bottom = n ? w.keysOpen : w.keysAdd; words = `${n ? count(n) : w.square}\n${w.add}`;
     } else {
       shapes = [...picture(data), ...panel({ top: w.back, icon: 'cross', low: last.what })];
       bottom = w.keysBack; words = `${w.back}: ${last.what}`;
@@ -355,7 +389,7 @@ function collapse(g, d) {
 const settle = () => { clearTimeout(timer); stage = 2; };
 function takeBack(g) {
   if (!last) return;
-  data = last.before; last = null; view = 'main'; at = 0; note = null; keep(g);
+  data = last.before; last = null; at = view === 'paid' ? note.at : 0; view = 'main'; note = null; keep(g);
 }
 async function speak(g) {
   busy = true;
@@ -372,7 +406,7 @@ function step(g, by) {
   if (view === 'message') view = 'main';
   else if (view === 'said' && by > 0) takeBack(g);
   else if (view === 'paid' && by > 0) takeBack(g);
-  else if (view !== 'main') { view = 'main'; at = 0; } else if (!empty()) at = (at + by + stops().length) % stops().length;
+  else if (view !== 'main') { at = view === 'paid' && fewest(data).length ? 1 : 0; view = 'main'; } else if (!empty()) at = (at + by + stops().length) % stops().length;
   draw(g);
 }
 
@@ -388,8 +422,9 @@ app({
     const moving = stage < 2;
     settle();
     if (view === 'message' || (view === 'main' && empty())) return speak(g);
-    if (moving) return draw(g);                             // a tap during the collapse only ends it: it pays nothing
-    if (view !== 'main') { view = 'main'; at = 0; return draw(g); }
+    if (moving && view !== 'main') return draw(g);          // a tap during the collapse after a cost only ends it
+    // whoever is paying goes on to the next payment
+    if (view !== 'main') { at = view === 'paid' && fewest(data).length ? 1 : 0; view = 'main'; return draw(g); }
     const here = stops()[at] ?? { add: true };
     if (here.add) return speak(g);
     if (here.undo) { takeBack(g); return draw(g); }
@@ -397,7 +432,7 @@ app({
     data.paid.push(here.x);
     // nothing left to pay: the round is over, the people stay
     if (!fewest(data).length) { data.costs = []; data.paid = []; }
-    view = 'paid'; note = { x: here.x }; keep(g);
+    view = 'paid'; note = { x: here.x, at }; keep(g);
     return draw(g);
   },
   up(g) { step(g, -1); },
@@ -408,7 +443,7 @@ app({
     if (found.ask) {
       // with nothing on the table there is nothing owed
       if (empty()) g.draw({ shapes: [{ icon: 'check', at: [288, 100], size: 88, light: 15 }, T(w.square, 288, 196, 36, { bold: true, room: 520 })], bottom: null, words: w.square });
-      else draw(g);
+      else { at = fewest(data).length ? 1 : 0; draw(g); }
       return fewest(data).map((x) => `${pays(x)} ${money(x.a)} ${gets(x)}`).join(zh ? '，' : '. ').slice(0, 190) || w.square;
     }
     const said = understand(words);
@@ -416,6 +451,6 @@ app({
     if (!said || said.drop || (said.p === ME && !data.people.length) || !act(said)) return false;
     keep(g); draw(g);
     const fresh = note.fresh.map((x) => name(x)).join(zh ? '、' : ', ');
-    return `${said.add ? '' : `${said.p === ME ? w.youPaid : w.paidBy(name(said.p))} ${money(said.a)}${said.f ? (zh ? `（${said.f}）` : ` for ${said.f}`) : ''}. `}${fresh ? `${w.fresh}: ${fresh}` : ''}`.trim().slice(0, 190);
+    return `${said.add ? '' : `${said.p === ME ? w.youPaid : w.paidBy(name(said.p))} ${money(said.a)}${said.f ? (zh ? `（${said.f}）` : ` for ${said.f}`) : ''}${said.w ? `${zh ? '，' : ', '}${only(said.w)}` : ''}. `}${fresh ? `${w.fresh}: ${fresh}` : ''}`.trim().slice(0, 190);
   },
 });

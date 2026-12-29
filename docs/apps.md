@@ -42,7 +42,7 @@ seconds, then what was on the display before is back.
 | **Money Tank** | "I spent 8 on lunch", "How much money do I have left?" | 我花了8块钱 | A budget |
 | **Fridge Shelf** | "I put the soup in the fridge", "What's in my fridge?" | 我把汤放进冰箱了 | No |
 | **Paper Kites** | "Sam owes me the budget", "Who owes me?" | 小王欠我预算 | No |
-| **Fair Split** | "Ben paid 12 pounds for milk", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
+| **Fair Split** | "Ben paid 12 pounds for milk", "Cat paid 16 for the taxi for me and Cat", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
 | **Coffee Round** | "Sam made the tea", "Whose turn is it to make tea?" | 现在该谁泡茶 | The person |
 | **Door Run** | "We leave at quarter past eight" | 八点一刻出发 | No |
 | **Time Plan** | "Plan email 20 minutes, then a walk", "What's next in my plan?" | 计划一下邮件20分钟然后散步 | No, to make a plan |
