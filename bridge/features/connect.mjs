@@ -630,7 +630,7 @@ export const ownDay = {
     try { if (calendars(connectorsFor(ctx.folder)).length) return null; } catch { return null; }
     if (cal.do === 'next' && ((ctx.about?.kind && !['timer', 'did'].includes(ctx.about.kind)) || ctx.has?.some((k) => HAS_NEXT.includes(k)) || ctx.maker?.current?.().open)) return null;
     // "what's next?" in a talk with the AI is about that talk; "what is on today" can be the television
-    if (cal.connected && (cal.do === 'day' ? !hasOwn(ctx, cal) : ctx.desk ? ctx.talk?.().length : ctx.last?.answered)) return null;
+    if ((cal.connected || calendarRequest(ctx.heard)?.connected) && (cal.do === 'day' ? !hasOwn(ctx, cal) : ctx.desk ? ctx.talk?.().length : ctx.last?.answered)) return null;
     return { ...cal, own: true };
   },
   run: (asked, ctx) => connect.run(asked, ctx),

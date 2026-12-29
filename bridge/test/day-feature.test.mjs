@@ -101,6 +101,13 @@ test('with a calendar the reminders of the day stand under it, and a question th
   for (const text of ['What is on my calendar tomorrow?', 'do I have any meetings tomorrow', 'am I free tomorrow', 'What is next?', '我明天有什么会议']) assert.doesNotMatch(await say(text), /Call Sam|reminder|提醒/, text);
 });
 
+test('in the chat on the computer "what\'s next?" after an answer of the AI is about that talk', async (t) => {
+  const g = await together({ cloud: true }); t.after(() => g.close());
+  const type = async (text) => { const r = await fetch(`${g.base}/k/${g.key}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', origin: g.base, 'X-CanUEven': '1' }, body: JSON.stringify({ text, language: 'en', at: { screen: 'home' } }) }); return JSON.parse((await r.text()).trim().split('\n').at(-1)).line.text; };
+  assert.match(await type("What's next?"), /^This computer has no reminder\./);
+  await type('How do I bake bread?'); assert.equal(await type("What's next?"), 'An ordinary answer.');
+});
+
 test('on the glasses, from the sentence to the display, and no model hears of a reminder', async (t) => {
   const g = await together({ cloud: true }); t.after(() => g.close());
   assert.match((await g.say('What is next?')).screen, /^No reminder or timer is set/);
