@@ -84,12 +84,11 @@ function foods(text) {
   return out;
 }
 const same = (a, b) => { const bare = (s) => s.toLowerCase().replace(/\b(?:the|my|some|a|an)\b|[\s.]/g, '').replace(/(?<=[a-z]{3})s$/, ''); return bare(a) === bare(b); };
-const ATE = /^(?:(?:okay|so|and)[\s,]+)?(?:(?:i|we)(?:'ve| have)?(?: just)? (?:ate|eaten|drank|drunk|finished|used up|threw (?:out|away)|took out)|remove|take out)\s+|\s+(?:is|are) (?:all )?(?:gone|finished|eaten)$|(?:吃了|吃掉了|吃完了|喝了|喝完了|扔了|扔掉了|没了|沒了)$|^(?:我们|我們|我)?(?:刚刚|刚)?(?:吃了|吃掉了|喝了|扔了)/i;
-const eatenWords = (text) => String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b|\s+(?:for (?:breakfast|lunch|dinner|supper)|last night)$/gi, ' ').replace(/^(?:away|out)\s+|\s+(?:away|out)$/gi, '').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ').replace(/(?<=.)(?:我们|我們|我)\s*$/, '');
-/** "I ate an egg", "some cheese": the rest is still there. */
-const PARTLY = /^(?:an?|some) |^一[个個些点點]/i;
+const ATE = /^(?:(?:okay|so|and)[\s,]+)?(?:(?:i|we)(?:'ve| have)?(?: just)? (?:ate|eaten|drank|drunk|finished|used up|threw (?:out|away)|took out)|remove|take out)\s+|\s+(?:is|are) (?:all )?(?:gone|finished|eaten)$|(?:吃了|吃掉了|吃完了|喝了|喝完了|扔了|扔掉了)$|^(?:我们|我們|我)?(?:刚刚|刚)?(?:吃了|吃掉了|喝了|扔了)/i;
+const eatenWords = (text) => String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b/i, ' ').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ').replace(/(?<=.)(?:我们|我們|我)\s*$/, '');
 /** What is on the shelf of the foods that were eaten: "the milk and the rice" is two. */
-const onShelf = (items, text) => [...new Set(foods(eatenWords(text)).map((f) => items?.find((x) => same(x.n, f.name))).filter(Boolean))];
+const MENDS = /(?:^|[\s,，.])(?:no|sorry|wait|i mean(?:t)?)\b|不是|不对|不對|说错|說錯/i;
+const onShelf = (items, text) => MENDS.test(text) ? [] : [...new Set(foods(eatenWords(text)).map((f) => items?.find((x) => same(x.n, f.name))).filter(Boolean))];
 
 // ---- the picture
 const T = (text, x, y, size, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
@@ -217,8 +216,8 @@ app({
     let text = '';
     try { text = String(await g.listen(this.w.hint) ?? '').trim(); } catch (error) { this.busy = false; this.note = error.message; this.items ??= []; this.sel = this.items.length; this.draw(g); return; }
     this.busy = false; this.since = +g.now(); this.note = ''; this.view = 'list';
-    const ate = ATE.test(text.replace(/[\s.!。！]+$/, '')), found = ate ? onShelf(this.items, text) : [];
     const asks = /[?？吗嗎]\s*$|^(?:what|is|are|do|did|can|should|how)\b|什么|甚麼|什麼/i.test(text);
+    const ate = ATE.test(text.replace(/[\s.!?。！？]+$/, '')), found = ate && !asks ? onShelf(this.items, text) : [];
     const list = !ate && !asks && !/\b(?:not|didn't|don't|never)\b|[没沒不]/i.test(text) ? foods(text) : [];
     if (found.length) { this.shelf(g); this.takeOut(g, found); }
     else if (list.length && (this.items?.length ?? 0) + list.length > MOST) { this.note = this.w.full; this.sel = this.items.length; }
@@ -281,8 +280,7 @@ app({
     this.w = g.lang === 'en' ? EN : ZH;
     this.items = loadItems(g); this.sel = 0; this.view = 'list'; this.note = ''; this.since = +g.now();
     if (found.ask) { this.draw(g); return true; }
-    if (/\b(?:ate|took|gone)\b|吃/.test(found.say)) {
-      if (PARTLY.test(found.text ?? '') && !/fridge|冰箱/i.test(words)) return false;
+    if (/(?:ate|finished)|吃|喝/i.test(found.say)) {
       const out = onShelf(this.items, found.text ?? '');
       if (!out.length) return false;
       this.shelf(g); this.takeOut(g, out); this.draw(g);
