@@ -91,8 +91,6 @@ fetches what is still missing, and nothing half-done is used.
 | LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
 | A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
 
-![Home on the computer: three steps and the code the phone scans, blurred here](readme/computer-light.png)
-
 While no AI is chosen yet, Home says **Try it now**: the black picture is what the glasses
 show, and the three sentences under it work without glasses and without an AI. Press
 **Choose an AI** when you want to ask anything else. It offers two ways: LM Studio
