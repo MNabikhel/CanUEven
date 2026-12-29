@@ -55,45 +55,60 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
   await up();
   if (cloud) { const r = await call('settings', { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: CLOUD_KEY, cloudOk: true } }); if (r.error) throw new Error(r.error); }
 
-  const drawn = []; let clock = 1e6;
-  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`), true), post: (name, body) => late(() => call(`do/${name}`, body ?? {})), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
-  const asked = [];
-  // slow: { up, down } milliseconds, as a poor connection between the glasses and the computer
-  const nap = (ms) => new Promise((r) => setTimeout(r, ms));
-  // busy: every answer takes so many milliseconds longer, as on a computer that has much else to do
-  let waiting = 0;
-  const late = async (go, held = false) => {
-    if (slow) { await nap(slow.up); const got = await go(); await nap(slow.down); return got; }
-    if (held) { if (busy) await nap(busy); return go(); }            // a question the computer may keep until there is news
-    waiting++;
-    try { if (busy) await nap(busy); return await go(); } finally { waiting--; }
+  /** The glasses with the page on them, new and empty. */
+  const glasses = () => {
+    const drawn = []; let clock = 1e6;
+    const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`), true), post: (name, body) => late(() => call(`do/${name}`, body ?? {})), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
+    const asked = [];
+    // slow: { up, down } milliseconds, as a poor connection between the glasses and the computer
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    // busy: every answer takes so many milliseconds longer, as on a computer that has much else to do
+    let waiting = 0;
+    const late = async (go, held = false) => {
+      if (slow) { await nap(slow.up); const got = await go(); await nap(slow.down); return got; }
+      if (held) { if (busy) await nap(busy); return go(); }            // a question the computer may keep until there is news
+      waiting++;
+      try { if (busy) await nap(busy); return await go(); } finally { waiting--; }
+    };
+    // A second on the glasses is 30 ms here, and then what they asked the computer for is waited for: a busy computer takes
+    // longer than that, and the check would look at a screen that is still the old one. A slow connection is not waited for.
+    const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await nap(30); for (const end = Date.now() + 5000; waiting && Date.now() < end;) await nap(10); } };
+    const g = {
+      tools, sent, answers, call, asked, log: () => out, base: `http://127.0.0.1:${port}`, key: KEY,
+      screen: () => String(drawn.at(-1) ?? ''),
+      /** The requests that would build or change an app. */
+      builds: (who) => sent.filter((s) => s.building && (!who || s.who === who)).length,
+      /** A sentence said by holding and speaking. */
+      async say(text) {
+        tools.away();
+        const x = Buffer.from(JSON.stringify({ about: tools.about, card: tools.card, offered: tools.offered, has: tools.has, timers: tools.timers, older: tools.older, hour12: false })).toString('base64');
+        const before = drawn.length, r = await call('ask-text', { text }, { 'X-Tools': x });
+        const took = Boolean(r.tool) && tools.take(r.tool);
+        await settle();
+        return { ...r, screen: took || drawn.length > before ? g.screen() : String(r.reply ?? '') };
+      },
+      async tap() { tools.tap(); await settle(); return g.screen(); },
+      async doubleTap() { tools.close(); await settle(); return g.screen(); },
+      async down() { tools.down?.(); await settle(); return g.screen(); },
+      pass: settle,
+      /** Until the screen says it, asking the computer as the glasses do. */
+      async shows(re, ms = 20000) { for (const end = Date.now() + ms; !re.test(g.screen()) && Date.now() < end;) await settle(1); return re.test(g.screen()); },
+      /** The computer's program ends and starts again; the page on the glasses stays as it is. */
+      async restart() { bridge.kill(); await stopped(bridge).catch(() => {}); run(); await up(); },
+      /** Another wearer at the same computer, for a check that needs one that knows nothing yet: "forget everything", the apps that were
+       *  made deleted, what the others have kept deleted, and glasses that have shown nothing. Quicker than another start. Not after a build
+       *  that still runs, a restart or a changed setting: those need a computer of their own. */
+      async anew() {
+        await call('holding/forget', {});
+        for (const a of (await call('pc/glassapps')).apps) if (!a.included || a.kept) await call(`pc/glassapp-${a.included ? 'forget' : 'delete'}`, { id: a.id });
+        const left = (await call('pc/glassapps')).apps.filter((a) => !a.included || a.kept || a.fault);
+        if (left.length) throw new Error(`still there: ${left.map((a) => a.name)}`);
+        sent.length = 0; answers.length = 0;
+        return glasses();
+      },
+      async close() { if (bridge.exitCode === null) { bridge.kill(); await stopped(bridge).catch(() => {}); } model.close(); fs.rmSync(dir, { recursive: true, force: true }); },
+    };
+    return g;
   };
-  // A second on the glasses is 30 ms here, and then what they asked the computer for is waited for: a busy computer takes
-  // longer than that, and the check would look at a screen that is still the old one. A slow connection is not waited for.
-  const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await nap(30); for (const end = Date.now() + 5000; waiting && Date.now() < end;) await nap(10); } };
-  const g = {
-    tools, sent, answers, call, asked, log: () => out, base: `http://127.0.0.1:${port}`, key: KEY,
-    screen: () => String(drawn.at(-1) ?? ''),
-    /** The requests that would build or change an app. */
-    builds: (who) => sent.filter((s) => s.building && (!who || s.who === who)).length,
-    /** A sentence said by holding and speaking. */
-    async say(text) {
-      tools.away();
-      const x = Buffer.from(JSON.stringify({ about: tools.about, card: tools.card, offered: tools.offered, has: tools.has, timers: tools.timers, older: tools.older, hour12: false })).toString('base64');
-      const before = drawn.length, r = await call('ask-text', { text }, { 'X-Tools': x });
-      const took = Boolean(r.tool) && tools.take(r.tool);
-      await settle();
-      return { ...r, screen: took || drawn.length > before ? g.screen() : String(r.reply ?? '') };
-    },
-    async tap() { tools.tap(); await settle(); return g.screen(); },
-    async doubleTap() { tools.close(); await settle(); return g.screen(); },
-    async down() { tools.down?.(); await settle(); return g.screen(); },
-    pass: settle,
-    /** Until the screen says it, asking the computer as the glasses do. */
-    async shows(re, ms = 20000) { for (const end = Date.now() + ms; !re.test(g.screen()) && Date.now() < end;) await settle(1); return re.test(g.screen()); },
-    /** The computer's program ends and starts again; the page on the glasses stays as it is. */
-    async restart() { bridge.kill(); await stopped(bridge).catch(() => {}); run(); await up(); },
-    async close() { if (bridge.exitCode === null) { bridge.kill(); await stopped(bridge).catch(() => {}); } model.close(); fs.rmSync(dir, { recursive: true, force: true }); },
-  };
-  return g;
+  return glasses();
 }
