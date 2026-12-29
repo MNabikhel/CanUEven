@@ -79,7 +79,7 @@ const fakeStt = http.createServer((req, res) => {
   req.on('data', (c) => body.push(c));
   req.on('end', () => {
     // under /denied it refuses the key; under /page it answers with a web page, as a wrong address can
-    const way = (name) => req.url.startsWith(`/${name}/`) || (stt.way === name && req.url.startsWith('/v1/'));
+    const way = (name) => req.url.startsWith(`/${name}/`) || (stt.way === name && /^\/v1(?:\/|$)/.test(req.url));
     if (way('denied')) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"error":"bad key"}'); }
     if (way('page')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Router</title>'); }
     // under /moved it sends everything on to another address, as a misbehaving server could

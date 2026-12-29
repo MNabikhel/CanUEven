@@ -542,6 +542,17 @@ test('what takes something away is asked first, and can be taken back', async ()
   for (const [id, a] of Object.entries(ACTIONS)) assert.equal(Boolean(a.ask), ['away.off', 'window.own-off', 'window.shortcut-remove', 'update.forget'].includes(id), id);
 });
 
+test('the icon on the desktop: taking it back does the opposite, both ways', async () => {
+  let state = 'none'; const done = [], hands = { state: {}, feature: async (method, name, body) => { if (method === 'GET') return { offered: true, state }; done.push(body.do); state = body.do === 'remove' ? 'none' : 'here'; return { said: 'done' }; } };
+  for (const [id, after] of [['window.shortcut', 'here'], ['window.shortcut-remove', 'none']]) {
+    const before = state === 'here' ? 'here' : 'none', { change } = await ACTIONS[id].run(hands, {});
+    assert.equal(state, after, id); assert.equal(change.is, await change.read(), id);
+    await change.undo(); assert.equal(state, before, `${id}, taken back`);
+    state = after;
+  }
+  assert.deepEqual(done, ['make', 'remove', 'remove', 'make']);
+});
+
 test('the made-up calendar is 示例 to a Chinese screen', async () => {
   const s = standIn();
   const feature = s.hands.feature;
