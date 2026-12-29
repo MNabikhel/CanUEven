@@ -197,6 +197,14 @@ test('steps: the timer of a step is found by what its step says, and stops only 
   zh.tools.take(T('stop', { name: '面包', lang: 'zh' })); assert.match(zh.screen, /停止哪一个？/); zh.tools.tap(); assert.deepEqual(names(zh), []);
 });
 
+test('"how do I make that step by step": what "that" is stands in the answer before, so no steps are made up for it', () => {
+  for (const said of ['how do I make that step by step', 'How do I do it, step by step?', 'step by step, how do I make it?', 'give me step by step instructions for that', 'show me how to do this step by step', 'can you walk me through making that', 'walk me through it',
+    '一步一步教我做这个', '这个怎么做，一步一步教我', '怎么做，一步一步教我', '這個怎麼做，一步一步教我', '一步一步教我做这道菜']) assert.equal(stepsRequest(said), null, said);
+  // what it is was said
+  for (const [said, topic] of [['how do I make that cake step by step', 'Make that cake'], ['the tap drips, how do I fix it step by step', 'Fix it'], ['walk me through changing it to winter time', 'Changing it to winter time'], ['how do I make pancakes step by step', 'Make pancakes'],
+    ['这个蛋糕怎么做，一步一步教我', '这个蛋糕怎么做'], ['一步一步教我做饭', '做饭']]) assert.equal(stepsRequest(said)?.topic, topic, said);
+});
+
 test('steps: with nothing to get ready, the first step is there at once', () => {
   const g = setUp();
   g.tools.take({ ...PANCAKES, need: [] }); assert.match(g.screen, /^1\/3[\s\S]*Mix it all[\s\S]*can be wrong/);
