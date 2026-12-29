@@ -3,23 +3,22 @@
 //   npm test -- orders 'hears*'     only orders.test.mjs and the files whose names begin with "hears"
 //   npm test -- --near              the check files that fit what was changed (near.mjs says how); --near COMMIT: changed since then
 //   npm test -- --near --list       only their names
-// It prints what failed and one line at the end. A full run or a --near that passed is remembered until a file changes or the
-// day ends, and is then answered at once; --again runs it all the same.
+// It prints what failed and one line at the end, and ends with 1 when anything failed or nothing ran.
 import { run } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fingerprint, near } from './near.mjs';
+import { near } from './near.mjs';
 
 process.exitCode = 1;                             // until every file has been heard and nothing failed
 const dir = path.dirname(fileURLToPath(import.meta.url)), github = Boolean(process.env.CI), args = process.argv.slice(2), began = Date.now();
 process.chdir(path.join(dir, '..'));
 const flag = (name) => { const at = args.indexOf(name); return at >= 0 && Boolean(args.splice(at, 1)); };
-const again = flag('--again'), list = flag('--list'), choose = flag('--near'), limit = flag('--limit') ? Number(args.pop()) : 420_000;   // --limit is for all.test.mjs
+const list = flag('--list'), choose = flag('--near'), limit = flag('--limit') ? Number(args.pop()) : 420_000;   // --limit is for all.test.mjs
 const stop = (why) => { console.error(why); process.exit(1); };
 const all = fs.readdirSync(dir).filter((f) => f.endsWith('.test.mjs')).sort();
-const plain = (w) => w.replace(/^.*[\\/]/, '').replace(/\.test\.mjs$/, ''), fits = (f, w) => (w.endsWith('*') ? f.startsWith(plain(w).slice(0, -1)) : f === `${plain(w)}.test.mjs`);
+const plain = (w) => w.replace(/^'|'$/g, '').replace(/^.*[\\/]/, '').replace(/\.test\.mjs$/, ''), fits = (f, w) => (plain(w).endsWith('*') ? f.startsWith(plain(w).slice(0, -1)) : f === `${plain(w)}.test.mjs`);
 
 let files = all;
 if (choose) {
@@ -33,16 +32,6 @@ if (choose) {
 if (!files.length && !choose) stop(`There are no check files in ${dir}`);
 const still = () => { if (choose) console.log(`This was a choice, ${files.length} of ${all.length} check files. The full "npm test" is still needed before a push.`); };
 if (list) { console.log(files.map(plain).join(' ')); still(); process.exit(0); }
-
-// What passed before on the very same files. A run begins by forgetting it and writes it back when it has passed, so one that fails or is broken off leaves nothing.
-const now = () => { try { return fingerprint(dir); } catch { return {}; } }, { print, kept } = github ? {} : now();
-const key = JSON.stringify([print, files, process.version, process.platform, process.env.TZ, new Date().toDateString()]);
-let passed = {};
-if (kept) { try { passed = JSON.parse(fs.readFileSync(kept, 'utf8')); } catch { /* nothing remembered */ } }
-if (Object.hasOwn(passed, key) && !again && (choose || !args.length)) {
-  console.log(`Not run again: nothing has changed since this passed. ${passed[key]}\nTo run it all the same, add --again.`); still(); process.exit(0);
-}
-if (kept) fs.rmSync(kept, { force: true });
 
 delete process.env.ORT_DISABLE_TELEMETRY;         // some cloud computers set it; it would hide that the app no longer does
 delete process.env.NODE_TEST_CONTEXT;             // set when a check starts this program: run() would then run nothing and say nothing
@@ -69,7 +58,7 @@ async function check(file) {
     if (type === 'test:stdout' || type === 'test:stderr') printed.push(d.message);
     if (type !== 'test:pass' && type !== 'test:fail') continue;
     const e = d.details?.error, itself = d.nesting === 0 && d.name === full;       // the file as a whole: it crashed or hung, or it has no checks
-    if (type === 'test:pass' || d.todo) { if (d.skip !== undefined && d.skip !== false) left.push(`${d.name}${typeof d.skip === 'string' ? `: ${d.skip}` : ''}`); else if (!itself && d.details?.type !== 'suite') checks++; continue; }
+    if (type === 'test:pass' || d.todo) { const why = [d.skip, d.todo].find((x) => x !== undefined && x !== false); if (why !== undefined) left.push(`${d.name}${typeof why === 'string' ? `: ${why}` : ''}`); else if (!itself && d.details?.type !== 'suite') checks++; continue; }
     wrong = true;
     if (e?.failureType === 'subtestsFailed') continue;                             // the ones inside it have said why
     failed++;
@@ -95,8 +84,4 @@ clearInterval(alive);
 const good = !bad.length && total.files === files.length, sum = `${total.files} ${total.files === 1 ? 'file' : 'files'}: ${total.checks} checks passed, ${total.failed} failed, ${total.skipped} left out, in ${long(Date.now() - began)}.`;
 if (!good) console.log(`\nNot good: ${bad.map(plain).join(' ')}`);
 console.log(sum); still();
-if (good && kept && now().print === print) {      // a file changed during the run: then it says nothing about the files as they are now
-  if (choose || !args.length) passed[key] = `${new Date().toString().slice(0, 21)}, ${sum}`;
-  fs.writeFileSync(kept, JSON.stringify(Object.fromEntries(Object.entries(passed).slice(-20))));
-}
 if (good) process.exitCode = 0;

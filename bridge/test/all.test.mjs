@@ -34,16 +34,18 @@ const chosen = (r) => { assert.match(r.out, STILL); return r.out.trim().split('\
 
 test('a file that passes ends with 0; one that fails, crashes, hangs or has no check in it ends with 1 and says why', async () => {
   const { run } = folder({
-    'bridge/test/pass.test.mjs': `${HEAD}test('goes well', () => {}); test('for later', { skip: 'not on this computer' }, () => {});`,
+    'bridge/test/pass.test.mjs': `${HEAD}test('goes well', () => {}); test('for later', { skip: 'not on this computer' }, () => {}); test('not yet', { todo: true }, () => { throw new Error('no'); });`,
+    'bridge/test/fixtures/inside.test.mjs': `${HEAD}test('a stand-in is no check', () => { throw new Error('it was run'); });`,
+    'bridge/test/broken.test.mjs': 'this is no program',
     'bridge/test/fail.test.mjs': `${HEAD}test('goes well', () => {}); test('outer', async (t) => { await t.test('two is three', () => { throw new Error('they differ'); }); });`,
     'bridge/test/empty.test.mjs': "console.log('nothing to see');",
     'bridge/test/crash.test.mjs': `${HEAD}test('goes well', () => {}); setTimeout(() => { console.error('going down'); process.exit(3); }, 50);`,
     'bridge/test/hang.test.mjs': `${HEAD}test('never ends', () => new Promise(() => { setInterval(() => {}, 1000); }));`,
   });
-  const [pass, fail, empty, crash, hang, some, unknown] = await Promise.all([run(['pass']), run(['fail']), run(['empty']), run(['test/crash.test.mjs']), run(['hang', '--limit', '700']), run(['pa*', 'fail'], { CI: 'true' }), run(['pass', 'nowhere'])]);
+  const [pass, fail, empty, crash, hang, some, unknown, broken, every] = await Promise.all([run(['pass']), run(['fail']), run(['empty']), run(['test/crash.test.mjs']), run(['hang', '--limit', '700']), run(["'pa*'", 'fail'], { CI: 'true' }), run(['pass', 'nowhere']), run(['broken']), run(['--limit', '3000'])]);     // Windows hands the quotes on
   assert.equal(pass.code, 0, pass.out);
-  assert.match(pass.out, /^1 file: 1 checks passed, 0 failed, 1 left out, in [\d.]+ s\.\n$/, 'one line when all is well');
-  for (const r of [fail, empty, crash, hang, some, unknown]) assert.equal(r.code, 1, r.out);
+  assert.match(pass.out, /^1 file: 1 checks passed, 0 failed, 2 left out, in [\d.]+ s\.\n$/, 'one line when all is well');
+  for (const r of [fail, empty, crash, hang, some, unknown, broken, every]) assert.equal(r.code, 1, r.out);
   assert.match(fail.out, /^FAILED test\/fail\.test\.mjs:2 {2}two is three\n {4}they differ\n {4}at .*fail\.test\.mjs:2/);
   assert.match(fail.out, /\nNot good: fail\n1 file: 1 checks passed, 1 failed, 0 left out/);
   assert.match(empty.out, /^FAILED test\/empty\.test\.mjs {2}NO CHECK RAN in it\n.*\n {4}nothing to see\n/);
@@ -52,10 +54,15 @@ test('a file that passes ends with 0; one that fails, crashes, hangs or has no c
   assert.match(some.out, /\d\/2 pass\.test\.mjs [\d.]+ s, 1 passed, 0 failed\n {4}left out: for later: not on this computer\n/, 'on GitHub every file says that it has ended, and how long it took');
   assert.match(some.out, /\d\/2 fail\.test\.mjs [\d.]+ s, 1 passed, 1 failed\n/);
   assert.match(unknown.out, /no such check file: nowhere/);
+  assert.match(broken.out, /^FAILED test\/broken\.test\.mjs/);
+  assert.match(every.out, /\nNot good: (?=.*broken)(?=.*crash)(?=.*empty)(?=.*fail)(?=.*hang)/, 'without a name every file is run');
+  assert.doesNotMatch(every.out, /inside|it was run/, 'what stands in a folder beside them is not');
+  const none = folder({}); assert.equal((await none.run([])).code, 1, 'no check files at all');
+  assert.match(fs.readFileSync(new URL('all.mjs', import.meta.url), 'utf8'), /: 420_000;/, 'seven minutes for each');
 });
 
 test('--near: what changed comes first, then the rarest shared word, committed or not', async () => {
-  const { run, write, commit } = repository({
+  const { top, run, write, commit } = repository({
     'bridge/lamp.mjs': 'export const lamp = 1;\n', 'bridge/test/fixtures/stand.mjs': 'export const stand = 1;\n',
     'bridge/test/app.test.mjs': good('flickering something'), 'bridge/test/one.test.mjs': good('something like stand.mjs'), 'bridge/test/rare.test.mjs': good('flickering'),
     'bridge/test/two.test.mjs': good('something'), 'bridge/test/uses.test.mjs': `import './fixtures/stand.mjs';\n${good()}`, 'bridge/test/zebra.test.mjs': good(),
@@ -73,26 +80,10 @@ test('--near: what changed comes first, then the rarest shared word, committed o
   assert.deepEqual(chosen(await run(['--near', '--list'])), ['new', 'uses', 'zebra', 'one', 'rare', 'two'], 'a changed check, a new one and the user of a changed stand-in go first; to be spoken of in a comment is not to be used');
   commit(); write('bridge/quiet.mjs', 'unheard();\n');
   const none = await run(['--near', 'HEAD']);
-  assert.equal(none.code, 1); assert.match(none.out, /No check file shares a word with bridge\/quiet\.mjs/);
+  assert.equal(none.code, 1); assert.match(none.out, /Nothing was run: no check file fits bridge\/quiet\.mjs/);
+  commit(); fs.rmSync(path.join(top, 'bridge', 'test', 'zebra.test.mjs'));
+  const gone = await run(['--near', 'HEAD']);
+  assert.equal(gone.code, 1, 'a check that was deleted is no pass'); assert.match(gone.out, /Nothing was run: .*zebra\.test\.mjs/);
   const nowhere = await run(['--near', 'elsewhere']);
   assert.equal(nowhere.code, 1); assert.match(nowhere.out, /finds no "elsewhere"/);
-});
-
-test('a pass is remembered until a file changes, and a run that has begun forgets it', async () => {
-  const lamp = (n) => `export const lamp = ${n};\n`;
-  const { run, write } = repository({ 'bridge/lamp.mjs': lamp(0), 'bridge/test/other.test.mjs': good(),
-    'bridge/test/light.test.mjs': `${HEAD}import fs from 'node:fs'; import { lamp } from '../lamp.mjs';
-test('the lamp is on', () => { if (!lamp || lamp > 2) throw new Error('dark'); });
-test('while it runs nothing is remembered', () => { if (fs.existsSync('../.git/canueven-checks')) throw new Error('still there'); });` });
-  const near = async (code, again) => { const r = await run(['--near']); assert.equal(r.code, code, r.out); assert.match(r.out, STILL); assert.equal(/Not run again: nothing has changed since this passed\. .*1 file: 2 checks passed/.test(r.out), again, r.out); };
-  write('bridge/lamp.mjs', lamp(1));
-  await near(0, false); await near(0, true);
-  const [asked, full] = [await run(['--near', '--again']), await run([])];
-  for (const r of [asked, full]) { assert.equal(r.code, 0, r.out); assert.doesNotMatch(r.out, /Not run again/); }
-  assert.doesNotMatch(full.out, STILL, 'a full run is no choice');
-  assert.match((await run([])).out, /Not run again/, 'the full run is remembered too');
-  await near(0, true);                              // and the choice still is
-  write('bridge/lamp.mjs', lamp(2)); await near(0, false);
-  write('bridge/lamp.mjs', lamp(3)); await near(1, false); await near(1, false);
-  write('bridge/lamp.mjs', lamp(2)); await near(0, false);   // it passed on these very files, but a run has failed since
 });
