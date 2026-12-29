@@ -326,6 +326,8 @@ function named(items, name) {
 }
 
 // ---- "no, make that ten", right after a reminder was offered or set ----------------------------
+/** Did this sentence bring a reminder's card, tapped or not? (talk/timer.mjs) */
+export const reminderCard = (turn) => Boolean(turn && latest?.item && latest.turn === turn);
 let latest = null;                         // { turn, asked, item, id, before: the ones it takes the place of }, or item: null
 const BACK = /^(?:(?:no|wait|actually|oh|sorry)[,.]? )*(?:(?:cancel|delete|remove|undo|forget|scratch) (?:that|it|this|the reminder|that reminder|that one)|undo)(?: please)?$/i;
 const ZH_BACK = /^(?:(?:不对|不|算了)[，, ]*)*(?:取消|删掉|删除|撤销)(?:掉)?(?:它|这个|那个)?(?:提醒)?(?:吧)?$/u;
@@ -530,7 +532,8 @@ export async function typedHere(got, asked, ctx, now = Date.now()) {
     if (!at) return got;
   }
   const kept = switches(ctx.folder);
-  if (at && !tool?.timers && kept.on && !kept.unread) {
+  // "no, four" after one that runs in the page takes its place there: a card beside it would make two
+  if (at && !tool?.timers && kept.on && !kept.unread && !(started && ctx.corrected && ctx.last?.timers?.length)) {
     const read = wallClock(ctx.zone), c = read(at), n = read(now), day = (x) => Date.UTC(x.year, x.month - 1, x.day);
     return reminders.run({ do: 'set', day: { plus: (day(c) - day(n)) / 864e5 }, part: '', time: { h: c.hour, m: c.minute, half: 'exact' }, label: tool?.label ?? asked.label ?? '' }, ctx);
   }
