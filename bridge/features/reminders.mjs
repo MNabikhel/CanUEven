@@ -508,6 +508,12 @@ export function whenText(at, ctx, now = Date.now()) {
   return `${cap(WEEKDAYS[weekday])} ${c.day} ${cap(MONTHS[c.month - 1])}${year ? ` ${c.year}` : ''}, ${time}`;
 }
 
+/** What runs on the glasses, as { label, at, timer, paused }. A time of day is a whole minute: what is left of it comes in seconds, and one
+ *  too few would say 9:59 for 10:00. timer: a length of time, not a reminder. */
+export const runsNow = (ctx, now = Date.now()) => (ctx.about?.timers ?? ctx.timers ?? []).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at, timer: !(t.at || t.remind), paused: Boolean(t.paused) }; }).sort((a, b) => a.at - b.at);
+/** Why saved ones are not shown: 'offList', 'hidden' or 'unreadable', in the words of the list. */
+export const notShown = (why, ctx) => { const said = (ctx.zh ? SAY.zh : SAY.en)[why]; return typeof said === 'function' ? said(path.join(ctx.folder, FILE)) : said; };
+
 // ---- typed on this computer, for today -----------------------------------------------------------
 const PAGE = {
   en: { runs: 'Runs while this page is open.', keep: 'To keep it when the page closes, open My things, then Notes, and switch notes on.' },
@@ -792,9 +798,8 @@ const reminders = {
     const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
-    // today's run on the glasses: they are named first, or one of them would seem to be gone. A time of day is a whole
-    // minute: what is left of it comes in seconds, and one too few would say 9:59 for 10:00
-    const todays = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at }; }).sort((a, b) => a.at - b.at);
+    // today's run on the glasses: they are named first, or one of them would seem to be gone
+    const todays = runsNow(ctx, now).filter((t) => !t.timer);
     if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some([...todays, ...items]), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };

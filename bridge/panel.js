@@ -819,7 +819,7 @@ async function askTyped() {
     });
     if (mine === wipes && !await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
     note('try-note', '');
-    if (health?.llm.none && r.tool?.kind === 'builder' && r.tool.do === 'watch') askForAi();      // an app that a model has to build
+    if (health?.llm.none && r.tool?.kind === 'builder' && r.tool.do === 'unbuilt') askForAi();      // an app that a model has to build
     else worked();
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
     if (document.activeElement === $('q')) $('q').select();
@@ -871,6 +871,8 @@ function minutesSoFar(a) {
   return n >= 1 ? t(n === 1 ? ', {n} minute so far' : ', {n} minutes so far', { n }) : '';
 }
 
+/** A wish from before an AI was chosen, and one that builds is there now. */
+const canNow = (a) => a.state === 'failed' && Boolean(a.unchosen) && ownApps?.ai() === 'there';
 function appStatus(a) {
   // a build waits while another one is made: only one at a time
   if (a.waiting) return t('Waiting its turn: another app is being built first.');
@@ -881,7 +883,7 @@ function appStatus(a) {
     const doing = a.written ? 'the model is writing it' : a.thinking ? 'the model is planning it' : 'the model is working on it';
     return `${t(a.state === 'building' ? 'Being built: ' : 'Being changed: ')}${t(doing)}${written}${far}${t('.')}`;
   }
-  if (a.state === 'failed') return t('Could not be built. ') + t(a.error ?? '');
+  if (a.state === 'failed') return [canNow(a) ? t('There is an AI now, so this can be built.') : t('Could not be built. ') + t(a.error ?? ''), ownApps?.sentTo(a.stays)].filter(Boolean).join(pageLanguage() === 'en' ? ' ' : '');
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
   if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
@@ -916,7 +918,7 @@ function drawApps() {
   if (askingDelete && !apps.some((a) => a.id === askingDelete && a.state === 'ready')) askingDelete = '';
   // The rows and their buttons are rebuilt only when these change. The counters the bridge sends
   // move on every few seconds while a build runs, so they are not part of it.
-  const key = JSON.stringify([t('Open'), apps.map((a) => [a.id, a.name, a.state, Boolean(a.error), Boolean(a.broken && a.canUndo)]), openApp?.id ?? '', askingDelete]);
+  const key = JSON.stringify([t('Open'), apps.map((a) => [a.id, a.name, a.state, Boolean(a.error), canNow(a), Boolean(a.broken && a.canUndo)]), openApp?.id ?? '', askingDelete]);
   const texts = apps.map((a) => askingDelete === a.id ? t("Delete it for good? It can't be brought back.") : appStatus(a));
   // only the status lines moved on (characters written, minutes): change their words in place,
   // so the buttons and the keyboard stay where they are and a screen reader is not interrupted
@@ -929,7 +931,7 @@ function drawApps() {
   for (const [i, a] of apps.entries()) {
     const li = el('li', a.state);
     const asking = askingDelete === a.id;
-    const detail = el('span', `detail${a.error ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, texts[i]);
+    const detail = el('span', `detail${a.error && !canNow(a) ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, texts[i]);
     appDetails.push(detail);
     const buttons = el('div', 'row-buttons');
     const button = (label, kind, act, run) => {
@@ -944,7 +946,7 @@ function drawApps() {
     } else {
       if (a.broken && a.canUndo) button(t('Bring back the version before'), 'btn', 'back', () => bringBack(a));
       if (!a.broken && (a.state === 'ready' || a.state === 'changing')) button(t(openApp?.id === a.id ? 'Open again' : 'Open'), 'btn', 'open', () => showApp(a.id));
-      if (a.state === 'failed') button(t('Try again'), 'btn', 'retry', () => build(a.request, a.id, a.stays));
+      if (a.state === 'failed') button(t(canNow(a) ? 'Build it' : 'Try again'), 'btn', 'retry', () => build(a.request, a.id, a.stays));
       // an app that took minutes to build is deleted only after a yes; a failed one goes at once
       if (a.state === 'failed') button(t('Remove'), 'btn', 'delete', () => removeApp(a));
       else if (a.state === 'ready') button(t('Delete'), 'btn', 'delete', () => { askingDelete = a.id; drawApps(); appButton(a.id, 'keep')?.focus(); });
@@ -994,6 +996,7 @@ async function refreshApps() {
 async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
+  if ($('app-build').disabled) return;                       // pressed twice: once is enough
   let going = false;
   // pressed with the keyboard: the button is switched off, and then goes. A click or a tap moves nothing, so that no phone opens its keyboard
   if ([$('app-build'), $('app-build-glasses')].some((b) => document.activeElement === b && b.matches?.(':focus-visible') !== false)) $('app-want').focus();

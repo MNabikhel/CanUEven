@@ -4,7 +4,7 @@ import { cancelWord } from './calledoff.mjs';
 import { offerAgain } from './kept.mjs';
 import { cardAgain, stillThere } from './takeback.mjs';
 
-const NO = /^(?:(?:oh|ok|okay|um+|uh+|no|nah|nope|please|just)[, ]+)*(?:no|nah|nope|no,? thanks|no,? thank you|not now|not that|stop(?: it| that)?|cancel|close(?: it| that| this)?|dismiss(?: it| that| this)?|don't|neither|none of (?:these|those|them))(?:[, ]+(?:please|thanks|thank you))?$/i;
+const NO = /^(?:(?:oh|ok|okay|um+|uh+|no|nah|nope|please|just)[, ]+)*(?:no|nah|nope|no,? thanks|no,? thank you|not now|not (?:that|this)(?: one)?|stop(?: it| that)?|cancel|close(?: it| that| this)?|dismiss(?: it| that| this)?|don't|neither|none of (?:these|those|them))(?:[, ]+(?:please|thanks|thank you))?$/i;
 const ZH_NO = /^(?:(?:哦|噢|嗯+|啊|那)[，, ]*)?(?:不(?:要|用|了|需要|必)?(?:了|啦)?|[别別](?:了)?|算了|取消|停(?:止|下)?|[关關](?:掉|闭|閉|了)|以[后後]再[说說])(?:吧)?(?:[，, ]*(?:谢谢|謝謝)(?:你)?)?$/u;
 /** Is the whole sentence a no to what is on the display? */
 export function saysNo(text) {

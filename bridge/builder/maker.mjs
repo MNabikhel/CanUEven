@@ -10,7 +10,7 @@ import { renames } from './together.mjs';
 import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
-import { companyFor, costOf, nameOf, sameBuilder } from './model.mjs';
+import { companyFor, costOf, nameOf, sameBuilder, NO_MODEL, nobodyFor, notBuilt } from './model.mjs';
 import { whoBuilds, sendToBuild } from './stays.mjs';
 import { needsInternet, notForBuilder } from './wish.mjs';
 import { sketchReader } from './sketch.mjs';
@@ -29,8 +29,6 @@ const ANSWER_WITHIN = 90000;               // the glasses say every half minute 
 /** The same complaints as before, whatever numbers are in them, and none fewer. */
 const heads = (problems) => problems.map((p) => p.replace(/ Touches before it:.*$/s, '').replace(/\d+/g, ''));
 const same = (now, before) => Boolean(before) && now.length > 0 && now.length >= before.length && heads(now).every((h) => heads(before).includes(h));
-/** Nothing is wrong with the wish: no model is there to build it. */
-const NO_MODEL = new Set(['unreachable', 'token', 'no model', 'model gone']);
 const flat = (s) => String(s).replace(/\s+/g, ' ');
 // "call it Morning Reps": only then does a change give an app another name (a model likes to, also into another language)
 const newId = () => crypto.randomBytes(6).toString('hex');
@@ -127,6 +125,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
     job.chosen = then;                                                        // what was chosen when it was wished (sameBuilder)
     goesTo(job, whoBuilds(job, job.chosen));                                // refuses when it has to stay here and there is no model here
+    for (const [other, j] of jobs) if (j.noModel && j.state === 'failed' && j.wish === wish && j.base === id) jobs.delete(other);      // said again: it is not there twice
     jobs.set(job.id, job); done.delete(job.id);
     if (unclear) { job.state = 'asking'; job.question = OPEN_QUESTION[lang] ?? OPEN_QUESTION.en; job.open = true; } else queue(job);
     return job;
@@ -182,8 +181,19 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
-    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
+    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
+  }
+
+  /** Right after a wish was taken: is nobody there to build it? Then that is known now, and the wish waits on the screen Apps as one that
+   *  was not built: { none: no AI is chosen, text: that in words }. null: it is being built. */
+  async function unbuilt(id) {
+    const job = jobs.get(id);
+    if (job?.state !== 'building') return null;
+    const e = await nobodyFor(job.here ?? builder().provider);
+    if (!e || jobs.get(id) !== job) return null;
+    if (job.state === 'building') { failed(job, e); job.stop.abort(); }
+    return { none: Boolean(e.none), text: notBuilt(e, job.lang, job.change || Boolean(job.base)) };
   }
 
   /** The glasses show this app's question: the next thing said on that page is its answer. */
@@ -276,9 +286,10 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         try {
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
           if (provider.cloud && named) { named = false; there = withoutNames(real); talk.splice(0, talk.length, { role: 'user', content: first() }); }
+          // no reply came, whoever was asked: that says nothing about the wish, unless it was too long or took too long
           got = await sendToBuild(provider, job, { system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
             onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; if (!job.round) job.sketch?.feed(a); },
-            most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
+            most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true }).catch((e) => { throw e.tooLong || e.slow ? e : Object.assign(e, { kind: 'brokeOff' }); });
           model = got.model;
           used.in += got.usage?.in ?? 0; used.out += got.usage?.out ?? 0;
           if (job.stop.signal.aborted) return;                                  // stopped while the reply was on its way
@@ -446,11 +457,11 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** The change that waits for this ready app, or null. */
   const changeOf = (d) => { if (d?.then && now() - d.at > WAITS) d.then = null; return d?.then ?? null; };
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'cannot' or 'broken'
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, unchosen: job.unchosen === true, kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'brokeOff', 'cannot' or 'broken'
     sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {
-    begin, atOnce, recipeChange, answer, expect, answering, look, drop, stop, halt, forget, current: currentApp,
+    begin, unbuilt, atOnce, recipeChange, answer, expect, answering, look, drop, stop, halt, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
     passed() { put(looks, { id: '', at: 0, under: openHere().at(-1) ?? '' }); },
     openHere,

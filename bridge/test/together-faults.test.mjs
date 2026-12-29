@@ -210,3 +210,31 @@ test('a point that was counted while the answer to the touch got lost: the glass
   g.loses = 'app-touch'; g.tools.up(); const seen = []; for (let i = 0; i < 80; i++) { await g.pass(1); if (g.screen() !== seen.at(-1)) seen.push(g.screen()); await new Promise((r) => setTimeout(r, 25)); }
   assert.notEqual(g.screen(), before, 'the point is there'); assert.ok(seen.every((s) => !/arrive/.test(s)), seen.join('\n--\n'));
 });
+
+test('LM Studio stops while it writes an app or a change: "Try again" comes first, no stronger model is offered, and the app is as it was', async () => {
+  const { failure } = await import('../panel/builder.js'), g = await together();
+  const job = async () => { const { jobs } = await g.call('pc/own-apps'); assert.equal(jobs.length, 1); return jobs[0]; }, cut = { half: 'NAME: Wha' };
+  try {
+    g.answers.push(cut); await g.say('make me an app that reads whale songs'); assert.ok(await g.shows(/could not be built/), g.screen());
+    let j = await job(); assert.deepEqual([j.kind, j.why, failure(j).ways, failure(j).title], ['brokeOff', 'The model server stopped in the middle of its reply.', ['again', 'simpler'], 'This app could not be built.']);
+    await g.call('pc/own-apps-drop', { id: j.id }); const { id } = await g.call('pc/own-apps-build', { request: j.request });       // the press on "Try again"
+    await until(async () => (await g.call('pc/own-apps')).apps.some((a) => a.id === id));
+    g.answers.push(cut); await g.call('pc/own-apps-change', { id, request: 'make it blue' });
+    j = await until(async () => { const { jobs } = await g.call('pc/own-apps'); return jobs[0]?.state === 'failed' && jobs[0]; });
+    assert.deepEqual([j.kind, j.change, j.request, failure(j).ways], ['brokeOff', true, 'make it blue', ['again', 'simpler']]);
+    assert.ok((await g.call('pc/own-apps')).apps.some((a) => a.id === id));
+    // refused at once, because the model crashed: the same
+    g.answers.push({ refused: 'The model has crashed without additional information. (Exit code: 11)' }); await g.call('pc/own-apps-drop', { id }); await g.call('pc/own-apps-build', { request: 'app that reads owl songs' });
+    j = await until(async () => { const { jobs } = await g.call('pc/own-apps'); return jobs[0]?.state === 'failed' && jobs[0]; });
+    assert.match(j.why, /stopped working\. Try again/); assert.deepEqual(failure(j).ways, ['again', 'simpler']);
+  } finally { await g.close(); }
+  const c = await together({ cloud: true });
+  try {
+    c.answers.push(cut); await c.call('pc/own-apps-build', { request: 'app that reads owl songs', stays: false, since: Date.now() });
+    const j = await until(async () => { const { jobs } = await c.call('pc/own-apps'); return jobs[0]?.state === 'failed' && jobs[0]; });
+    assert.deepEqual([j.why, j.to, failure(j).ways, c.builds('cloud')], ['OpenAI stopped in the middle of its reply.', 'OpenAI', ['again', 'simpler'], 1], 'and nothing is sent again by itself');
+  } finally { await c.close(); }
+  const { inWords } = await import('../panel/words.js'); assert.equal(inWords('zh')('The model server stopped in the middle of its reply.'), '模型服务器回答到一半就停了。');
+  // what the model could not do keeps its own advice
+  assert.deepEqual(failure({ kind: 'broken' }).ways, ['simpler', 'stronger']); assert.deepEqual(failure({ kind: 'small' }).ways, ['stronger', 'simpler']);
+});

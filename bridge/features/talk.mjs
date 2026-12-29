@@ -70,7 +70,7 @@ function byName(asked, ctx) {
 async function doer(got, ctx) {
   if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
   if (got.tool || got.say === undefined) return { ...got, ctx };                  // nothing to ask a feature: a tool, or only words
-  const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
+  const plain = { ...ctx, text: got.say, heard: ctx.unplain ?? ctx.text, typed: true };       // typed: nothing in it can be misheard any more; heard: the words themselves
   for (const feature of others(ctx)) { const asked = byName(await feature.match?.(got.say, plain), ctx); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain, ...(got.redo ? { redo: got.say } : {}) }; }      // "ask" about the step: no rule knew it
   return null;
 }

@@ -94,6 +94,17 @@ test('the calendar is answered by code, with no model, also with a cloud service
   assert.match((await say('What is on my calendar tomorrow?', request(d, { encrypted: false }))).reply, /only over an encrypted connection/);
 });
 
+test('"the call with Meridian" is looked up as "my call with Meridian" is; what only could be in a calendar stays with the AI', async (t) => {
+  const d = folder(), x = new Date(Date.now() + 86400000), day = `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`;
+  const events = ['Call with Meridian', 'Station cleanup', 'Class reunion', 'Election party', 'Team lunch'].map((title, i) => `BEGIN:VEVENT\nUID:${i}\nDTSTART:${day}T1${i}0000\nDTEND:${day}T1${i}3000\nSUMMARY:${title}\nEND:VEVENT\n`).join('');
+  const server = await fakeCalendar(() => [200, { 'Content-Type': 'text/calendar' }, `BEGIN:VCALENDAR\nVERSION:2.0\n${events}END:VCALENDAR\n`]); t.after(() => server.close());
+  await connectorsFor(d).addCalendar({ address: server.address });
+  const ctx = request(d, { cfg: CLOUD });                                 // a cloud service, and what it may be told is off: the calendar is answered by code
+  for (const text of ['When is my call with Meridian?', 'When is the call with Meridian?', 'what time is the next call with Meridian', "when's the Meridian call", 'Can you tell me, when is the call with Meridian']) assert.match((await say(text, ctx)).reply, /^Call with Meridian\nTomorrow, /, text);
+  for (const text of ['where is the station', 'when is the class', 'when is the next class', 'when is the next election', 'when is the sun going down', 'when is the lunch', 'When is the call with Orion?', 'when is the UN climate meeting', 'who is the call with']) assert.equal(await say(text, ctx), null, text);
+  server.close(); connectorsFor(d).stop?.();
+});
+
 test('to-dos: read by code; adding one waits for a tap, and is done once', async () => {
   const d = folder(), c = connectorsFor(d), ctx = request(d, { cfg: CLOUD });
   await c.addExample();

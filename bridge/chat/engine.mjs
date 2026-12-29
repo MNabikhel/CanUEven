@@ -305,7 +305,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const own = out.help ? words(out.help, state, language) : null;
     const place = own?.place ?? out.place ?? action.place;
     const line = newLine({
-      said, text: pick(language, own ?? out), tool: out.tool, work: out.work, choose: out.choose,
+      said, text: out.needsAi === undefined ? pick(language, own ?? out) : here(pick(language, out)).text, tool: out.tool, work: out.work, choose: out.needsAi ? chooseAi([], language) : out.choose, needsAi: out.needsAi || undefined,
       show: out.tool || !place ? undefined : { place, ...(out.values ? { values: out.values } : {}) }, ran: true,
     });
     if (out.change || out.tool || action.ask) line.did = true;
@@ -384,6 +384,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return perform(part.app ? { id: 'apps.change', values: { app: part.app, change: wish } } : { id: 'apps.build', values: { wish } }, context);
     }
     if (part) {
+      // nobody is there to build it: said so, with the button that chooses an AI when none is chosen. The wish waits under Apps
+      if (part.tool?.kind === 'builder' && part.tool.do === 'unbuilt') {
+        jobs.delete(part.tool.id);                                           // it had asked what the app should do: it is told here, once
+        return keep(newLine({ said: text, text: script(language, here(part.text).text), ...(part.tool.none ? { choose: chooseAi([], language), needsAi: true } : {}) }));
+      }
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
       // what the rules wrote for the phone or the glasses is read here, at the computer: the screen it names opens
