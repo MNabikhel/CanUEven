@@ -143,12 +143,19 @@ I got the slides from Anna
   'fridge-shelf': `I just put milk in the fridge
 Add eggs to the fridge
 I ate the yogurt from the fridge
+We finished the yogurt
+I threw the yogurt away
+The yogurt is gone
+I took the yogurt out of the fridge
 What's in the fridge
 What should we use up first
 What should I eat first from the fridge
 我刚把牛奶放进冰箱了
 把鸡蛋放进冰箱
 我刚把冰箱里的酸奶吃了
+酸奶喝完了
+我把酸奶扔了
+我吃完了酸奶
 冰箱里还有什么
 冰箱里有什么吃的
 冰箱里该先吃什么`,
@@ -619,6 +626,14 @@ I walked out
 I ran out of milk
 I ran into a problem
 I ate something bad
+I ate the sandwich
+I threw a party
+I finished the report
+my patience is gone
+the battery is empty
+the meeting is finished
+all my money is gone
+I took the splinter out of my finger
 I played guitar in school
 I worked in a bank
 I promised you nothing
@@ -644,6 +659,11 @@ I promised Anna something and now I regret it
 我赢了
 我输了
 我丢了钱包
+手机没了
+时间没了
+电用完了
+作业写完了
+我把工作扔了
 给我一分钟
 我换了发型
 我把手机关了还能响吗

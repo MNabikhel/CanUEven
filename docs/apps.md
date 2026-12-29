@@ -40,7 +40,7 @@ seconds, then what was on the display before is back.
 | **Work Time** | "Start working on the report", "I stopped working", "What am I working on?" | 收工 | The project |
 | **Score** | "Point for us", "What's the score?" | 对方得一分 | A match that is going on |
 | **Money Tank** | "I spent 8 on lunch", "How much money do I have left?" | 我花了8块钱 | A budget |
-| **Fridge Shelf** | "I put the soup in the fridge", "What's in my fridge?" | 我把汤放进冰箱了 | No |
+| **Fridge Shelf** | "I put the soup in the fridge", "We finished the soup", "What's in my fridge?" | 我把汤放进冰箱了，汤喝完了 | No |
 | **Paper Kites** | "Sam owes me the budget", "Who owes me?" | 小王欠我预算 | No |
 | **Fair Split** | "Ben paid 12 pounds for milk", "Cat paid 16 for the taxi for me and Cat", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
 | **Coffee Round** | "Sam made the tea", "Whose turn is it to make tea?" | 现在该谁泡茶 | The person |

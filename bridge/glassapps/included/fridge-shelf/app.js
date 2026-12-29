@@ -80,8 +80,10 @@ function foods(text) {
   return out;
 }
 const same = (a, b) => { const bare = (s) => s.toLowerCase().replace(/\b(?:the|my|some|a|an)\b|[\s.]/g, '').replace(/(?<=[a-z]{3})s$/, ''); return bare(a) === bare(b); };
-const ATE = /^(?:(?:okay|so|and)[\s,]+)?(?:(?:i|we)(?:'ve| have)?(?: just)? (?:ate|eaten|drank|drunk|finished|used up|threw (?:out|away)|took out)|remove|take out)\s+|\s+(?:is|are) (?:all )?(?:gone|finished|eaten)$|(?:吃了|吃掉了|吃完了|喝了|喝完了|扔了|扔掉了)$|^(?:我们|我們|我)?(?:刚刚|刚)?(?:吃了|吃掉了|喝了|扔了)/i;
-const eatenWords = (text) => String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b/i, ' ').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ').replace(/(?<=.)(?:我们|我們|我)\s*$/, '');
+const ATE = /^(?:(?:okay|so|and)[\s,]+)?(?:(?:i|we)(?:'ve| have)?(?: just)? (?:ate|eaten|drank|drunk|finished|used up|threw (?:out|away)|took out)|remove|take out)\s+|\s+(?:is|are) (?:all )?(?:gone|finished|eaten)$|(?:吃了|吃掉了|吃完了|喝了|喝完了|扔了|扔掉了|没了|沒了)$|^(?:我们|我們|我)?(?:刚刚|刚)?(?:吃了|吃掉了|喝了|扔了)/i;
+const eatenWords = (text) => String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b|\s+(?:for (?:breakfast|lunch|dinner|supper)|last night)$/gi, ' ').replace(/^(?:away|out)\s+|\s+(?:away|out)$/gi, '').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ').replace(/(?<=.)(?:我们|我們|我)\s*$/, '');
+/** "I ate an egg", "some cheese": the rest is still there. */
+const PARTLY = /^(?:an?|some) |^一[个個些点點]/i;
 /** What is on the shelf of the foods that were eaten: "the milk and the rice" is two. */
 const onShelf = (items, text) => [...new Set(foods(eatenWords(text)).map((f) => items?.find((x) => same(x.n, f.name))).filter(Boolean))];
 
@@ -275,7 +277,8 @@ app({
     this.w = g.lang === 'en' ? EN : ZH;
     this.items = loadItems(g); this.sel = 0; this.view = 'list'; this.note = ''; this.since = +g.now();
     if (found.ask) { this.draw(g); return true; }
-    if (/(?:ate|finished)|吃|喝/i.test(found.say)) {
+    if (/\b(?:ate|took|gone)\b|吃/.test(found.say)) {
+      if (PARTLY.test(found.text ?? '') && !/fridge|冰箱/i.test(words)) return false;
       const out = onShelf(this.items, found.text ?? '');
       if (!out.length) return false;
       this.shelf(g); this.takeOut(g, out); this.draw(g);
