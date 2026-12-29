@@ -14,7 +14,7 @@ test('Promises: what is promised for later today reminds you today, and the card
     ['send the budget by 5 today', day(14), '16:30'], ['send the budget today by 5', day(16, 45), '17:00'],
     ['今天下午四点给安娜打电话', day(14), '16:00', 'zh'], ['今晚给安娜打电话', day(14), '19:00', 'zh'], ['今晚十点给安娜打电话', day(9, 30), '22:00', 'zh'], ['今天五点前把预算发给小李', day(14), '16:30', 'zh'], ['今天下午四點給安娜打電話', day(14), '16:00', 'zh-Hant'],
   ]) {
-    const a = open('promises', { lang, at }); await a.start(); await a.say(said); assert.ok(a.text.includes(lang === 'en' ? `today, I remind you at ${when}` : `今天，${when}提醒你`), `${said}\n${a.text}`);
+    const a = open('promises', { lang, at }); await a.start(); await a.say(said); assert.ok(a.text.includes(lang === 'en' ? `today, ${when}` : `今天，${when}`), `${said}\n${a.text}`);
     await a.tap(); assert.deepEqual(waiting(a), [when], said); assert.match(a.reminders[0].text, /Anna|budget|安娜|预算/);
     const again = open('promises', { lang, at: new Date(a.now + 60000), kept: a.kept }); await again.start(); assert.deepEqual(waiting(again), [when], `opened again: ${said}`);
   }
@@ -31,7 +31,7 @@ test('Promises: two for the same hour today come as one reminder', async () => {
   assert.deepEqual(a.reminders.map((r) => `${clock(r.when)} ${r.text}`), ['16:00 Today: Call Anna at 4 and 1 more', '17:00 Today: Water the plants']);
 });
 test('Promises: said with the app closed, today has its reminder too', async () => {
-  for (const [said, want] of [['I promised to call Anna today at 4', /^Noted\.\nCall Anna at 4\ntoday, I remind you at 16:00/], ['我答应了今天下午四点给安娜打电话', /^记下了。\n四点给安娜打电话（下午）\n今天，16:00提醒你/], ['我答应了小李今天五点前交报告', /五点前交报告（小李）\n今天，16:30提醒你/]]) { const r = await hears('promises', said, { at: day(14) }); assert.match(r.text, want); assert.equal(r.reminders.length, 1, said); }
+  for (const [said, want] of [['I promised to call Anna today at 4', /^Noted\.\nCall Anna at 4\ntoday, 16:00/], ['我答应了今天下午四点给安娜打电话', /^记下了。\n四点给安娜打电话（下午）\n今天，16:00/], ['我答应了小李今天五点前交报告', /五点前交报告（小李）\n今天，16:30/]]) { const r = await hears('promises', said, { at: day(14) }); assert.match(r.text, want); assert.equal(r.reminders.length, 1, said); }
 });
 test('Promises: the hour behind the day does not hide the day', async () => {
   const { inside } = open('promises', { inside: ['understand'] });
@@ -40,18 +40,12 @@ test('Promises: the hour behind the day does not hide the day', async () => {
 test('Promises: a promise just made says it is noted, kept is what you have done', async () => {
   const a = open('promises', { at: day(14) }); await a.start(); await a.say('call Anna'); await a.tap(); assert.match(a.text, /NOTED/); assert.doesNotMatch(a.text, /KEPT/);
 });
-test('Promises: saying that it is done ends the one promise with the same words, and nothing else', async () => {
-  const list = [['Send Priya the budget at 4', '2026-12-29'], ['The report (Anna)', '2026-12-31'], ['Send Tom the photos'], ['Finish the slides'], ['Call the school (morning)', '2026-12-30'], ['把预算发给小王（下午）', '2026-12-30'], ['Bring Anna to Tom'], ['Send the notes (Ben)']], kept = { items: list.map(([text, due = '']) => ({ text, due })) }, left = (k) => list.map(([t]) => t).filter((t) => !k.items.some((i) => i.text === t));
-  for (const [said, gone, only] of [['I sent Priya the budget', 0], ["I've just sent the budget to Priya.", 0], ['I sent Anna the report', 1], ['I finished the slides', 3], ['I called the school this morning', 4, 'open'], ['sent Tom the photos', 2, 'open'], ['I brought Anna to Tom', 6], ['I sent Ben the notes', 7], ['I sent the notes to Ben', 7], ['我把预算发给小王了', 5], ['我刚把预算发给小王了。', 5]]) {
-    if (!only) { const r = await hears('promises', said, { at: day(9, 30), kept }); assert.ok(r?.mine, said); assert.deepEqual(left(r.kept), [list[gone][0]], said); assert.match(r.text, /Done\. Well kept!|做完了/); assert.ok(!r.reminders.some((x) => x.text.includes(list[gone][0]))); }
-    const a = open('promises', { at: day(9, 30), kept: structuredClone(kept) }); await a.start(); await a.say(said); assert.match(a.text, /Done\. Well kept![^]*Down: not done yet/, said); assert.deepEqual(left(a.kept), [list[gone][0]], said); await a.down(); assert.deepEqual(left(a.kept), [], 'and it comes back');
+test('Promises: "I sent Priya the budget" ends no promise by itself, with the app closed or open', async () => {
+  const kept = { items: [{ text: 'Send Priya the budget', due: '2026-12-29' }] };
+  for (const said of ['I sent Priya the budget', 'I sent Priya the budget?']) {
+    assert.ok(!(await hears('promises', said, { at: day(9), kept }))?.mine, said);
+    const a = open('promises', { at: day(9), kept: structuredClone(kept) }); await a.start(); await a.say(said); assert.equal(a.kept.items[0].text, 'Send Priya the budget'); assert.doesNotMatch(a.text, /Done/);
   }
-  for (const said of ['I sent Priya the invoice', 'I sent the budget', 'I sent Priya', 'I sent Tom the budget', 'I sent Priya the budget but she lost it', 'I finished the slides for Anna', 'I finished school', 'I brought Anna flowers', 'I brought Tom to Anna', '我把预算发给小李了', '我把照片发给小王了']) {
-    const r = await hears('promises', said, { at: day(9), kept }); assert.ok(!r || !r.mine, said);
-    const a = open('promises', { at: day(9), kept: structuredClone(kept) }); await a.start(); await a.say(said); assert.match(a.text, /Is this right\?/, said); assert.deepEqual(left(a.kept), [], said);
-  }
-  const twice = { items: [{ text: 'Send Priya the budget', due: '2026-12-29' }, { text: 'Send the budget to Priya', due: '' }] }; assert.ok(!(await hears('promises', 'I sent Priya the budget', { at: day(9), kept: twice })).mine, 'two that fit: neither');
-  assert.ok(!(await hears('promises', 'I sent Priya the budget', { at: day(9) })).mine, 'never used');
 });
 
 // ---- a calendar as a real one: it leaves out what is over

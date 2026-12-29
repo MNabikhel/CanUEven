@@ -12,7 +12,6 @@ import { things } from '../talk/on-list.mjs';
 import { reminderRequest } from './reminders.mjs';
 import { toolOff, offSaid } from './off.mjs';
 import { glassApps } from './glassapps.mjs';
-import { toTheApp } from './on-line.mjs';
 
 export const HOLDS_MS = 3 * 60000;
 let top = null, prior = null;              // { kind, at, ... }: what was last spoken of, and the thing before it
@@ -223,7 +222,6 @@ export function follow(text, ctx) {
 
 /** Does the sentence belong to the thing last spoken of, and not to the last answer? For server.mjs. */
 export function ofAThing(text, ctx) {
-  if (toTheApp(text, ctx.about)) return true;                              // "go on", with "Tap: go on" on the display
   if (!fresh(top) || top.kind === 'answer') return false;
   const was = asked, got = follow(text, ctx);                              // only looked: what waits for an answer stays
   asked = was;
