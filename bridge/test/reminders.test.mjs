@@ -301,6 +301,17 @@ test('the card says before the tap which reminder goes: its words when they are 
   await say('remind me friday at nine to call Sam'); assert.equal((await say('no monday')).tool.text, 'Monday 28 December, 9:00\nCall Sam');
 });
 
+test('"cancel that" said on another phone takes nothing from the one that removed the reminder', async () => {
+  fs.rmSync(file, { force: true }); await request('POST', 'reset', {});
+  const on = async (who, text, about) => (await request('POST', 'ask-text?zone=UTC', { text }, true, { 'X-Page': who, 'X-Tools': Buffer.from(JSON.stringify({ hour12: false, ...about })).toString('base64') })).json;
+  const yes = (who, r) => request('POST', 'do/reminders-yes', { id: r.tool.id }, true, { 'X-Page': who });
+  await yes('phoneone', await on('phoneone', 'remind me tomorrow at nine to call Sam')); await yes('phoneone', await on('phoneone', 'cancel all reminders'));
+  assert.equal(items().length, 0);
+  await on('phonetwo', 'cancel that'); assert.equal(items().length, 0);
+  const r = await on('phoneone', 'undo'); assert.equal(r.reply, 'Back as it was.'); assert.equal(items().length, 1);
+  fs.rmSync(file, { force: true });
+});
+
 test('"no, make that ten" after a reminder for another day is about that reminder, and no timer is touched', async () => {
   fs.rmSync(file, { force: true });
   const p = page();

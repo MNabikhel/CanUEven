@@ -559,6 +559,8 @@ export async function putBackRemoved(id, ctx) {
   delete what.gone;
   return '';
 }
+/** All that waits goes, and what was removed with it: the clock that ends its three minutes still knows it. */
+function dropOffers() { for (const o of offers.values()) delete o.gone; offers.clear(); }
 export function withdrawReminder(id) {
   if (offers.get(id)?.done) return 'done';
   offers.delete(id);
@@ -738,7 +740,7 @@ const reminders = {
     if (asked.do === 'cannot') { latest = { ...latest, turn: ctx.turn }; return { reply: say.cannot }; }
     if (asked.do === 'back') {
       const { item, before = [], id: waiting } = latest;
-      offers.delete(waiting);
+      if (!reminderDone(waiting)) offers.delete(waiting);                  // one already tapped stays known: "undo" where it was tapped is about it
       const saved = item && kept.on ? readReminders(ctx.folder) : [];
       const stored = saved.filter((i) => same(i, item));
       // a change that was never tapped is dropped, and the one it would have replaced stays
@@ -805,7 +807,7 @@ const reminders = {
     let n;
     try { n = readReminders(ctx.folder).length; } catch { return { en: 'On disk: your reminders. The file cannot be read.', zh: '磁盘上：你的提醒。文件无法读取。' }; }
     if (why === 'everything') {
-      offers.clear();
+      dropOffers();
       if (!n) return null;
       write(ctx.folder, []);
       const gone = { en: n === 1 ? 'Your reminder for another day is gone.' : `Your ${n} reminders for other days are gone.`, zh: `${n} 个其他日子的提醒已经清除。` };
@@ -823,7 +825,7 @@ const reminders = {
     'GET reminders': (ctx) => ({ ids: readReminders(ctx.folder).map((i) => i.id) }),
     'POST reminders-clear': (ctx, { body }) => {
       const seen = new Set(Array.isArray(body?.ids) ? body.ids : []), left = readReminders(ctx.folder).filter((i) => !seen.has(i.id));
-      offers.clear(); write(ctx.folder, left);
+      dropOffers(); write(ctx.folder, left);
       return { ok: true, left: left.length };
     },
   },
