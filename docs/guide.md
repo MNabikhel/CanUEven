@@ -606,7 +606,8 @@ How an update is handled:
 - **Your things stay.** Settings, keys, your apps and what they kept,
   everything on **My things**, your connections, the speech model and the downloaded parts are
   not touched. (A new version can bring new parts; the next start then fetches them.) The phone's code
-  can change: see [New after an update from 0.6.0 or earlier](#new-after-an-update-from-060-or-earlier).
+  can change: see [New after an update from 0.6.0 or earlier](#new-after-an-update-from-060-or-earlier). One switch
+  goes off with every update: the one that lets a cloud service see what is in your apps.
 - **Put back if it fails.** The files an update replaces are first kept in
   `bridge/.local/previous/`. If the update cannot be completed, they are put back,
   CanUEven starts as it was, and Settings says why. If the start window is closed
@@ -619,8 +620,14 @@ How an update is handled:
 
 ### New after an update from 0.6.0 or earlier
 
-- Scan the code on Home again with every phone, before you leave the house: once one phone has, codes from
-  before stop working. Timers and lists on a phone end with the new scan, so finish them first.
+- Scan the code on Home again with every phone, before you leave the house. The old code may still seem to
+  work, but until a phone has scanned the new one, people on the same Wi-Fi can read along as before. Once one
+  phone has, codes from before stop working. If Home does not show the code, press **Show the code for the
+  phone**. **Settings**, under **Phone**, says whether a phone is still connected with an old code.
+- Timers, lists and reminders for today on a phone end with the new scan, so finish them first. Reminders for
+  another day stay, if you had saved them under **My things**.
+- If you had switched on **Let OpenAI see what is in your apps, when you tap Send** (Anthropic, for Claude), it
+  is off now, as after every update. Switch it on again in **Settings** if you want it.
 
 ### New after an update from 0.5.0 or earlier
 
@@ -634,11 +641,11 @@ How an update is handled:
 - A page built with an older version while Work IQ was on cannot always be told apart from others. If
   that matters, delete it before you choose a cloud service for building.
 
-### Going back to 0.5.0
+### Going back to 0.6.0
 
 1. If GitHub Copilot answers your questions or builds your apps, choose LM Studio, ChatGPT or Claude there and
-   press **Save**: 0.5.0 does not know Copilot and would not start. Then close CanUEven.
-2. Download [0.5.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/13904e8af590b6a61a2487fabb5f1e8f5260e0ad.zip)
+   press **Save**: 0.6.0 does not know Copilot and would not start. Then close CanUEven.
+2. Download [0.6.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/80343aa91a94d8bfc8feced1956ce7405a34d0ce.zip)
    and unzip it next to your folder, not over it.
 3. From your `bridge` folder, copy `.env`, `.bridge-token`, `apps`, `kept` and `models` into the new
    one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
@@ -646,6 +653,11 @@ How an update is handled:
 
 Scan the code on Home again. On the same Wi-Fi, 0.5.0 and 0.6.0 hide nothing from people who listen.
 
+Your settings, your apps and what you kept under **My things** come along. 0.6.0 has the faults that 0.7.0
+repaired: see [CHANGELOG.md](../CHANGELOG.md).
+
+**Back to 0.5.0** goes the same way, with
+[0.5.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/13904e8af590b6a61a2487fabb5f1e8f5260e0ad.zip).
 Your settings and the pages the AI built come along. 0.5.0 does not show your
 glasses apps, your connections or anything kept under **My things**, and no reminder of theirs
 rings. Nothing of it is deleted: it shows again when you update.

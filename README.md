@@ -2,6 +2,7 @@
 
 <h1 align="center">CanUEven</h1>
 <h3 align="center">See what is next, and ask out loud, on your Even Realities G2 glasses.</h3>
+<p align="center">CanUEven is a program for your own computer. An AI there answers you (with LM Studio, a free program), or a service such as ChatGPT or Claude if you choose one.</p>
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="The glasses in the morning: 9:12 AM, next at 10:30 call the plumber, in 1 hour 18 minutes, and the day's four reminders on one line"></p>
 
@@ -86,7 +87,7 @@ On the same Wi-Fi, people who only listen cannot read what you say; somebody who
 ## Private by default
 
 - **By default:** your voice becomes text on your computer and an AI there answers. CanUEven does not log or save questions and answers. LM Studio keeps its own logs on your computer. The speech part would send Microsoft reports on its own use; CanUEven switches them off, on Windows too.
-- **What leaves:** with ChatGPT or Claude, your questions go to that company. With GitHub Copilot they go to GitHub and to the company that made the model you chose. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app (an app with nothing saved is the exception: your sentence is then handled like any other, and nothing from the app goes with it); your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
+- **What leaves:** with ChatGPT or Claude, your questions go to that company. With GitHub Copilot they go to GitHub and to the company that made the model you chose. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app (an app with nothing saved is the exception: your sentence is then handled like any other, and nothing from the app goes with it); your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case, and what it has saved can be part of that question. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
 - **With a proxy:** updates, the speech model and a cloud service go through the computer's proxy; nothing else does, unless `NODE_USE_ENV_PROXY` is set on the computer (then Node.js sends everything through it except what `NO_PROXY` names). The first start's downloads (Node.js, the parts) are made by other programs: they follow `HTTPS_PROXY` by their own rules, but not a proxy typed into Windows or macOS network settings. Tried only with a stand-in, never on a company network. [More](docs/guide.md#on-a-company-computer).
 - **What we cannot promise:** the Even app carries sound and text, and Even does not say what it sends on. Ask IT before company information goes through the glasses. [The full picture](docs/security.md).
 
@@ -104,7 +105,7 @@ Automated checks with stand-ins were run on Linux. GitHub is set up to run them 
 
 ## Updating CanUEven
 
-**Settings**, **Updates**, **Look for an update**, **Download version**, then close CanUEven and start it again. Your things stay. [More](docs/guide.md#updating-canueven).
+**Settings**, **Updates**, **Look for an update**, **Download version**, then close CanUEven and start it again. Your things stay. Coming from 0.6.0 or earlier, scan the code on Home again with every phone, before you leave the house; timers and lists on the phone end with that ([what to do first](docs/guide.md#new-after-an-update-from-060-or-earlier)). [More](docs/guide.md#updating-canueven).
 
 ## Help and more
 

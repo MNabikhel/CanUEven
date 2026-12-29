@@ -1,9 +1,21 @@
 # What was tested, in detail
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
-each part was tried, with what, and what nobody has tried. It was written up on December 22 and 23, 2026.
-Many parts of version 0.6.0 were tried on their own, before the finished version was put together. The
-automated checks were run on the finished version.
+each part was tried, with what, and what nobody has tried. Most of it was written up for version 0.6.0, on
+December 22 and 23, 2026; what is new in 0.7.0 was added on December 26. Many parts were tried on their own,
+before the finished version was put together. The automated checks were run on the finished version.
+
+**What is new in 0.7.0,** and where this page says more:
+
+| New | Tried with | Not tried |
+| --- | --- | --- |
+| Try it first, on Home | A browser (Chromium) on Linux, no AI and an empty folder | Safari, Windows, a Mac |
+| [Your day on the first screen](#on-the-glasses) | Checks and Even's simulator | Real glasses |
+| [Take it along](#screens-on-the-computer-and-the-phone) | A browser with a real clipboard, and the simulator | Real glasses, a real phone, the clipboards of Windows and Mac |
+| [Orders in your own words](#the-assistant-with-a-real-model) | One small real model, 120 sentences the builders had not seen | LM Studio itself, ChatGPT, Claude, more than one spoken sentence |
+| Sentences that now change nothing, saying more while an app is made, "undo" in the chat line | Written sentences with stand-ins | A real voice, a real AI |
+| [Hiding from listeners on the same Wi-Fi](#the-same-wi-fi) | A program that recorded everything, on Linux | A real phone, the real Even app, a review from outside |
+| [GitHub Copilot](#lm-studio-cloud-services-and-work-iq) | GitHub's real program against a stand-in for GitHub | A real key |
 
 "Stand-in" means a small program that answers the way the real one is documented to. "Simulator" means
 Even's simulator (0.9.5): virtual glasses on a computer. "Painted" means a picture made by the drawing
@@ -46,8 +58,8 @@ plays a recorded sentence to the app and compares the words, and fails if it can
 
 ## The automated checks
 
-`npm test` in `bridge` runs them. The last full count written down is from Linux, on
-December 23, 2026: 4,501 passed, 0 failed, 5 left out. Shortly before, about 13,900 made-up cases were run side
+`npm test` in `bridge` runs them. The last full count written down is of version 0.6.0, from Linux, on
+December 23, 2026: 4,501 passed, 0 failed, 5 left out. There are more checks now. Shortly before that count, about 13,900 made-up cases were run side
 by side with an earlier version, and 27 made-up evenings were played on both, always with stand-ins and
 without glasses. What is still wrong is in [the list of known faults](known-faults.md).
 The stand-ins are for LM Studio, the cloud services, GitHub, Work IQ, the Even app, the connected services
