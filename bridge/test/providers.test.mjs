@@ -127,7 +127,7 @@ test('a question that was stopped no longer waits for a model that does not come
     // a load that fails after the question was stopped is nobody's error, and is told to the next one
     reset({ loadMs: 300, roomFor: -1 }); const q = provider(), off = new AbortController(), gone = q.ask({ ...question, cancel: off.signal }); await sleep(50); off.abort();
     const e = await gone.catch((x) => x); assert.deepEqual([e.message, e.noLoad], ['The question was cancelled.', undefined], 'not taken for a model that cannot be loaded');
-    await sleep(600);
+    await q.load().catch(() => {}); await sleep(50);                     // it tries three times: to its end, or the last try comes in the next round
   }
   process.off('unhandledRejection', note); assert.deepEqual(stray, []);
 });
