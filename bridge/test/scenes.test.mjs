@@ -11,6 +11,7 @@ import { homePicture, firstPicture, shortPicture, pairPicture, listenShapes, thi
 import { dayPicture } from '../glasses/day.js';
 import { pieces } from '../glasses/display.js';
 import { makeTools } from '../glasses/index.js';
+import { withHold } from '../glasses/menu.js';
 import { parted, pixelsOf, widthOf, wrap, wrapDots, LINE_WIDTH } from '../glasses/text.js';
 
 const LONG = 'a very long line that goes on and on until it has been cut off somewhere, and then a little more of the same', ZH = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
@@ -161,6 +162,29 @@ test('the open list says how much is left on the first screen, and a swipe down 
   g.tools.tap(); g.tools.tap(); g.tools.close(); assert.equal(g.tools.note, 'Shopping list: all done');
   g.tools.take({ kind: 'steps', do: 'start', title: 'Tyre', steps: ['Stop', 'Lift'], at: 0, lang: 'en' }); g.tools.close(); assert.match(g.tools.note, /Shopping list/); g.tools.down(); assert.equal(g.tools.open, 'steps');
 });
+test('a list that was deleted leaves the first screen and makes room there, its empty screen names a touch, and undo brings it back', () => {
+  for (const [lang, close] of [['en', 'Double tap: close'], ['zh', '点两下：关闭'], ['zh-Hant', '點兩下：關閉']]) {
+    const g = worn();
+    g.tools.take({ kind: 'stopwatch', do: 'start', lang }); g.tools.close(); g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'tea', lang }); g.tools.close();
+    const without = g.tools.note; assert.equal(without.split('\n').length, 2, without);
+    g.tools.take({ kind: 'list', do: 'start', title: 'Food', items: ['milk', 'eggs'], lang }); g.tools.close(); assert.match(g.tools.note, /Food/);
+    g.tools.take({ kind: 'list', do: 'change', clear: true, ask: true, lang }); g.tools.tap();
+    assert.equal(g.text.split('\n').at(-1), close); assert.ok(g.text.split('\n').length <= 9);
+    g.tools.close(); assert.equal(g.tools.note, without);
+    g.tools.take({ kind: 'list', do: 'undo', lang }); assert.match(g.all(), /milk/); g.tools.close(); assert.match(g.tools.note, /Food/);
+  }
+});
+test('after the last line of a list the choice goes to what is still open above, and on a ticked line the touch says that it unticks', () => {
+  for (const [lang, tick, untick] of [['en', 'Tap: tick', 'Tap: untick'], ['zh', '轻点：打勾', '轻点：取消打勾'], ['zh-Hant', '輕點：打勾', '輕點：取消打勾']]) {
+    const g = worn(), touch = () => g.bottom().split('   ')[0], marks = () => g.tools.list.items.map((i) => (i.done ? 'x' : '-')).join('');
+    g.tools.take({ kind: 'list', do: 'start', title: 'Food', items: ['milk', 'eggs', 'bread'], lang }); assert.equal(touch(), tick);
+    g.tools.down(); g.tools.tap(); g.tools.tap(); assert.equal(marks(), '-xx');
+    assert.equal(g.tools.list.at, 0, 'milk was left out: it is the next one'); assert.match(g.shapes(), /milk/); assert.equal(touch(), tick); fits(g.scene, lang);
+    g.tools.down(); assert.equal(touch(), untick); fits(g.scene, lang); assert.ok(pixelsOf(withHold(g.bottom())) <= 552); assert.match(withHold(g.bottom()), /Swipe|滑动|滑動/);
+    g.tools.up(); g.tools.tap(); assert.equal(marks(), 'xxx'); assert.equal(touch(), untick, 'all done: one tap more takes a tick off, and the line says so');
+    g.tools.tap(); assert.equal(marks(), '-xx'); assert.equal(touch(), tick);
+  }
+});
 test('a timer without a name is not mistaken for a time of day on the first screen', () => {
   for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到点$/], ['zh-Hant', 1200, /^20分鐘計時：.+到點$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
     const g = worn(); g.tools.take({ kind: 'timer', do: 'start', seconds, label: '', lang }); g.tools.close(); assert.match(g.tools.note, want);
@@ -176,7 +200,7 @@ test('listening along where the glasses take pictures: MIC ON is a text of its o
   let heard; const g = worn({ post: (name) => (name.startsWith('captions-hear') ? { text: 'How much notice do we give?' } : { words: 'How much notice do we give?', after: '' }), hear: (on) => { heard = on; return true; } });
   const soon = () => new Promise((r) => { setTimeout(r, 5); }), voice = Uint8Array.from({ length: 3200 }, (_, i) => (i % 2 ? (i % 80 < 40 ? 12 : 244) : 0));
   g.tools.take({ kind: 'captions', do: 'start', listen: true, lang: 'en' }); g.tools.tap(); await soon(); for (let i = 0; i < 40; i++) { heard(i > 5 && i < 28 ? voice : new Uint8Array(3200)); g.now += 100; }
-  g.tools.tap(); await soon(); fits(g.scene, 'asked'); assert.match(g.scene.texts[0].text, /^● MIC ON/); assert.match(g.shapes(), /How much notice/); assert.equal(g.bottom(), 'Tap: back   Up: all words');
+  g.tools.tap(); await soon(); fits(g.scene, 'asked'); assert.match(g.scene.texts[0].text, /^● MIC ON/); assert.match(g.shapes(), /How much notice/); assert.equal(g.bottom(), 'Tap: back   Up: all words   Double tap: end');
   g.tools.up(); assert.equal(g.scene, null); assert.match(g.text, /^● MIC ON/); g.tools.down(); assert.ok(g.scene);
   g.tools.rest(); assert.equal(g.scene, null); assert.match(g.text, /^Microphone off/);
 });
@@ -191,7 +215,7 @@ test('timer: digits, bar and name fit in every language, short, over an hour and
   assert.notEqual(g.scene.pictures[0].key, was.pictures[0].key, 'the digits go on'); assert.equal(g.scene.pictures[1].key, was.pictures[1].key, 'the bar is not sent again for five seconds of ten hours');
 });
 test('timer: a swipe takes a minute off or puts one on, never the last one', () => {
-  const g = worn(), left = () => g.tools.note; g.tools.take({ ...TIMER, seconds: 150, label: 'tea' }); assert.match(g.bottom(), /Swipe: 1 min more or less/);
+  const g = worn(), left = () => g.tools.note; g.tools.take({ ...TIMER, seconds: 150, label: 'tea' }); assert.match(withHold(g.bottom()), /Hold: talk   Swipe: \+\/- 1 min   Double tap/, 'also beside the words for talking'); g.tools.tap(); assert.match(withHold(g.bottom()), /Hold: talk   Swipe: \+\/- 1 min   Double tap: remove/); g.tools.tap();
   assert.match(g.shapes(), /2:30/); g.tools.down(); assert.match(g.shapes(), /1:30/); g.tools.down(); assert.match(g.shapes(), /0:30/); g.tools.down(); assert.match(g.shapes(), /0:30/, 'less than a minute stays'); g.tools.up(); assert.match(g.shapes(), /1:30/); assert.ok(left() !== undefined);
   g.tools.take({ ...TIMER, seconds: 600, label: 'rice' }); g.tools.down(); assert.match(g.all(), /2 timers/, 'with several a swipe down shows them all'); fits(g.scene, 'the list'); assert.match(g.shapes(), /"text\\":\\"Rice/);
 });
