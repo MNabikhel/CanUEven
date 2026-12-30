@@ -25,7 +25,7 @@ const WORK = /^(?:calculate|compute|work out|figure out|solve|evaluate|do the ma
 /** Chinese written in simplified characters, however it was heard. The converter is a part of CanUEven
  *  that can be missing: then the text stays as it is. */
 let converter = null;
-async function simplified(text) {
+export async function simplified(text) {
   try { converter ??= (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' }); return converter(text); } catch { return text; }
 }
 

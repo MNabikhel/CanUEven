@@ -12,7 +12,7 @@ import { mayUse } from '../assistant/allowed.mjs';
 import { meantLine } from '../assistant/meant.mjs';
 import { zoneLine } from './connect.mjs';
 import { simplifiedNow } from './chinese.mjs';
-import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
+import { apart, digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
 
 const MOST_OFFERED = 5;                    // lines to choose from on one screen (glasses/meant.js)
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
@@ -50,15 +50,6 @@ const WHICH = /^(?:which app|哪个应用|哪個應用)[:：] ?(.+)$/iu;
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 /** A name as it sounds, more or less: no case, spaces, marks or "the", numbers as digits. */
 export const soundOf = (name) => String(name).normalize('NFKC').toLowerCase().replace(/&/g, ' and ').replace(/\b(?:the|my|a)\b/g, ' ').replace(/\p{L}+/gu, (w) => NUMBERS[w] ?? digits(w)).replace(/[^\p{L}\p{N}]+/gu, '');
-function apart(a, b) {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
-  }
-  return row[b.length];
-}
 /** An app answers to its name in both languages. */
 const sounds = (a) => [a.name, a.zh?.name].filter(Boolean).map(soundOf);
 const alike = (apps, app) => apps.filter((a) => sounds(a).some((n) => sounds(app).includes(n)));

@@ -1,15 +1,19 @@
 // What CanUEven does in LM Studio for the owner, so that nobody has to find the switches:
-// start its server, and when it has no chat model at all, name one that suits this computer.
+// open it, start its server, and when it has no chat model at all, name one that suits this computer.
 // (Loading the model with enough room is in providers.mjs.)
 //
 // The server is started with the command-line tool LM Studio installs, "lms". The command is
 // fixed: nothing a visitor sends ends up in it. Everything else goes through LM Studio's own
 // API on this computer. CanUEven never reads or writes LM Studio's files.
+//
+// One exception, the owner's decision of 2026-12-29 (docs/product.md): LM Studio's program itself is started
+// too, the way a person opens it. lms alone starts it hidden, and its window could then not be opened.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { withoutSecrets } from './settings.mjs';
+import { say } from './app/say.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -72,9 +76,9 @@ function run(file, args, timeoutMs) {
  *  The bridge asks while it starts, and the Settings button can ask at the same time: a second
  *  request for the same server waits for the start already under way instead of running lms twice. */
 let starting = null;                                                      // { llmUrl, promise } while lms is being asked
-export function startLmStudio(llmUrl, { waitMs = 90000 } = {}) {
+export function startLmStudio(llmUrl, { waitMs = 90000, settleMs = 0 } = {}) {
   if (starting?.llmUrl === llmUrl) return starting.promise;
-  const promise = startOnce(llmUrl, waitMs).finally(() => { if (starting?.promise === promise) starting = null; });
+  const promise = startOnce(llmUrl, waitMs, settleMs).finally(() => { if (starting?.promise === promise) starting = null; });
   starting = { llmUrl, promise };
   return promise;
 }
@@ -103,6 +107,8 @@ export function lmStudioState({ home = os.homedir(), system = process.env, platf
   if ([...lmsPlaces(home, join, exe), ...onPath].some((p) => there(p))) return 'ready';
   return lmStudioHere({ home, system, platform, there }) ? 'unopened' : 'none';
 }
+/** For the start window: a model could not be loaded. An error with a code (no model there, LM Studio quit) already says what to do. */
+export const notLoaded = (e) => (e.code ? e.message : `That didn't work: ${e.message}\nLoad a model in LM Studio yourself; CanUEven will use it.`);
 export const NOT_OPENED = 'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.';
 
 /** The LM Studio for this computer: { can: true, url }, url '' where its own page has to say which one and how; or
@@ -123,22 +129,108 @@ export async function isTranslated({ platform = process.platform, arch = process
 let forHere = null;                                                       // asked once per start
 export const lmStudioForHere = () => (forHere ??= isTranslated().then((translated) => lmStudioFor({ translated })));
 
-async function startOnce(llmUrl, waitMs) {
+/** lms, asked for one thing: the first one that is there. missing: there is none. */
+async function askLms(args, timeoutMs) {
+  const exe = process.platform === 'win32' ? 'lms.exe' : 'lms';
+  let result = { missing: true };
+  for (const lms of [...lmsPlaces(os.homedir(), path.join, exe), exe]) {
+    if (path.isAbsolute(lms) && !fs.existsSync(lms)) continue;
+    result = await run(lms, args, timeoutMs);
+    // LM Studio may be putting lms in place at this moment: half a file does not run. Not after a refusal: that stands.
+    if (result.spawnFailed && !result.missing && !result.blocked) { await sleep(2000); result = await run(lms, args, timeoutMs); }
+    if (!result.missing) break;                                           // not installed there: try the next place
+  }
+  return result;
+}
+
+// ---- LM Studio's own window ------------------------------------------------------------
+/** LM Studio's program, where it usually puts itself, or ''. LM_STUDIO_PROGRAM in the settings file names another place:
+ *  its own note of where it is lies in its files, and those are not read. */
+export function lmStudioProgram({ named = process.env.LM_STUDIO_PROGRAM, home = os.homedir(), system = process.env, platform = process.platform, there = fs.existsSync } = {}) {
+  const { join, isAbsolute } = platform === 'win32' ? path.win32 : path.posix, exe = 'LM Studio.exe', { LOCALAPPDATA: own, ProgramFiles: all } = system;
+  const usual = {
+    win32: [own && join(own, 'Programs', 'LM Studio', exe), all && join(all, 'LM Studio', exe), own && join(own, 'Programs', 'LM-Studio', exe), own && join(own, 'LM-Studio', exe)],
+    darwin: ['/Applications/LM Studio.app', join(home, 'Applications', 'LM Studio.app')],
+  }[platform] ?? ['/opt/LM Studio/lm-studio', '/usr/bin/lm-studio'];
+  return [named, ...usual].find((p) => p && isAbsolute(p) && there(p)) ?? '';
+}
+/** Start a program as a person would: with its window, and to stay when CanUEven ends. Resolves to { child } or { blocked }. */
+function openProgram(file) {
+  // these two would have it run as a plain Node.js, without a window
+  const env = Object.fromEntries(Object.entries(withoutSecrets(process.env)).filter(([name]) => !/^(ELECTRON_RUN_AS_NODE|NODE_OPTIONS)$/i.test(name)));
+  const [command, args] = process.platform === 'darwin' && file.endsWith('.app') ? ['/usr/bin/open', [file]] : [file, []];
+  return new Promise((resolve) => {
+    const failed = (e) => resolve({ blocked: e.code !== 'ENOENT' });       // it was there a moment ago. A policy of Windows comes as UNKNOWN
+    try {
+      // No windowsHide, unlike run(): it can hide a program's first window. Its own folder, so that CanUEven's is not held.
+      const child = spawn(command, args, { detached: true, stdio: 'ignore', cwd: path.dirname(file), env });
+      child.once('error', failed);
+      child.once('spawn', () => { child.unref(); resolve({ child }); });
+    } catch (e) { failed(e); }
+  });
+}
+let saidOpen = false;
+/** One that runs already is left alone, and nobody can see from here whether it is hidden (one that an older CanUEven started is): said, with the way out. */
+const sayAlreadyOpen = () => { if (!saidOpen) console.log(say(process.platform === 'win32' ? `LM Studio was already running, so CanUEven did not open it. If you do not see its window: press Ctrl+Shift+Esc, choose LM Studio, press "End task", then press "Start LM Studio's server" on CanUEven's Home screen.`
+  : `LM Studio was already running, so CanUEven did not open it. If you do not see its window: quit LM Studio, then press "Start LM Studio's server" on CanUEven's Home screen.`)); saidOpen = true; };
+/** For a start at which the server answers already: the same words, if it is LM Studio and its window is wanted. */
+export async function lookForWindow() {
+  if (process.env.LM_STUDIO_WINDOW !== '0' && process.env.START_LM_STUDIO !== '0' && lmStudioState() === 'ready' && await lmStudioRuns() === 'open') sayAlreadyOpen();
+}
+/** Is LM Studio running, with or without its server? 'open', 'closed', 'blocked' (this computer refuses lms), or 'unknown'
+ *  (no lms, or an older one). The one question lms answers without starting LM Studio itself. */
+async function lmStudioRuns() {
+  const { out, blocked } = await askLms(['daemon', 'status', '--json'], 10000);
+  return blocked ? 'blocked' : { running: 'open', 'not-running': 'closed' }[/"status"\s*:\s*"([\w-]+)"/.exec(out ?? '')?.[1]] ?? 'unknown';
+}
+let opened = null;                                                        // LM Studio's program, as CanUEven last started it
+const stillThere = () => Boolean(opened) && opened.exitCode === null && opened.signalCode === null;
+/** Not running: open LM Studio, and wait until lms can see it. lms asked for the server any sooner starts a second,
+ *  hidden LM Studio. settleMs: the person may have opened it this moment. Resolves to null when lms is to be asked for
+ *  the server next, or else to how it ended, in the form of lms's own answer. */
+async function openFirst(llmUrl, until, settleMs) {
+  const REFUSED = { spawnFailed: true, blocked: true }, from = Date.now();
+  let is = await lmStudioRuns();
+  while (is === 'closed' && Date.now() - from < settleMs) { await sleep(700); is = await lmStudioRuns(); }
+  if (is === 'blocked') return REFUSED;                                   // said, and not tried again
+  if (is === 'open' && !settleMs) sayAlreadyOpen();
+  if (is === 'open' || (is === 'unknown' && settleMs)) return null;
+  if (!stillThere()) {
+    if (lmStudioState() !== 'ready') return null;                         // never opened yet: the first time is the person's, as Home says
+    const file = lmStudioProgram(), got = file ? await openProgram(file) : {};
+    if (got.blocked) return { ...REFUSED, program: true };                // and no other way round: lms would start the same program, hidden
+    if (!file) console.log(say('LM Studio is not in its usual folder, so it starts without its window. To see its window, open LM Studio yourself before CanUEven.'));
+    if (!got.child) return null;
+    opened = got.child;
+    console.log(say('Opening LM Studio. You can minimise its window. If you close it, the answers can stop.'));
+  }
+  for (let since = Date.now(), endedAt = 0; Date.now() < until;) {
+    await sleep(700);
+    if (await serverAnswers(llmUrl)) return { ok: true };                 // it can switch its server on by itself
+    is = await lmStudioRuns();
+    if (is === 'blocked') return REFUSED;
+    if (is === 'open' || (is === 'unknown' && Date.now() - since > 15000)) return null;
+    if (stillThere()) continue;
+    // It ended. With a fault, on Linux: it cannot show a window there, so lms is asked. Without: it handed over to one that is still starting (as
+    // "open" on a Mac does), or the person closed it. Then no hidden one is started behind their back.
+    if (opened.exitCode !== 0 && process.platform === 'linux') return null;      // elsewhere it was ended in the Task Manager, perhaps
+    endedAt ||= Date.now();
+    if (Date.now() - endedAt > 45000) break;
+  }
+  return { timedOut: true };
+}
+
+/** Asking again changes nothing: the screens then offer no button for it (server.mjs, refused). */
+export const LMS_REFUSED = "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on.";
+async function startOnce(llmUrl, waitMs, settleMs) {
   if (await serverAnswers(llmUrl)) return { running: true };
   const u = new URL(llmUrl);
   if (!onThisComputer(llmUrl)) {
     return { running: false, why: `The model server at ${llmUrl} is on another computer. Start it there.` };
   }
-  const exe = process.platform === 'win32' ? 'lms.exe' : 'lms';
-  let result = { missing: true };
-  for (const lms of [...lmsPlaces(os.homedir(), path.join, exe), exe]) {
-    if (path.isAbsolute(lms) && !fs.existsSync(lms)) continue;
-    const start = () => run(lms, ['server', 'start', '--port', String(u.port || 80)], waitMs);
-    result = await start();
-    // LM Studio may be putting lms in place at this moment: half a file does not run. Not after a refusal: that stands.
-    if (result.spawnFailed && !result.missing && !result.blocked) { await sleep(2000); result = await start(); }
-    if (!result.missing) break;                                           // not installed there: try the next place
-  }
+  const until = Date.now() + waitMs;
+  const result = (process.env.LM_STUDIO_WINDOW !== '0' && await openFirst(llmUrl, until, settleMs))
+    || await askLms(['server', 'start', '--port', String(u.port || 80)], Math.max(until - Date.now(), Math.min(waitMs, 15000)));
   for (let i = 0; result.ok && i < 20 && !(await serverAnswers(llmUrl)); i++) await sleep(500);
   if (await serverAnswers(llmUrl)) return { running: true };
   const how = 'Open LM Studio, go to the Developer tab and switch the server on.';
@@ -147,7 +239,8 @@ async function startOnce(llmUrl, waitMs) {
   if (result.missing) return { running: false, why: 'LM Studio is not on this computer yet. Home shows how to get it, or how to use ChatGPT or Claude with your own key.', missing: true };
   // lms launches LM Studio on its own, so LM Studio can still be starting after lms was stopped
   if (result.timedOut) return { running: false, why: 'LM Studio is taking a long time to start its server, and may still be starting. Wait a minute. If it does not start, open LM Studio, go to the Developer tab and switch the server on.' };
-  if (result.blocked) return { running: false, why: "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on." };
+  if (result.program) return { running: false, why: 'This computer did not let CanUEven open LM Studio. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on.' };
+  if (result.blocked) return { running: false, why: LMS_REFUSED };
   if (result.spawnFailed) return { running: false, why: "CanUEven could not run LM Studio's command-line tool. Open LM Studio yourself, go to the Developer tab and switch the server on." };
   const said = String(result.out || '').trim().split('\n').pop().slice(0, 200).replace(/\.$/, '');   // no "found.)."
   return { running: false, why: `LM Studio didn't start its server${said ? ` (it said: ${said})` : ''}. ${how}` };

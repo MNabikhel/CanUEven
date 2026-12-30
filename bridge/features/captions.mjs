@@ -8,6 +8,7 @@
 // wearer agreed to send their own questions there, not what others say. Nor to a speech program
 // set up with STT_CMD, which may send it anywhere: the built-in speech model hears it instead.
 import { isChinese, isLocalUrl, cleanTranscript } from '../lib.mjs';
+import { languageOf } from './languages.mjs';
 
 const MOST_SOUND = 32000 * 30;             // the speech model takes 30 seconds at most
 const MOST_TEXT = 6000;                    // characters of what was said that the model gets: the newest
@@ -66,7 +67,7 @@ const HOLD = [
   `(?:${DAY},? )?(?:the )?(?:\\d{1,2}(?:st|nd|rd|th)?|${NTH}) of ${MONTH}`, `(?:${DAY},? )?${MONTH} (?:the )?(?:\\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?\\b|${NTH})`,
   '\\d{1,2}[:.]\\d{2} ?(?:a\\.m\\.|p\\.m\\.|[ap]m\\b)', '\\d{1,2}:\\d{2}', '\\d{1,2} ?(?:a\\.m\\.|p\\.m\\.|[ap]m\\b)', `${N} o'?clock`, `(?:half past|(?:a )?quarter past|(?:a )?quarter to|(?:five|ten|twenty|twenty[ -]five) (?:past|to)) ${N}`,
   `at (?:${UNITS}|ten|eleven|twelve) (?:fifteen|thirty|forty[ -]five)`, `at (?:\\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=[.,!?]|$| (?:tomorrow|today|tonight|on|sharp|then)\\b)`, 'noon', 'midnight',
-  `(?:next |this |on )?${DAY}(?: (?:morning|afternoon|evening|night))?`, 'the \\d{1,2}(?:st|nd|rd|th)',
+  `(?:next |this |on )?${DAY}(?: (?:morning|afternoon|evening|night)|,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?`, 'the \\d{1,2}(?:st|nd|rd|th)',
   `[$£€¥]\\s?${DIGITS}(?: ?(?:thousand|million|billion|k|m|bn)\\b)?`, `${N}(?: (?:thousand|million|billion))? (?:dollars|euros?|pounds|cents|yuan|yen|percent|per cent)`, `${DIGITS} ?%`,
   '(?:room|gate|platform|flight|page|floor|level|extension|terminal|seat|row|bus|exit|unit|apartment|suite|chapter|track|line|number|code)(?: number)? (?:(?!(?:is|to|at|in|on|no|of|or|it|up|by|as|we|so) )[A-Z]{1,2}[ -]?)?\\d+[A-Z]?\\b',
   `(?:room|gate|platform|terminal|seat|row|exit) ${NUM}`,
@@ -111,6 +112,21 @@ function overAndOver(words, least) {
     if (same / (words.length - size) > 0.8) return true;
   }
   return false;
+}
+
+/** Somebody speaks a language that is not set in Settings: the speech model then writes fluent, wrong words in one that is.
+ *  Its scores for all the languages it knows (e to the power of a lead is how many times likelier) say which one it
+ *  sounds like: the code of a language the interpreter can do, or '' when that is not clear. It has to lead those of
+ *  Settings by CLEAR, and every other one by APART, or relatives are mixed up (Ukrainian was called Russian).
+ *  Measured with public recordings: in 2.7 hours of English and Mandarin (many accents, two dialects, telephones, noise) no
+ *  piece of 2 seconds or more was taken for another language. Still mixed up: Catalan and Galician with Spanish, Urdu with Hindi. */
+const CLEAR = 3, APART = 2;
+export function soundsLike(scores, usual) {
+  const set = usual.filter((c) => scores?.[c] !== undefined);
+  if (!set.length) return '';
+  const [first, second] = Object.keys(scores).filter((c) => !set.includes(c)).sort((a, b) => scores[b] - scores[a]);
+  const clear = first && scores[first] - Math.max(...set.map((c) => scores[c])) >= CLEAR && (!second || scores[first] - scores[second] >= APART);
+  return clear && languageOf(first) ? first : '';
 }
 
 /** Why speech or text may not go out, or ''. Asked at every step: the settings can change meanwhile. */
@@ -271,14 +287,15 @@ export default {
   phone: {
     /** A sign that the computer is still there, while nobody speaks. */
     'GET captions': () => ({ ok: true }),
-    /** One piece of sound -> { text, lang, held }. lang (query): the language the same phrase was in a moment ago. */
+    /** One piece of sound -> { text, lang, held }. lang (query): the language the same phrase was in a moment ago.
+     *  look=1: also like: { code, en, zh }, when it clearly sounds like a language that is not set in Settings. */
     async 'POST captions-hear'(ctx, { query, body }) {
       if (!Buffer.isBuffer(body) || !body.length || body.length > MOST_SOUND) throw Object.assign(new Error('Send up to 30 seconds of sound.'), { status: 400 });
       if (speechGoesOut(ctx.cfg)) throw Object.assign(new Error(NO_SPEECH.en), { status: 403 });
-      const lang = query.get('lang');
-      const { text, language } = await ctx.hear(body, /^[a-z]{2,3}$/.test(lang ?? '') ? [lang] : ctx.cfg.languages ?? [], { others: true, zh: ctx.zh }).catch(quietly);
-      const said = cleanTranscript(text);
-      return { text: looped(said) ? '' : said, lang: language ?? '', held: worthHolding(said) };
+      const lang = query.get('lang'), usual = ctx.cfg.languages ?? [], look = query.get('look') === '1' && usual.length > 0;    // none set: any language is heard
+      const { text, language, scores } = await ctx.hear(body, /^[a-z]{2,3}$/.test(lang ?? '') ? [lang] : usual, { others: true, zh: ctx.zh, ...(look ? { scores: true } : {}) }).catch(quietly);
+      const said = cleanTranscript(text), words = looped(said) ? '' : said, like = look && words ? languageOf(soundsLike(scores, usual)) : null;
+      return { text: words, lang: language ?? '', held: worthHolding(said), ...(like ? { like: { code: like.code, en: like.en, zh: await ctx.script(like.zh) } } : {}) };
     },
     /** What was said -> { words } the last request as it was said, and { lines } from the model on this computer
      *  ([] when it has nothing to use). here: is there such a model? */

@@ -26,14 +26,14 @@ export function makeTryFirst({ $, run, open }) {
         li.append(b); return li;
       }));
     }
-    // blue is the first sentence not pressed yet; it steps back for the code and for the choice of an AI
-    const next = now.ai || now.code ? -1 : sentences().findIndex((_, i) => !done.has(i));
+    // blue is the first sentence not pressed yet; it steps back for the code, for the choice of an AI, and while the code has to be scanned again
+    const next = now.ai || now.code || now.scan ? -1 : sentences().findIndex((_, i) => !done.has(i));
     [...list.children].forEach((li, i) => { li.firstElementChild.className = i === next ? 'btn next' : 'btn'; });
     for (const what of ['ai', 'code']) {
       const b = $(`home-${what}`), text = now[what] ? WORDS.hide[what === 'code' && now.noCode ? 'reason' : what] : WORDS[what][tried && !(what === 'code' && now.glasses) ? 1 : 0];      // glasses that are here need no connecting
       if (b.dataset.says !== text) { b.dataset.says = text; b.textContent = text; }
       b.setAttribute('aria-expanded', String(now[what]));
-      if (what === 'code') b.setAttribute('aria-controls', now.noCode ? 'home-no-code' : 'connect');
+      if (what === 'code') { b.hidden = Boolean(now.scan); b.setAttribute('aria-controls', now.noCode ? 'home-no-code' : 'connect'); }      // the line about the scan has its own button
     }
   }
   function press(i) { done.add(i); draw(); run(sentences()[i]); }

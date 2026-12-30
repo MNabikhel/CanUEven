@@ -16,7 +16,8 @@ import { makePicture } from '../glasses/raster.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const KEY = 'speed-key-0123456789abcdefghijkl';
 
-test('the first question after a start does not wait for the converter and the rules to be made ready', async (t) => {
+/** A bridge that nobody asks anything, once what is in `ready` has been made: what the model was asked, the folder, and what was made, line by line. */
+async function untouched(t, ready, env = {}) {
   const asked = [];
   const model = http.createServer((req, res) => {
     asked.push(req.url);
@@ -27,17 +28,29 @@ test('the first question after a start does not wait for the converter and the r
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-speed-')), log = path.join(dir, 'warm.txt'), port = await freePort();
   fs.writeFileSync(log, '');
   const child = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'warm-watch.mjs')).href, path.join(here, '..', 'server.mjs')], {
-    env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', STT_CMD: 'no-such-program {file}', LLM_URL: `http://127.0.0.1:${model.address().port}/v1`, WARM_LOG: log }),
+    env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', STT_CMD: 'no-such-program {file}', LLM_URL: `http://127.0.0.1:${model.address().port}/v1`, WARM_LOG: log, ...env }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
   child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
   t.after(async () => { await stopped(child); model.close(); model.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); });
-  const done = () => ['converter', 'rules'].every((what) => fs.readFileSync(log, 'utf8').split('\n').includes(what));
+  const lines = () => fs.readFileSync(log, 'utf8').split('\n').filter(Boolean), done = () => ready.every((what) => lines().includes(what));
   for (let i = 0; i < 600 && !done() && child.exitCode === null; i++) await new Promise((r) => { setTimeout(r, 100); });
   assert.ok(done(), `nobody has asked, so this was not made ready: ${fs.readFileSync(log, 'utf8')}\n${out}`);
+  return { asked, dir, lines: lines() };
+}
+
+test('the first question after a start does not wait for the converter and the rules to be made ready', async (t) => {
+  const { asked, dir, lines } = await untouched(t, ['converter', 'made tw cn', 'rules']);
   assert.deepEqual(asked.filter((url) => url.includes('chat')), [], 'the model is not asked anything');
   assert.equal(fs.existsSync(path.join(dir, 'kept')), false, 'nothing is written');
+  // the one for Traditional characters takes a quarter of a second to make: not for somebody who does not read them
+  assert.ok(!lines.includes('made cn tw'), `made for nobody: ${lines}`);
+});
+
+test('for who reads Traditional characters, their converter is ready before the first question, and made once', async (t) => {
+  const { lines } = await untouched(t, ['made cn tw', 'rules'], { STT_CHINESE: 'traditional' });
+  assert.equal(lines.filter((l) => l === 'made cn tw').length, 1, `${lines}`);
 });
 
 test('an app that has what it asks for at once opens on that screen, not on a waiting screen that is replaced', async (t) => {

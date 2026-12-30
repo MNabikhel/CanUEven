@@ -8,6 +8,7 @@ import path from 'node:path';
 import { featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { SAID } from '../glassapps/runner.mjs';
+import { openBox } from '../glassapps/box.mjs';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-slow-'));
 const ctxFor = (text) => {
@@ -81,4 +82,30 @@ test('beside a timer or a list the slow app names its own part, and nothing that
   const zh = await said('我刚浇了花，把牛奶加到购物清单', ALWAYS);
   assert.deepEqual(lines(zh), ['牛奶']);
   assert.match(zh.reply, /花的时间太长。请再说一次这部分：我刚浇了花$/mu);
+});
+
+// The engine of the locked box is held compiled (glassapps/box.mjs, holdEngine), so that a sentence for an app does not wait for
+// it each time. That may only save time: a box is as fresh and as shut as before. How much it saves is said, not required: that
+// Node.js uses what is held is its own doing, and without it a box only takes as long as it used to.
+/** What an app shows after its start; still: something that happens then, and a tap after it. */
+async function shows(code, still = null) {
+  let shown = null, wrong = null;
+  const b = openBox({ code, limits: { loadMs: 60000, turnMs: 60000, startMs: 120000, answerMs: 120000 }, on: { show: (s) => { shown = s.body.join('\n'); }, failed: (f) => { wrong = f.message; }, ended: (why) => { wrong = why; } } });
+  await b.ready; await b.event('start'); if (still) { await still(); await b.event('tap'); } b.end();
+  assert.equal(wrong, null);
+  return shown;
+}
+
+test('what one app does to its box is in no other: opened before it, beside it or after it', async (t) => {
+  const times = []; for (let i = 0; i < 3; i++) { const from = performance.now(); await shows("app({ start(g) { g.show('hi'); } });"); times.push(`${Math.round(performance.now() - from)} ms`); }
+  t.diagnostic(`three boxes, one after the other: ${times.join(', ')}`);
+  const SPOIL = `globalThis.mark = 'left behind'; Array.prototype.mark = 'left behind'; Object.prototype.mark = 'left behind'; Math.max = () => 'left behind'; JSON.stringify.mark = 'left behind';
+    const heap = []; app({ start(g) { g.save('mark', 'left behind'); for (let i = 0; i < 100; i++) heap.push(new Uint8Array(100000).fill(77)); g.show('spoilt ' + mark); } });`;
+  const LOOK = `const look = (g) => g.show([typeof mark, [].mark, ({}).mark, Math.max(1, 2), JSON.stringify.mark, g.load('mark')].map(String).join(' ')); app({ start(g) { g.show('open'); look(g); }, tap(g) { g.show('tapped'); look(g); } });`;
+  const clean = 'undefined undefined undefined 2 undefined null';
+  let beside = null;
+  assert.equal(await shows(SPOIL, async () => { beside = await shows(LOOK); }), 'spoilt left behind');
+  assert.equal(beside, clean, 'beside it');
+  assert.equal(await shows(LOOK), clean, 'after it');
+  assert.equal(await shows(LOOK, async () => { assert.equal(await shows(SPOIL), 'spoilt left behind'); }), clean, 'open before it');
 });

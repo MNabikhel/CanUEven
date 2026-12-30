@@ -280,7 +280,7 @@ cloud services, Microsoft's program and connected services.
   key that the service accepts. The same screen comes before a cloud service is chosen for building
   apps, and once for one that the settings file chose at the start. From LM Studio it first offers to
   delete what is kept here (nothing is ticked beforehand, and a deletion that fails leaves LM Studio in
-  place); Esc or "Stay with LM Studio" (from one cloud service to another: "Stay with ChatGPT", say) changes nothing. (For Claude, a sign-in this computer already has, from `ant auth login` or
+  place); Esc or "Stay with LM Studio" (from one cloud service to another: "Stay with ChatGPT", say; where there is no LM Studio: "Change nothing") changes nothing. (For Claude, a sign-in this computer already has, from `ant auth login` or
   `ANTHROPIC_AUTH_TOKEN`, counts as the key.) The key can be pasted in Settings, or on Home while nothing answers questions yet.
   On Home, how the key begins says which company it is for, and the button and that screen name it. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
@@ -403,7 +403,10 @@ temporary file for a speech program of your own (see above).
 
 - **These two listen longer than 30 seconds, and only after your tap.** A double tap, another app
   in front or a locked phone switches them off. Going on takes another tap. They hear the
-  people near you too: tell them.
+  people near you too: tell them. A timer or a reminder that comes due neither ends them nor keeps
+  the microphone on for longer: it is told beside "MIC ON", and a double tap while you read back what was
+  said in captions switches the microphone off too, but leaves that text on the display, for five
+  minutes at most or until a second double tap.
 - **A talk** is sent to your speech-to-text in pieces of a few seconds. The words are compared
   with your talk on the phone and forgotten. No model gets them.
 - **Captions** send the parts with speech to your speech-to-text. The phone holds the text of the
@@ -430,7 +433,7 @@ picture to your own model once more. With a cloud service chosen, no picture is 
 - It only reads. The model is offered only the tool that asks, unless you name other reading tools
   by hand (`WORK_IQ_TOOLS`). The tools that create, change,
   delete or send cannot be offered, and neither can the one that accepts Microsoft's licence
-  terms. With Microsoft's program, only the question is handed over, with at most two look-ups
+  terms. Those are accepted only by the button in Settings that says so, on this computer. With Microsoft's program, only the question is handed over, with at most two look-ups
   for one question.
 - **Answers travel only over an encrypted connection.** A device on the same Wi-Fi gets no answers
   at all while it is on, also with the new code: [hidden from listeners](#the-same-wi-fi) is not enough here. Home, `npm run qr` and `npm run url` offer only the encrypted ways in.
@@ -550,7 +553,8 @@ An app is code that a model wrote, so CanUEven does not trust it. There are two 
 ### Apps on the glasses
 
 They run on your computer, in a locked box: a small engine of its own, cut off from everything
-else. The box is made so that:
+else. Each box has its own memory; all boxes share only the engine's own program, prepared once,
+which no app can change. The box is made so that:
 
 | An app can | An app cannot |
 | --- | --- |
@@ -796,7 +800,7 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   has no Node.js, a copy from nodejs.org that is checked against Node.js's official checksum before it is used. All of it is kept
   inside the project folder. When parts or the standard speech model are found damaged at a later start, they are downloaded again from the same
   two places, the npm registry and huggingface.co; a program file that is gone is not, because a security tool may have removed it. Four more downloads happen only when their owner asks for
-  them in the app: the program that draws a window of its own (Electron, from GitHub), Microsoft's Work IQ program
+  them in the app: the program that draws a window of its own (Electron, from GitHub), Microsoft's Work IQ program (about 115 MB)
   and GitHub's program for Copilot (about 110 MB), both from the npm registry,
   and a first chat model, which LM Studio fetches from its own catalogue.
 - **What is written outside the project folder.** Everything CanUEven saves is inside the project folder,
@@ -859,7 +863,10 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   Microsoft's service, and keeps its own files in a `.work-iq-cli` folder in your user
   folder. What it stores and sends is covered by Microsoft's terms, not by this
   project. CanUEven hands it the question, reads back the answer, and stops it when
-  CanUEven itself quits.
+  CanUEven itself quits. **Sign in to Microsoft** in Settings starts Microsoft's own sign-in: CanUEven
+  does not read what it prints. **Save** neither fetches nor starts the program before you accepted the
+  terms there or a check has passed; for whoever had Work IQ on already, nothing changes. **Check it** sends one fixed question, about today's date, and keeps only
+  whether an answer with a date came.
 - **What a model makes of Work IQ.** A model can answer a work question without looking
   it up, or misreport what came back. While Work IQ is on, every answer to a question ends with
   `(from Work IQ)` or `(not from Work IQ)`. The first says a look-up happened, not that
@@ -943,4 +950,4 @@ made-up data only, and say only that you found a way around a guarantee, not how
 
 These rules were checked with automated tests and stand-ins, and by reading the code. Nobody has
 tried them by hand with real glasses, a paid AI service, LM Studio's own window, a real Microsoft
-sign-in, a real connected account, or on Windows or a Mac.
+sign-in, a real connected account, or on a Mac. One person has used CanUEven on Windows, but did not go through these rules.

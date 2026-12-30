@@ -19,7 +19,7 @@ internal addresses, names or data to it, or to anything else in this folder.
 | --- | --- | --- |
 | What it is | The program Microsoft publishes for GitHub Copilot and other AI apps (`@microsoft/workiq`). CanUEven starts it on your computer. | Work IQ is added to LM Studio's `mcp.json`, and LM Studio makes the connection. |
 | Who holds the Microsoft sign-in | Microsoft's program | LM Studio |
-| What you set up | Two lines in a terminal, then one tick in CanUEven | An app registration from IT, `mcp.json`, two switches and a token in LM Studio |
+| What you set up | A tick and three buttons in Settings | An app registration from IT, `mcp.json`, two switches and a token in LM Studio |
 | Use it when | Work IQ already answers you in GitHub Copilot, or you want the shortest way to try it | IT wants the connection managed in LM Studio |
 
 Either way the model runs on your computer, the same rules apply (see
@@ -53,33 +53,31 @@ sequenceDiagram
 
 ### Steps
 
-1. **Check that Work IQ answers you, outside CanUEven.** Open a terminal on the computer
-   and run these two lines, one after the other:
-
-   ```
-   npx -y @microsoft/workiq accept-eula
-   npx -y @microsoft/workiq ask -q "When is my next meeting?"
-   ```
-
-   The first accepts Microsoft's licence terms for the program; read them first at
-   https://github.com/microsoft/work-iq. CanUEven never accepts them for you. The second
-   opens a Microsoft sign-in the first time and then prints an answer. If it asks you to
-   sign in first, run `npx -y @microsoft/workiq auth login`. If the terminal does not know
-   `npx`, install Node.js (the LTS version) from https://nodejs.org.
-
-   If the second line prints an answer, the rest should work. If it says your organisation
-   has not consented or has no billing set up, that part is IT's: see
-   [What IT needs to do](#what-it-needs-to-do).
-2. **In LM Studio, load a model that can use tools.** Nothing else is needed there: no
+1. **In LM Studio, load a model that can use tools.** Nothing else is needed there: no
    `mcp.json`, no token, no switches.
-3. **In CanUEven, open Settings.** Under **Work IQ**, tick **Let questions use Work IQ**,
-   read the notice, tick **My company allows this**, leave **Microsoft's Work IQ program
-   on this computer** chosen, and save. CanUEven starts the program there and then and
-   checks that it has the `ask` tool and that its terms are accepted. The first time, the
-   program is downloaded (about 150 MB), which can take a few minutes.
+2. **In CanUEven, open Settings.** Under **Work IQ**, tick **Let questions use Work IQ**,
+   read the notice, tick **My company allows this**, and leave **Microsoft's Work IQ program
+   on this computer** chosen. Below it stands one button at a time:
+
+   - **I accept Microsoft's terms.** Read them first, with the link beside it. Accepting them is your
+     decision, or your company's. This press accepts them on this computer and downloads the program (about 115 MB, 150 MB on the disk, which can take a few minutes).
+     Nothing else in CanUEven accepts them.
+   - **Sign in to Microsoft.** Microsoft's program opens Microsoft's own window. On Windows a black
+     window opens as well: leave it open, it closes by itself. If it stays and names
+     an error, read it, then press a key.
+   - **Check it.** One question, "What is today's date?", goes to Work IQ. Microsoft may bill it to
+     your company. CanUEven shows only that an answer with a date came, or why not, and keeps no answer. If you signed in
+     with the wrong account, **Sign in to Microsoft again** stands beside it, also after an answer: the date looks the same for every account.
+
+   If you set the program up before, for GitHub Copilot for example, press **I set this up before:
+   go to the check**. If the check says your company has not allowed it or has no billing set up,
+   that part is IT's: see [What IT needs to do](#what-it-needs-to-do).
 
    ![The Work IQ box in Settings, with what switching it on means](app-workiq.png)
 
+3. **Press Save.** It waits until you accepted the terms there or a check has passed, and says which step
+   is next. Then CanUEven starts the program and checks that it has the `ask` tool and that its terms are
+   accepted. Where Work IQ is on already, nothing is asked again.
 4. **Open Try it and ask "When is my next meeting?".** While Work IQ is on, every
    answer to a question ends with a line that says where it came from: `(from Work IQ)` if
    it was looked up, `(not from Work IQ)` if the model answered on its own (`（来自 Work IQ）`
@@ -90,8 +88,26 @@ sequenceDiagram
 5. **For the glasses**, set up the encrypted connection ([From anywhere](../README.md#from-anywhere))
    and scan the code on **Home** again. With Work IQ on, Home (and `npm run qr` and
    `npm run url` in a terminal) offers only the encrypted ways in, and a phone on plain
-   Wi-Fi gets no answers. When no encrypted way is set up, they say
-   so and point to [From anywhere](../README.md#from-anywhere).
+   Wi-Fi gets no answers; Home says so when one came in that way. When no encrypted way is
+   set up, Home and both commands say so and point to [From anywhere](../README.md#from-anywhere).
+
+### In a terminal instead
+
+These lines do the same as the buttons, and show Microsoft's own words when something fails:
+
+```
+npx -y @microsoft/workiq accept-eula
+npx -y @microsoft/workiq ask -q "When is my next meeting?"
+```
+
+The first accepts Microsoft's licence terms for the program; read them first at
+https://github.com/microsoft/work-iq. The second opens a Microsoft sign-in the first time and then
+prints an answer. If it asks you to sign in first, run `npx -y @microsoft/workiq auth login`. If the
+terminal does not know `npx`, install Node.js (the LTS version) from https://nodejs.org: the copy
+CanUEven fetched works only inside its start window. On a company computer that may be IT's to do.
+Then, in Settings, press **I set this up before: go to the check**, **Check it** and **Save**.
+
+### Switching it off
 
 To switch it off, untick the box in Settings and save. CanUEven stops the program,
 questions go to the model alone again, and the conversation so far is forgotten. A practice
@@ -211,11 +227,9 @@ Only for the LM Studio way.
    **My company allows this**, choose **Through LM Studio**, and save. CanUEven asks LM
    Studio there and then whether it may use Work IQ. If not, it says which switch is
    missing and saves nothing.
-7. Open **Try it** and ask "When is my next meeting?". Every answer ends with
-   `(from Work IQ)` if it was looked up, or `(not from Work IQ)` if the model answered
-   on its own (`（来自 Work IQ）` and `（未使用 Work IQ）` under a Chinese answer;
-   `（來自 Work IQ）` in place of the first when Traditional characters are chosen in
-   Settings).
+7. Open **Try it** and ask "When is my next meeting?". The answer ends with
+   `(from Work IQ)` if it was looked up. If it ends with `(not from Work IQ)`, it is a
+   guess: don't rely on it. The Chinese forms are in step 4 of [the quick way](#steps).
 8. On **Home**, scan the code again with the Even app. With Work IQ on, Home (and
    `npm run qr` and `npm run url` in a terminal) offers only the encrypted ways in.
 
@@ -229,12 +243,13 @@ and `bridge/server.mjs`) and has an automated test (most of them in `bridge/test
 `bridge/test/workiq-program.test.mjs`).
 
 - **Off unless you switch it on**, with a tick that says your company allows it.
-- **Only with the model on your computer.** It cannot be on together with ChatGPT or
-  Claude: company information is never sent to a cloud AI service. Choosing one switches
-  Work IQ off. LM Studio must be on the same computer as CanUEven: `LLM_URL` has to use
+- **Only with the model on your computer.** It cannot be on together with ChatGPT,
+  Claude or GitHub Copilot: company information is never sent to a cloud AI service. Choosing
+  one switches Work IQ off. LM Studio must be on the same computer as CanUEven: `LLM_URL` has to use
   `localhost` or an address such as 127.0.0.1, not a name that only looks like one.
 - **No speech service on the internet.** What you say is turned into text on this computer or in
-  your own network. With a speech address on the internet (`STT_URL`), Work IQ cannot be on.
+  your own network. With a speech address on the internet (`STT_URL`), Work IQ cannot be on: if both
+  are set, CanUEven does not start, and says why.
 - **Read-only.** The model is offered one tool, `ask`. The Work IQ tools that create,
   change, delete or send cannot be put on the list, under any of the names Microsoft
   gives them (`create_entity`, `update_entity`, `delete_entity`, `do_action`, `create`,
@@ -259,6 +274,9 @@ and `bridge/server.mjs`) and has an automated test (most of them in `bridge/test
   after the idle time, and when Work IQ or the model is changed in Settings. While Work IQ is on,
   "keep that" does not save an answer, and flash cards made on the glasses are not saved. Your
   own words after "remember that ..." still can be.
+- **No drafts.** While Work IQ is on, CanUEven writes no message drafts ("Write a reply to Priya")
+  and puts no answer on your computer; your own words ("Put on my computer: ...") still go. Switch
+  Work IQ off in **Settings** and both are back.
 - **Apps the AI builds never use it.** While it is on, only a model on this computer builds apps.
   An app made or changed in that time never goes to a cloud service, also not after you switch
   Work IQ off.
@@ -280,7 +298,10 @@ With Microsoft's program, also:
   time limit, the program is told to drop it, so that it does not go on working (and
   billing) for nobody.
 - **The licence terms are never accepted for you.** The program has a tool for
-  accepting them. It is never offered to the model, and CanUEven refuses to pass it on.
+  accepting them. It is never offered to the model, and CanUEven refuses to pass it on. It is used
+  once, when you press **I accept Microsoft's terms** in Settings.
+- **The sign-in is Microsoft's.** CanUEven opens it when you press **Sign in to Microsoft**, does not
+  read what the program prints, and never asks for a password.
 - **The Settings screen cannot change which program is started.** That is fixed to
   Microsoft's documented command unless `WORK_IQ_CMD` is set by hand in `bridge/.env`.
 - **CanUEven's own keys are not handed to the program.**
@@ -333,12 +354,18 @@ These go in `bridge/.env`. The Settings screen writes the first three.
 
 Microsoft's Work IQ program:
 
+- **The three buttons in Settings: with a stand-in only.** Nobody has pressed them with the real
+  program. Its tool list was read, and names a tool for accepting the terms that an app may call after
+  the person's yes. Not known until somebody tries on a company computer: whether the program takes the
+  yes that way, whether the sign-in window opens and is remembered on Windows, a Mac and Linux, and how
+  it words a refusal. CanUEven recognises refusals by the wording on Microsoft's pages and in reports,
+  and says so when it does not know one.
 - **The real program** (`@microsoft/workiq` 1.0.1), on a computer that was not signed in
   to Microsoft. CanUEven started it, both directly and with the documented `npx`
   command, listed its tools (`accept_eula`, `ask`, `list_agents`) and offered the model
   `ask` only, with only a question to fill in. The licence terms had not been accepted,
   so the program refused the look-up. Switching Work IQ on in Settings failed within
-  seconds with the line to run, nothing was saved, and the program was stopped again.
+  seconds with what to do, nothing was saved, and the program was stopped again.
   CanUEven refused to call `accept_eula`, and the terms were left unaccepted.
 - **A real model, a real bridge, and a stand-in for the program.** The stand-in repeats
   the real program's start-up answer, tool list and licence refusal, and returns made-up

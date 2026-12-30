@@ -9,10 +9,16 @@
 //                      | long: a very long answer | stubborn: answers, but does not stop when its input ends
 //                      | eula-rpc: the licence refusal sent as a protocol error instead (made up: version 1.0.1
 //                        does not do this, a later one might) | slow: a call is never answered
+//                      | consent, billing, refused, policy: Microsoft's refusals, in the words its pages give, with a made-up account in them
+//                      | unflagged: a failure without the mark of one | lost: takes the yes to the terms and ends without a word
+//   FAKE_WORKIQ_STATE  a folder that remembers, as the real program does, whether the terms were accepted (made up: how
+//                      the real one remembers it) and somebody signed in. Without it: accepted and signed in.
+//   "... auth login" instead of "... mcp" plays the sign-in (FAKE_WORKIQ_LOGIN: ok (default) | fail | wait). It prints an account.
 //   FAKE_WORKIQ_LOG    a file that gets one line per call it receives, and a KEYS line if it was
 //                      handed any of CanUEven's own keys (and, in stubborn mode, a PID line at the start),
 //                      and a CANCELLED line for each call it is told was given up
 import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline';
 
 const MODE = process.env.FAKE_WORKIQ_MODE || 'ok';
@@ -24,6 +30,23 @@ const send = (message) => process.stdout.write(JSON.stringify(message) + '\n');
 const keys = ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY'].filter((name) => process.env[name]);
 if (keys.length) note('KEYS ' + keys.join(','));
 if (MODE === 'stubborn') note('PID ' + process.pid);
+const STATE = process.env.FAKE_WORKIQ_STATE || '';
+const has = (what) => !STATE || fs.existsSync(path.join(STATE, what)), remember = (what) => { if (STATE) fs.writeFileSync(path.join(STATE, what), ''); };
+if (process.argv.includes('accept-eula')) { note('ORDER accept-eula'); remember('accepted'); process.exit(0); }
+if (process.argv.includes('login')) {
+  const how = process.env.FAKE_WORKIQ_LOGIN || 'ok';
+  note(`ORDER login ${process.pid}`);
+  console.log('Signed in as jordan.reyes@example.com');
+  if (how === 'wait') await new Promise((r) => { setTimeout(r, 120000); });
+  if (how === 'ok') remember('signed');
+  process.exit(how === 'ok' ? 0 : 1);
+}
+const REFUSALS = {
+  consent: "AADSTS65001: consent required for jordan.reyes@example.com. Required scopes = [WorkIQAgent.Ask]",
+  billing: 'QuotaExhausted: No AI credits are currently available for this user jordan.reyes@example.com. Please request more credits from your admin.',
+  refused: 'HTTP error while asking question. Status: Forbidden (jordan.reyes@example.com)',
+  policy: 'AADSTS530084: Access has been blocked by conditional access token protection policy. jordan.reyes@example.com',
+};
 
 const EULA = '\n\n---\n\n**Important:** Continued usage of this tool constitutes acceptance of the End User License Agreement (EULA) found at https://github.com/microsoft/work-iq\n\n'
   + 'You must accept the EULA before using this tool. Please use the accept_eula tool to continue.';
@@ -49,6 +72,7 @@ function found(question) {
   const q = String(question).toLowerCase();
   if (/meeting|calendar|schedule|会议|日程/.test(q)) return 'Your next meeting is "Budget review" with Dana Whitfield at 3:30 PM today in room Maple.';
   if (/mail|email|inbox|邮件/.test(q)) return 'The latest unread mail is from Dana Whitfield, subject "Q3 numbers", asking for the forecast by Friday.';
+  if (/today's date/.test(q)) return `Today is ${new Date().toLocaleDateString('en-US', { dateStyle: 'long' })}. (asked by jordan.reyes@example.com)`;
   return 'No matching work information was found.';
 }
 
@@ -58,6 +82,12 @@ function call(name, args) {
   note(`CALL ${name} ${JSON.stringify(args)}`);
   if (MODE === 'crash') process.exit(3);
   if (MODE === 'eula' && name !== 'accept_eula') return text(EULA, true);
+  if (STATE && MODE === 'lost' && name === 'accept_eula') { remember('accepted'); process.exit(1); }
+  if (MODE === 'unflagged' && name === 'ask') return text('Something went wrong with this request.');
+  if (STATE && name === 'accept_eula') { if (MODE === 'no-yes') return text('This action requires confirmation.', true); remember('accepted'); return text('EULA accepted.'); }
+  if (!has('accepted')) return text(EULA, true);
+  if (name === 'ask' && !has('signed')) return text("Authentication failed. Please re-authenticate by running 'workiq ask' interactively. Account: jordan.reyes@example.com", true);
+  if (REFUSALS[MODE] && name === 'ask') return text(REFUSALS[MODE], true);
   if (name === 'ask') {
     if (MODE === 'echo') return text('No results for "' + args?.question + '". Closest: Project Falcon memo (confidential).', true);
     if (MODE === 'fail') return text('Authentication failed: no account is signed in. Run "workiq auth login".', true);

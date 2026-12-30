@@ -208,7 +208,7 @@ export default {
       const own = among.filter((t) => !t.at && !t.remind);
       if (times) return among.filter((t) => t.at && times.includes(clockOf(t)));
       if (order) return (reminder ? among.filter((t) => t.at || t.remind) : own.length ? own : among).slice(order - 1, order);
-      if (length) return among.filter((t) => t.seconds === length);
+      if (length) return (timer && own.length ? own : among).filter((t) => t.seconds === length);
       const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), wanted = plain(name ?? '');
       if (!wanted) return timer && own.length ? own : among;
       const exact = among.filter((t) => plain(t.label) === wanted);
@@ -320,9 +320,19 @@ export default {
           Object.assign(it, { at: true, from: now(), end: meantAt(tool.at, tool.seconds, tool.clock), seconds: tool.seconds, pausedAt: 0, rang: 0 });
           return show(it);
         }
-        // a name said to "Which one should stop?" (talk/timer.mjs): as a tap on that line
+        // a name, a length or a row said to "Which one should stop?" (talk/timer.mjs): as a tap on that line; all: those it asks about
         if (tool.do === 'chosen') {
-          const its = view.pick ? meant(tool, view.among ? timers.filter((each) => view.among.includes(each.id)) : timers) : [];
+          const among = view.among ? timers.filter((each) => view.among.includes(each.id)) : timers;
+          if (view.pick && tool.all) {
+            const { pick, seconds } = view;
+            changes(pick, among, seconds);
+            if (pick !== 'stop') { for (const each of among) DO[pick]?.(each, seconds); return showAll(); }
+            timers = timers.filter((each) => !among.includes(each));
+            return timers.length && !timers.every(reminder) ? showAll() : tell(timers.length ? t.allOffKept : t.allOff);
+          }
+          // the row as it stands there; with a reminder between them, "the second one" does not say which, and the list asks on
+          const row = (some) => some.at(tool.order < 0 ? tool.order : tool.order - 1), rows = sorted();
+          const its = !view.pick ? [] : tool.order ? rows.filter((x) => x === row(rows) && x === row(rows.filter((each) => among.includes(each)))) : meant(tool, among);
           if (its.length !== 1) return view.pick ? open() : showAll();
           const { pick, seconds } = view;
           view = { at: its[0].id, one: true };

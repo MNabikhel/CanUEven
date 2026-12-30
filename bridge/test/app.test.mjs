@@ -771,9 +771,9 @@ test('glasses: a list that is closed while the model is not ready goes back to a
   const r = await runPage({ healthBroken: true, tool: { kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'], lang: 'en' }, steps: async (page) => {
     await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
     await askText('make a shopping list'); await page.until('the list', () => page.drawn().at(-1).includes('Milk')); await page.wait(450);
-    page.doubleTap(); await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
+    page.doubleTap(); await page.until('the first screen, with the list', () => page.drawn().at(-1) === 'Shopping: 2 left\n\nThe AI is not ready. CanUEven on the computer says why.');
   } });
-  assert.ok(!drawn(r).some((t) => /AI ready/.test(t))); assert.match(r.elements.st.textContent, /LM Studio is not running\./); assert.doesNotMatch(r.elements.lens.textContent, /ready\./);
+  assert.ok(!drawn(r).some((t) => /AI ready/.test(t))); assert.match(r.elements.st.textContent, /LM Studio is not running\./); assert.doesNotMatch(r.elements.lens.textContent, /AI ready/);
 });
 test('glasses: only a double tap on the first screen asks the system to close the app; over the microphone it cancels, straight back to the first screen', async () => {
   const r = await runPage({
@@ -2315,13 +2315,14 @@ test('listening along: with the standard speech model no sound leaves the page b
   assert.deepEqual(r.fetches.filter((f) => /^(hear|ask-audio)/.test(f.route)).map((f) => f.body), [[]], 'asked once, without any sound');
 });
 
-test('tools: a timer that rings takes the display from captions, which are off and say why afterwards', async () => {
+test('tools: a timer that is up while captions run leaves the microphone and its sign on, and rings when they are closed', async () => {
   const r = await withCaptions(async (page) => {
     const says = (part) => page.until(part, () => document.getElementById('lens').textContent.includes(part));     // the timer is a picture on the glasses
     const captions = page.opts.tool; page.opts.tool = { kind: 'timer', do: 'start', seconds: 2, label: '', lang: 'en' }; window.askText('timer'); await says('Tap: pause');
     page.opts.tool = captions; window.askText('start captions'); await page.shows('Tap: start'); page.tap(); await page.shows('MIC ON');
-    await says("Time's up"); await new Promise((done) => setTimeout(done, 700));      // a person takes a moment to see the ring
-    page.tap(); await page.shows('A timer rang');
+    for (const end = Date.now() + 4000; Date.now() < end && !/Time is up/.test(page.drawn().at(-1));) { page.audio(new Array(3200).fill(0)); await page.wait(100); }
+    if (!/^● MIC ON {3}Time is up: /.test(page.drawn().at(-1))) throw new Error(page.drawn().at(-1));
+    page.doubleTap(); await says("Time's up");
   });
   assert.deepEqual(mic(r), [true, false]);
 });
@@ -2439,6 +2440,117 @@ test('glasses: "not ready" is taken away also when the 30-second sign of life is
   } });
   assert.match(drawn(r).at(-1), /Local AI ready/);
   assert.equal(drawn(r).filter((s) => s.startsWith('Not ready')).length, 1, 'drawn once, not with every check');
+});
+
+test('after a look at the computer that failed, a question still names the AI the page shows', async () => {
+  const r = await runPage({ beatMs: 60000, recheckMs: 50, health: [{ notRunning: true }, { down: true }], steps: async (page) => {
+    await page.until('a look that failed', () => page.sent('health') > 2); await window.askText('hello');
+  } });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-text')).map((f) => f.shown), ['here']);
+});
+
+test('the page says who answers as soon as the computer has news', async () => {
+  const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+  const r = await runPage({ beatMs: 60000, recheckMs: 60000, health: [{}, cloud], sent: { settings: true }, steps: async (page) => {
+    await page.until('the cloud is named', () => document.title === 'CanUEven (cloud AI)');
+    await window.askText('hello');
+  } });
+  assert.match(r.elements.cloud.textContent, /go to OpenAI/);
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-text')).map((f) => f.shown), ['OpenAI']);
+});
+
+test('glasses: the name changes in the middle of a question: it goes out under the name it was begun with, the next one under the new', async () => {
+  const r = await runPage({ beatMs: 400, recheckMs: 400, health: [{}], steps: async (page) => {
+    const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+    await page.until('ready', () => /ready/.test(page.last())); page.tap(); await page.until('listening', () => /Listening/.test(page.last()));
+    page.opts.health = [cloud]; await page.until('the cloud is named', () => document.title === 'CanUEven (cloud AI)');
+    page.audio([1, 2, 3]); page.tap(); await page.until('sent', () => page.asked().length);
+    const looks = page.sent('health'); await page.until('a look after it', () => page.sent('health') > looks + 1); await window.askText('hello');
+  } });
+  assert.deepEqual(r.fetches.filter((f) => /^ask-/.test(f.route)).map((f) => f.shown), ['here', 'OpenAI']);
+});
+
+test('glasses: a first screen that still names the AI from before: a tap shows the right one first, and only the next tap listens', async () => {
+  await runPage({ beatMs: 400, recheckMs: 400, health: [{}], steps: async (page) => {
+    const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+    await page.until('ready', () => page.last().startsWith('Local AI ready.'));
+    page.doubleTap(); await page.wait(200);                       // "leave?", and the person stays: nothing is drawn until they touch
+    page.opts.health = [cloud]; await page.until('the cloud is named on the phone', () => document.title === 'CanUEven (cloud AI)');
+    if (!page.last().startsWith('Local AI ready.')) throw new Error('drawn over the question: ' + page.last());
+    page.tap(); await page.until('the cloud is named on the glasses', () => page.last().startsWith('Cloud AI ready.'));
+    await page.wait(1400); if (page.drawn().some((t) => t.startsWith('Listening'))) throw new Error('the first tap listened');
+    page.tap(); await page.until('listening', () => page.last().startsWith('Listening'));
+  } });
+});
+
+test('another AI chosen in the middle of a turn: what was begun goes out under the name it was begun with, also in a second request; the next one under the new', async () => {
+  const say = (more, name) => ({ say: { ok: true, llm: { ok: true, model: 'far', ...(name ? { cloud: true, provider: name } : {}) }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false }, ...more } });
+  const HELP = { kind: 'touch', do: 'help', lang: 'en', groups: [{ id: 'apps', icon: 'spark', title: 'Your apps', about: 'a', items: [{ say: 'Show my apps', about: 'b' }, { say: 'Make me an app that ...', start: 'Make me an app that ...', like: 'counts my push-ups', about: 'c' }] }] };
+  const speak = `page.tap(); await page.until('listening', () => /^Listening/.test(page.last())); page.audio([1, 2, 3, 4]); if (page.opts.hear) await page.until('the words', () => /why/.test(page.last())); page.opts.askDelayMs = 1200; page.tap();`;
+  const switched = `page.opts.health = [page.opts.far]; await page.until('the cloud is named', () => document.title === 'CanUEven (cloud AI)');`, ends = `await page.until('the end', () => !document.getElementById('s').disabled); page.opts.askDelayMs = 0; await window.askText('and now');`;
+  for (const [way, more, steps, want] of [
+    // the end of a sentence of Help is heard first, and then asked
+    ['help', { tool: HELP, do: { 'touch-hear': { heard: 'counts my push-ups' } } }, `await askText('help'); await page.until('help', () => page.last().includes('> Your apps')); await page.wait(50); page.tap(); await page.until('the group', () => page.last().includes('> Show my apps')); page.swipeDown();
+      await page.until('the line', () => page.last().includes('> Make me an app')); page.opts.tool = null; ${speak} await page.until('it is being heard', () => page.sent('touch-hear')); ${switched} ${ends}`, ['here', 'here', 'here', 'OpenAI']],
+    // the computer lost the pieces it had of the recording (saving the settings does that), and wants all of it
+    ['resend', { again: true, hear: [{ text: 'why', done: false }] }, `${speak} await page.until('sent', () => page.asked().length); ${switched} ${ends}`, ['here', 'here', 'OpenAI']],
+    // typed after a time with Work IQ: the page looks first which AI answers
+    ['typed', { near: say({ workIqAt: 1 }) }, `page.opts.health = [page.opts.far]; document.getElementById('q').value = 'why is the sky blue'; await document.getElementById('s').onclick(); ${ends}`, ['here', 'OpenAI']],
+  ]) {
+    const near = more.near ?? say({}), r = await runPage({ beatMs: way === 'typed' ? 60000 : 150, recheckMs: 60000, health: [near], far: say(near.say.workIqAt ? { workIqAt: 1 } : {}, 'OpenAI'), ...more, steps: `async (page) => { await page.until('ready', () => /ready/.test(page.last())); ${steps} }` });
+    assert.equal(r.failed, null, way);
+    assert.deepEqual(r.fetches.filter((f) => /^(?:ask-|do\/touch-hear)/.test(f.route)).map((f) => f.shown), want, way);
+  }
+});
+
+test('glasses that still say "Local AI ready.": a tap or a hold sends nothing to the company chosen since; they name it first', async () => {
+  const far = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+  const chosen = `page.opts.health = [page.opts.far]; await page.until('the cloud is named on the phone', () => document.title === 'CanUEven (cloud AI)');`;
+  for (const [way, before, meant] of [
+    ['the glasses asked "leave?", and draw nothing meanwhile', 'page.doubleTap(); await page.wait(50);', 'await page.wait(1500);'],
+    ['a tap before the first screen is drawn again', '', ''],
+    ['the new screen is still on its way to the glasses', `const slow = Promise.withResolvers?.() ?? (() => { const o = {}; o.promise = new Promise((r) => { o.resolve = r; }); return o; })(); page.draw = async (text) => { if (/Cloud AI/.test(text)) await slow.promise; return true; };`, `await page.until('being drawn', () => document.getElementById('lens').textContent.includes('Cloud AI ready.')); await page.wait(1500); page.after9 = slow.resolve;`],
+  ]) for (const touch of ['tap', 'hold']) {
+    const r = await runPage({ beatMs: 150, recheckMs: 60000, lateTaps: true, health: [{}], far, steps: `async (page) => { const lens = () => document.getElementById('lens').textContent; await page.until('ready', () => /Local AI ready/.test(lens())); await page.wait(50);
+      ${before} ${chosen} ${meant} page.${touch}(); await page.wait(300); if (page.calls('audioControl').some((c) => c.data.isOpen)) throw new Error('the microphone went on: ${way.replaceAll('"', '')}, ${touch}'); ${touch === 'hold' ? 'page.letGo();' : ''} page.after9?.();
+      await page.until('the glasses name it', () => lens().includes('Cloud AI ready.')); await page.wait(1400); page.tap(); await page.until('listening', () => /^Listening/.test(lens())); page.audio([1, 2, 3]); page.tap(); await page.until('sent', () => page.asked().length); }` });
+    assert.equal(r.failed, null, `${way}, ${touch}`); assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.shown), ['OpenAI'], way);
+  }
+});
+
+test('glasses that lost the screen with the new name once: soon after they have it, a tap listens', async () => {
+  const far = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+  await runPage({ beatMs: 150, recheckMs: 60000, lateTaps: true, health: [{}], far, steps: async (page) => {
+    const lens = () => document.getElementById('lens').textContent; let lost = 0, there = 0;
+    await page.until('ready', () => /Local AI ready/.test(lens())); await page.wait(50);
+    page.draw = async (text) => { if (!/Cloud AI/.test(text)) return true; if (!lost++) return false; there ||= performance.now(); return true; };
+    page.opts.health = [page.opts.far];
+    await page.until('the glasses have it', () => there); page.tap(); await page.wait(200);
+    if (/^Listening/.test(lens())) throw new Error('that tap was meant for the screen before');
+    await page.wait(1300); page.tap(); await page.until('listening', () => /^Listening/.test(lens()));
+    if (performance.now() - there > 3000) throw new Error('the glasses did nothing for ' + (performance.now() - there) + ' ms');
+  } });
+});
+
+test('glasses: a company, then this computer, then that company again while somebody speaks: what the page calls local goes to no company', async () => {
+  const say = (name) => ({ say: { ok: true, llm: { ok: true, model: 'any', ...(name ? { cloud: true, provider: name } : {}) }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } });
+  const r = await runPage({ beatMs: 150, recheckMs: 60000, health: [say('OpenAI')], near: say(), steps: async (page) => {
+    await page.until('ready', () => /Cloud AI ready/.test(page.last())); page.tap(); await page.until('listening', () => /^Listening/.test(page.last()));
+    page.opts.health = [page.opts.near]; await page.until('the page says local', () => document.title === 'CanUEven (local AI)');
+    page.audio([1, 2, 3]); page.tap(); await page.until('sent', () => page.asked().length);
+  } });
+  // the computer sends what comes with "here" to no company (server.mjs, cameInWith)
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.shown), ['here']);
+});
+
+test('glasses: another AI chosen while somebody speaks: the words go out as said to the one the page named', async () => {
+  const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+  const r = await runPage({ beatMs: 60000, recheckMs: 60000, health: [{}, cloud], sent: {}, steps: async (page) => {
+    await page.until('ready', () => /ready/.test(page.last())); page.tap(); await page.until('listening', () => /Listening/.test(page.last()));
+    page.opts.sent = { settings: true }; await page.wait(1500); page.audio([1, 2, 3]); page.tap();
+    await page.until('sent', () => page.asked().length); await page.until('the cloud is named after it', () => document.title === 'CanUEven (cloud AI)');
+  } });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.shown), ['here']);
 });
 
 test('glasses: a code that has ended is called old there too: when the page opens, after a tap, and on a page nobody touches', async () => {

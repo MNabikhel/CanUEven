@@ -4,8 +4,10 @@
 import * as OpenCC from 'opencc-js';
 import { TAIWAN } from '../glasses/traditional.js';
 
+// The table for Traditional characters is large: 0.1 s and about 40 MB. It is made here only, for all who need it, and the
+// first time somebody does.
 let turn = null;
-const convert = (text) => (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(text);
+export const convert = (text) => (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(text);
 const HAN = /[\u3400-\u9fff]/;
 
 /** A sentence, or what a function makes of its values: a Chinese value is set aside first. */

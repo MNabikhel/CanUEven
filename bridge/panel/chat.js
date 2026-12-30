@@ -169,7 +169,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     if (tool?.kind === 'list') {
       const list = screened.get(line.id)?.list;
       if (!screened.has(line.id)) return { ...line, text: t('listGone') };
-      return list ? { ...line, text: [list.title, ...list.items.map((i) => `${i.done ? '✓' : '•'} ${i.text}`), t('listStays')].filter(Boolean).join('\n') } : line;
+      return list ? { ...line, text: [list.title, t('listStays'), ...list.items.map((i) => `${i.done ? '✓' : '•'} ${i.text}`)].filter(Boolean).join('\n') } : line;
     }
     // reloaded, or another window: a timer that was typed lives only in the page it was set in
     if (one && tool.until && !screened.has(line.id)) return Date.now() < tool.until ? { ...line, text: t('timerGone') } : line;
@@ -544,7 +544,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function starts() {
     if (busy || find(current) || (at()?.screen ?? '') !== 'home' || !chat || trying()) return [];       // three others stand there then (try-first.js)
     const { ai, step } = chat.state ?? {};
-    const keys = ai === 'none' ? ['lm', 'leave', 'company'] : step === 'connect' ? ['scan', 'leave', 'company'] : ['can', 'mandarin', 'pushups'];
+    const keys = ai === 'none' ? ['lm', 'leave', 'company'] : step === 'connect' ? ['scan', 'leave', 'company'] : ['can', language() !== 'en' ? 'mandarin' : chat.state?.calendar ? 'today' : 'calendar', 'pushups'];
     const list = make('ul', 'chat-starts');
     list.append(...keys.map((key) => { const li = make('li'); li.append(button('', t(key), () => say(t(key)))); return li; }));
     return [list];
@@ -655,8 +655,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     did,
     change,
     look,
-    /** A sentence was pressed on the page: the answer to the one before no longer stands here. */
-    rest() { if (busy || whole || !find(current)) return; current = null; draw(); },
+    /** A sentence was pressed on the page: the answer to the one before no longer stands here. words: only one without a button of its own. */
+    rest(words = false) { const line = find(current); if (busy || whole || !line || (words && (line.choose || line.next || line.send || line.back || line.tool))) return; current = null; draw(); },
     settled(id) { settle(id); draw(); },
     /** One line for what rings or came. The page has it read out itself, but not from behind the open conversation. */
     news(now) {

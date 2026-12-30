@@ -40,6 +40,10 @@ export function pageScript() {
   src = replaceOnce(src, 'const BEAT_MS = 30000', 'const BEAT_MS = globalThis.testBeatMs');
   // how long "No connection" stays at least
   src = replaceOnce(src, 'READ_MS = 4000;', 'READ_MS = globalThis.testReadMs;');
+  // how often the page looks whether the computer is there while an answer is waited for, and how long it waits for that
+  src = replaceOnce(src, 'const THERE_MS = 15000, LOOK_MS = 3000;', 'const THERE_MS = globalThis.testThereMs, LOOK_MS = globalThis.testLookMs;');
+  // and how long it waits to hear how the computer is
+  src = replaceOnce(src, "call('health', {}, 60000)", "call('health', {}, globalThis.testHealthMs)");
   // how long a tap counts as meant for the screen before: only the scenarios about such a tap (lateTaps)
   // run with the real times, in the others the person taps as soon as a screen is there
   src = replaceOnce(src, 'const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000', 'const [LATE_MS, LATE_LONG_MS, LATE_MOST_MS] = globalThis.testLateMs');
@@ -48,7 +52,8 @@ export function pageScript() {
   askLimits = [...src.matchAll(limits)].map((m) => Number(m[2]));
   assert.equal(askLimits.length, 2, 'app.html should have call() and callAsk() with a time limit: update test/page.mjs');
   src = src.replace(limits, '$1globalThis.testAskMs)');
-  return src;
+  // its first line of all, once its parts are loaded, starts the clock of the scenario (RUNNER)
+  return replaceOnce(src, "const $ = (id) => document.getElementById(id);\n", "globalThis.pageStarts?.();\nconst $ = (id) => document.getElementById(id);\n");
 }
 
 /** What stood on the display after each change of its middle text: "Q: <top line>\n\n<text>" for an
@@ -70,7 +75,32 @@ export const STARTING_LM = 'LM Studio is starting its server on the computer. Th
 // The stand-in for the phone: a page with the few elements app.html uses, the Even app's
 // side of the SDK's bridge (window.flutter_inappwebview), and the computer's answers (fetch).
 const RUNNER = String.raw`
+import http from 'node:http';
 const opts = JSON.parse(process.argv[2]);
+// The clock of this process is one that nobody has to wait for. The page, the SDK and the steps all read it and set
+// their timers on it, and it goes on to the next timer as soon as everything that can happen now has happened. So ten
+// seconds on the phone take no time here, and a slow computer changes nothing. It starts with the page's own first line
+// (pageStarts), because loading the page's files is the one thing here that takes real time. With a real bridge
+// (opts.computer) the answers take real time too, and the clock is the real one.
+if (!opts.computer) {
+  const timers = new Map(), dayAt = Date.now() - 200, RealDate = Date, soon = setImmediate;
+  let now = 200, last = 0, going = false;                  // a page is a moment old when its first line runs
+  const set = (f, ms, args, again) => { const every = Math.max(1, Math.trunc(ms) || 0); timers.set(++last, { f, args, every: again ? every : 0, at: now + every }); return last; };
+  const clear = (id) => { timers.delete(id); };
+  Object.assign(globalThis, { setTimeout: (f, ms, ...args) => set(f, ms, args, false), setInterval: (f, ms, ...args) => set(f, ms, args, true), clearTimeout: clear, clearInterval: clear });
+  performance.now = () => now;
+  globalThis.Date = class Date extends RealDate { constructor(...a) { if (a.length) super(...a); else super(globalThis.Date.now()); } static now() { return Math.floor(dayAt + now); } };
+  AbortSignal.timeout = (ms) => { const c = new AbortController(); set(() => c.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')), ms, [], false); return c.signal; };
+  const next = () => {
+    let first = null;
+    for (const [id, t] of timers) if (!first || t.at < first[1].at) first = [id, t];   // of two at the same moment the older one
+    if (first) { const [id, t] = first; now = Math.max(now, t.at); timers.delete(id); if (t.every) timers.set(id, Object.assign(t, { at: now + t.every })); t.f(...t.args); }
+    settle();
+  };
+  // three rounds of the event loop: answers, streams and promises that hang together are through by then
+  const settle = () => soon(() => soon(() => soon(next)));
+  globalThis.pageStarts = () => { if (!going) { going = true; settle(); } };
+}
 const nativeSetTimeout = setTimeout;                       // before the SDK replaces it
 const STARTING_LM = ${JSON.stringify(STARTING_LM)};
 ${screens}
@@ -93,6 +123,9 @@ globalThis.testDrawMs = opts.drawMs ?? 3000;
 globalThis.testGiveUp = opts.giveUp ?? 40;
 globalThis.testBeatMs = opts.beatMs ?? 30000;
 globalThis.testReadMs = opts.readMs ?? 4000;
+globalThis.testThereMs = opts.thereMs ?? 15000;
+globalThis.testLookMs = opts.lookMs ?? 3000;
+globalThis.testHealthMs = opts.healthMs ?? 60000;
 globalThis.testLateMs = opts.lateTaps ? [400, 1200, 10000] : [0, 0, 0];
 globalThis.location = { hostname: opts.host ?? '192.168.1.20' };
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
@@ -175,14 +208,24 @@ if (opts.phoneLang) Object.defineProperty(globalThis, 'navigator', { configurabl
 if (opts.evenApp && opts.evenAppLateMs) nativeSetTimeout(() => { window.flutter_inappwebview = evenAppSide; }, opts.evenAppLateMs);
 else if (opts.evenApp) window.flutter_inappwebview = evenAppSide;
 const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+// the real way to a computer (opts.computer), as fetch is; from a phone unless a step says otherwise. Not Node's own fetch: it cannot do with the SDK's setTimeout
+globalThis.reach = (route, { method = 'GET', headers = {}, body, signal, from = '192.168.1.20' } = {}) => new Promise((yes, no) => {
+  const to = new URL(route, opts.computer), r = http.request(to, { method, signal, headers: { ...headers, Host: from + ':' + to.port } }, (res) => {
+    const parts = []; res.on('data', (c) => parts.push(c)).on('error', no).on('end', () => yes(new Response(Buffer.concat(parts), { status: res.statusCode, headers: { 'content-type': res.headers['content-type'] ?? '' } })));
+  });
+  r.on('error', no).end(body);
+});
 globalThis.fetch = async (route, init = {}) => {
   route = String(route);
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
-  record.fetches.push({ route, method: init.method || 'GET', body });
+  record.fetches.push({ route, method: init.method || 'GET', body, shown: init.headers?.['X-CanUEven-Shown'] });
+  // (computer: the address of a real bridge, with its key: that answers then, and nothing here does. A step can hold an answer back: page.after(route))
+  if (opts.computer) { const r = await reach(route, init); await page.after?.(route); return r; }
   if (route === 'health') {
-    // (health: what becomes of each check in order, the last one stays: { after } ms, then { down }, { oldCode }, { notRunning } or ready)
+    // (health: what becomes of each check in order, the last one stays: { silent }, nothing comes; { after } ms, then { down }, { oldCode }, { notRunning } or ready)
     if (opts.health) {
       const h = opts.health[Math.min(record.fetches.filter((f) => f.route === 'health').length, opts.health.length) - 1];
+      if (h.silent) return new Promise((_, no) => { init.signal.addEventListener('abort', () => no(init.signal.reason)); });
       if (h.after) await wait(h.after);
       if (h.down) throw new TypeError('Failed to fetch');
       if (h.oldCode) return new Response('not found', { status: 404 });
@@ -228,8 +271,13 @@ globalThis.fetch = async (route, init = {}) => {
     }), { headers: { 'content-type': 'application/x-ndjson' } });
   }
   if (route === 'reset') return json({ ok: true });
+  // the page's sign of life: the program answers it at once, also while an answer takes long; gone: 'silent', nothing comes back
+  if (route === 'do/seen' && opts.gone === 'silent') return new Promise((_, no) => { init.signal?.addEventListener('abort', () => no(init.signal.reason)); });
+  if (route === 'do/seen' && opts.gone !== 'refuse') { if (opts.seenDelayMs) await wait(opts.seenDelayMs); return json({}); }
+  if (route === 'do/seen') throw new TypeError('Failed to fetch');
   if (opts.sent && route.startsWith('do/stage-wait')) return json(opts.sent);      // something sent from the computer waits
-  if (opts.askDelayMs) await wait(opts.askDelayMs);
+  // the answer takes a while; a question that is called off meanwhile ends at once, as a real one does
+  if (opts.askDelayMs) await Promise.race([wait(opts.askDelayMs), new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError'))))]);
   if (opts.ask) {
     const aborted = () => new DOMException('This operation was aborted', 'AbortError');
     // the computer can't be reached at all: fetch fails at once

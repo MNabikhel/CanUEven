@@ -41,6 +41,7 @@ const files = http.createServer((req, res) => {
   if (way === 'other') return res.end('x'.repeat(f.bytes));
   if (way === 'cut') { res.writeHead(200, { 'Content-Length': f.bytes }); res.write(f.text.slice(0, 5)); return setTimeout(() => res.destroy(), 30); }
   if (way === 'stalls') { res.writeHead(200); res.write(f.text.slice(0, 5)); return; }
+  if (way === 'silent') { files.begin = () => { res.writeHead(200); res.write(f.text.slice(0, 5)); files.held.push(() => res.end(f.text.slice(5))); }; return; }
   if (way === 'held') return files.held.push(() => res.end(f.text));   // until the check lets go: a busy computer changes nothing
   res.end(f.text);
 });
@@ -115,7 +116,7 @@ test('a long recording is cut where it is quietest and read in parts, and a look
   assert.deepEqual(read.map(Math.round), [8, 5, 12], 'the first part was read once');
 });
 
-const PIECES = ['<blk>', '<|en|>', '<|zh|>', '<|Speech|>', '<|nospeech|>', '<|withitn|>', '.', ',', '▁call', '▁pre', '▁pri', 'ya', 'a', '▁to', '▁day', '▁a', '乔', '桥', '布', '斯', '▁december', '4', '1982', '▁p', 'r', 'i', 'y', "'", 's'];
+const PIECES = ['<blk>', '<|en|>', '<|zh|>', '<|Speech|>', '<|nospeech|>', '<|withitn|>', '.', ',', '▁call', '▁pre', '▁pri', 'ya', 'a', '▁to', '▁day', '▁a', '乔', '桥', '布', '斯', '▁december', '4', '1982', 'O', 'ff', 'off', 'D', 'own', 'down', '▁off', '▁p', 'r', 'i', 'y', "'", 's'];
 const vocab = readVocab(PIECES.map((p, i) => `${p} ${i}`).join('\n'));
 /** What the model would answer: each moment is a piece, or { piece: score } for close calls. */
 function heard(...moments) {
@@ -136,6 +137,18 @@ test('the likeliest pieces become text: repeats once, pauses out, and the moment
   assert.deepEqual(readScores(heard(_, _, '.', _), vocab), { text: '.', until: 0 }, 'a full stop alone is not speech');
   const none = heard(_, _, '.'); none.best[2] = PIECES.indexOf('<|nospeech|>');
   assert.equal(readScores(none, vocab).text, '');
+});
+
+test('one word that can be written in several ways is not cut short or doubled: "off" is not "O.", "down" is not "downown"', () => {
+  const p = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.log(v)]));
+  // as the model answered people who said just this word: its belief is shared between "off" and "O" with "ff"
+  assert.equal(readScores(heard(_, p({ O: 0.55, off: 0.41 }), _, p({ [_]: 0.67, ff: 0.33 }), p({ [_]: 0.9, ff: 0.05 }), '.'), vocab).text, 'off.');
+  assert.equal(readScores(heard(_, p({ down: 0.54, D: 0.45 }), _, p({ own: 0.82, [_]: 0.18 }), _, '.'), vocab).text, 'Down.');
+  // a real word is put before one that is none, when both are nearly as likely; not when the other is clearly said
+  assert.equal(readScores(heard(_, 'off', _, p({ ff: 0.55, [_]: 0.45 }), _, '.'), vocab).text, 'off.');
+  assert.equal(readScores(heard(_, 'off', _, p({ ff: 0.8, [_]: 0.2 }), _, '.'), vocab).text, 'offff.');
+  // and what is clear stays as it was
+  assert.equal(readScores(heard(_, p({ O: 0.97, off: 0.02 }), _, p({ [_]: 0.97, ff: 0.02 }), '.'), vocab).text, 'O.');
 });
 
 test('My words: a name the model nearly heard is put in, one that was not said is not', () => {
@@ -614,7 +627,8 @@ test('bridge: the model is downloaded once; meanwhile the status says so, or the
   const h = (await fresh.call('GET', 'health')).json.stt;
   assert.deepEqual([h.ok, h.loading], [false, true]);
   assert.match(h.error, /Getting the speech model ready \(a one-time download of about 243 MB/);
-  assert.match((await fresh.call('POST', 'ask-audio', sound(1))).json.error, /^Getting the speech model ready/, 'told at once');
+  const told = (await fresh.call('POST', 'ask-audio', sound(1))).json;
+  assert.match(told.error, /^Getting the speech model ready/, 'told at once'); assert.equal(told.soon, true, 'marked as on its way, so that Home is not told of a failure');
   assert.deepEqual((await fresh.call('POST', `hear?id=${ID}&from=0`, sound(1))).json, { off: true }, 'nobody waits for a download while speaking');
   const o = (await older.call('GET', 'health')).json.stt;
   assert.equal(o.ok, true, JSON.stringify(o));
@@ -628,6 +642,58 @@ test('bridge: the model is downloaded once; meanwhile the status says so, or the
   assert.ok(older.looks().length >= 2, 'the new model heard it');
 });
 
+test('bridge: a network that said no is not asked again for a question, only when "Hears better" is chosen anew', async () => {
+  files.way = 'refused';
+  const [b, older] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true })]);
+  for (const x of [b, older]) for (let i = 0; i < 100 && !/NOT READY/.test(x.log); i++) await sleep(20);
+  const asked = files.asked.length;
+  for (let i = 0; i < 2; i++) assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /the download was refused .*Once it is allowed, press Try again in Settings, under Hearing\./);
+  assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  await b.call('POST', 'settings', { sendAfterPause: true });
+  assert.equal(files.asked.length, asked, 'neither a question nor another setting asks that network again');
+  files.way = '';
+  for (const betterHearing of [false, true]) await older.call('POST', 'settings', { betterHearing });
+  for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(older.log); i++) await sleep(50);
+  assert.equal((await older.call('GET', 'health')).json.stt.note, undefined, 'chosen anew, it is fetched');
+});
+test('bridge: "Set it up for me" switches it on, saves it and fetches it with one press, and "Try again" asks a network that said no once more', async () => {
+  const b = await bridge({ BETTER_HEARING: '' }, { model: false, whisper: true });
+  const better = async () => { const s = (await b.call('GET', 'settings')).json; return [s.betterHearing, s.better]; };
+  files.asked = [];
+  assert.deepEqual(await better(), [false, { name: 'SenseVoice Small', here: false }]);
+  await b.call('POST', 'settings', { chinese: 'traditional' });
+  assert.deepEqual(files.asked, [], 'nothing is fetched without the press');
+  files.way = 'refused';
+  const said = (await b.call('POST', 'settings', { setUpHearing: true })).json;
+  assert.deepEqual([said.betterHearing, said.chinese], [true, 'traditional'], 'the rest stays as it was');
+  assert.match(fs.readFileSync(path.join(b.dir, '.env'), 'utf8'), /^BETTER_HEARING=1$/m);
+  await ready(b, (stt) => stt.failed);
+  assert.equal(files.asked.length, 1);
+  assert.match((await b.call('GET', 'health')).json.stt.note, /refused .*press Try again in Settings, under Hearing/);
+  await b.call('POST', 'settings', { betterHearing: true });
+  assert.equal(files.asked.length, 1, 'an ordinary Save is no press');
+  files.way = '';
+  await b.call('POST', 'settings', { setUpHearing: true });
+  await ready(b, (stt) => stt.ok && !stt.note);
+  assert.equal((await b.call('GET', 'health')).json.stt.failed, undefined);
+  assert.deepEqual(await better(), [true, { name: 'SenseVoice Small', here: true }]);
+});
+test('bridge: after a download that failed a question is told why, not that it is on its way; what does arrive is said', async () => {
+  files.way = 'cut';
+  const b = await bridge({}, { model: false });
+  for (let i = 0; i < 100 && !/NOT READY/.test(b.log); i++) await sleep(20);
+  files.way = 'silent';                                                   // asked again, and nobody answers
+  const asked = files.asked.length;
+  assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /^The speech model \(about 243 MB\) is downloaded once from huggingface\.co, and that did not work/);
+  assert.equal(files.asked.length, asked + 1, 'the question did try again');
+  files.way = 'held';
+  files.begin();                                                          // now the first bytes come
+  for (let i = 0; i < 100 && !files.held.length; i++) await sleep(20);
+  assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /^Getting the speech model ready/);
+  files.letGo();
+  for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(b.log); i++) await sleep(50);
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+});
 test('bridge: a download that is refused is said in plain words, and a missing part too', async () => {
   files.way = 'refused';
   const [refused, older, missing] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true }), bridge({ FAKE_SPEECH_MISSING: '1' })]);

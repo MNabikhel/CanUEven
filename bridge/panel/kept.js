@@ -4,12 +4,13 @@ import { dayOf } from '../glasses/kept.js';
 import { pageLanguage } from '../glasses/language.js';
 import { make, askBeforeLeaving } from './rows.js';
 
+const LOOK_MS = 5000;                                                       // a note can be kept from the glasses while this is open
 const SEARCH_OVER = 5;                                                      // a short list is read at a glance
 
 export default {
   id: 'kept',
   name: 'Notes', about: 'Things you ask it to remember',
-  mount(box, { get, post, say, shown, count }) {
+  mount(box, { get, post, say, shown, count, every = LOOK_MS }) {
     let kept = null, find = '', editing = '', draft = '', asking = '', busy = false, began = '';   // asking: the id, or 'all', whose Delete waits for a yes
 
     const tick = make('input', { type: 'checkbox', id: 'kept-on' }), tickText = make('span');
@@ -28,7 +29,7 @@ export default {
     const note = make('p', { className: 'note', id: 'kept-note', hidden: true });
     const example = make('p', { className: 'small soft', textContent: 'Say "remember that I parked on level 3, row F" to the glasses. Later ask "where did I park?"' });
     // what to know before switching it on, with the tick in it
-    const care = make('div', { className: 'care' }, make('p', { textContent: 'What you ask it to remember is kept in a file on this computer.' }), make('p', { textContent: 'The glasses show the words first, and a tap keeps them. Anyone who can use your account on this computer can read what is kept, so do not keep passwords or card numbers. No AI model is shown what is kept.' }), make('label', { className: 'option' }, tick, tickText));
+    const care = make('div', { className: 'care' }, make('p', { textContent: 'What you ask it to remember, and reminders for another day, are kept in a file on this computer.' }), make('p', { textContent: 'The glasses show the words first, and a tap keeps them. Anyone who can use your account on this computer can read what is kept, so do not keep passwords or card numbers. No AI model is shown what is kept.' }), make('label', { className: 'option' }, tick, tickText));
     box.append(care, onHelp, example, safeRow, note, adder, searcher, list, none, all);
     /** Where the keyboard goes when what it was on is gone. */
     const rest = () => (!searcher.hidden ? search : !adder.hidden ? fresh : tick);
@@ -50,6 +51,14 @@ export default {
       try { kept = await get('kept'); } catch (e) { kept = null; tell(e.message, true); }
       draw();
     }
+    /** What was kept, changed or deleted elsewhere is shown too, but never under somebody's hands. */
+    async function lookAgain() {
+      const free = () => globalThis.document?.hidden === false && kept && !busy && !editing && !asking && box.getClientRects().length > 0 && ![list, all, searcher].some((e) => e.contains(document.activeElement));
+      if (!free()) return;
+      const got = await get('kept').catch(() => null);
+      if (got && free() && JSON.stringify(got) !== JSON.stringify(kept)) { kept = got; draw(); }
+    }
+    if (every) setInterval(lookAgain, every)?.unref?.();
     const button = (textContent, press, label) => { const b = make('button', { type: 'button', className: 'btn', textContent }); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', press); return b; };
     /** The keyboard goes on from the button that took the place of the one pressed. */
     const elsewhere = () => rest();                // of the three, one that is there

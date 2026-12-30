@@ -87,7 +87,7 @@ test('a reminder kept on the computer: today\'s by its time, another day\'s when
 test('what names no time of day is as before', async () => {
   const timers = [alarm(9, 30), { seconds: 600, label: 'Room 930', left: 100 }];
   assert.deepEqual((await say('cancel timer 930', { timers }))?.tool, { kind: 'timer', do: 'stop', name: 'Room 930' });
-  assert.deepEqual((await say('cancel the 10 minute timer', { timers }))?.tool, { kind: 'timer', do: 'stop', length: 600 });
+  assert.deepEqual((await say('cancel the 10 minute timer', { timers }))?.tool, { kind: 'timer', do: 'stop', length: 600, timer: true });      // timer: true: never the alarm of 9:30
   for (const words of ['cancel one alarm', 'stop timer 2', 'cancel the 9:30 meeting reminder', 'cancel my alarm', '取消九点半的会议提醒', 'cancel 2 alarms', '取消两个闹钟', '九点半的会议取消']) assert.equal((await say(words, { timers }))?.tool?.clock, undefined, words);
 });
 

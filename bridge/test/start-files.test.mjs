@@ -266,7 +266,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
 // parts in package-lock.json without a raised DEPS never reaches a computer that already has
 // parts. The fingerprint leaves out the app's own version, as partsNeeded in update.mjs does,
 // so raising the version alone changes nothing here.
-const PARTS = { deps: '6', lock: '4777caa54a41584dc87c03f9859daacee5557b6cecc0eb4b64f77071b81c749e' };
+const PARTS = { deps: '7', lock: 'df2d18983a5146f571a5ac3123f6d371e2fe40419b5fc4ffca9e6717fefa437c' };
 test('A change to the app parts in package-lock.json comes with a raised DEPS', () => {
   const deps = read('mac-start.command').match(/^DEPS=(\d+)/m)?.[1];
   const lock = JSON.parse(read('bridge/package-lock.json'));

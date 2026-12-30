@@ -33,6 +33,8 @@ export const STYLE = `
 .chat-words > span { display: block; }
 .chat-words > span + span { margin-top: 8px; }
 .chat-next-one { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 8px; }
+/* a long note scrolls, and its button stays in sight */
+.chat-short .chat-next-one > .chat-btn { position: sticky; top: 0; bottom: 0; }
 .chat-actions:has(> .chat-inapp) { justify-content: flex-start; align-items: center; gap: 4px 16px; }
 .chat-inapp { align-self: center; color: var(--c-soft); font-size: .85em; }
 .chat .chat-also { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-size: .85em; }
@@ -102,7 +104,7 @@ body.has-chat #glasses:has(#tool-row[hidden]) > .field:has(input:placeholder-sho
   .chat-talk li { grid-template-columns: minmax(0, 1fr); }
 }
 /* a narrow window with large text: a button takes a second line, and stands under the words */
-@media (max-width: 480px) { .chat .chat-btn { white-space: normal; text-align: center; } .chat-said { white-space: normal; overflow-wrap: anywhere; } }
+@media (max-width: 480px) { .chat .chat-btn { white-space: normal; text-align: center; } .chat-short .chat-next-one > .chat-btn { box-shadow: 0 0 0 100vmax var(--c-paper); clip-path: inset(-8px -100vmax -8px -8px); } .chat-said { white-space: normal; overflow-wrap: anywhere; } }
 /* what Tab reaches stays above the chat at the foot, and above Save where Settings has it */
 html:has(body.has-chat) { scroll-padding-bottom: calc(var(--chat-h, 0px) + 8px); }
 html:has(body.has-chat):has(#settings:not([hidden])) { scroll-padding-bottom: calc(var(--chat-h, 0px) + 80px); }

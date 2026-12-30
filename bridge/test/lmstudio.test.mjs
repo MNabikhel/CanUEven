@@ -12,7 +12,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
-import { SUGGESTIONS, suggestModel, smallerModel, freeSpace, tooFull, lmStudioHere, lmStudioState, lmStudioFor, isTranslated, NOT_OPENED, wantedContext, CONTEXT } from '../lmstudio.mjs';
+import { SUGGESTIONS, suggestModel, smallerModel, freeSpace, tooFull, lmStudioHere, lmStudioState, lmStudioFor, isTranslated, NOT_OPENED, notLoaded, wantedContext, CONTEXT } from '../lmstudio.mjs';
 import { fitsMemory, modelFacts, contextsToTry, pickModel } from '../lib.mjs';
 import { NOTE_NAME, rememberNoWindow, programOnDisk, windowNodeProblem } from '../app/window.mjs';
 import { readSettings } from '../settings.mjs';
@@ -385,7 +385,7 @@ test('a model this computer has no room for is not tried again at every sign of 
     assert.ok(loads() > before, 'Reload tried at once');
     const h = await health();
     assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
-    assert.match(h.llm.error, /could not load the model\. Choose a smaller one/);
+    assert.match(h.llm.error, /could not load the model\. Ask again to try once more/);
   } finally {
     lm.noRoom = false;
   }
@@ -400,7 +400,7 @@ test('a question that finds the model put away and cannot load it is told so in 
   lm.noRoom = true;
   try {
     const got = await ask('what is the capital of France');
-    assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
+    assert.match(got.json.error, /^LM Studio could not load the model\. Ask again to try once more/);
     assert.doesNotMatch(got.json.error, /insufficient memory/);
     assert.match(log, /LM Studio could not load the model \(.*insufficient memory.*\)/, 'the reason is in the window');
     const h = await health();
@@ -477,6 +477,8 @@ test('the window of its own is a choice in Settings, and asking again clears the
 
 // ---- the "Start LM Studio's server" button, with stand-ins for lms ---------------------------
 // Never a real lms: every run gets an empty home folder and a PATH of its own.
+// LM_STUDIO_WINDOW=0 here and below: these checks are about lms alone, and a real LM Studio on this computer stays
+// closed. How LM Studio is opened with its window is in lm-window.test.mjs.
 
 /** A stand-in lms at `file` that writes down what it was asked into `argsFile`, says `said`
  *  and ends with `code`. */
@@ -491,7 +493,7 @@ function lmsStandIn(file, argsFile, { said = '', code = 0 } = {}) {
 function startInChild(url, home, pathDirs, waitMs) {
   const child = spawn(process.execPath, ['--input-type=module', '-e',
     `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = JSON.stringify(await startLmStudio(process.argv[1]${waitMs ? `, { waitMs: ${waitMs} }` : ''})); process.stdout.write(r + '\\n', () => process.exit(0));`, url], {
-    env: { HOME: home, PATH: pathDirs.join(path.delimiter) },
+    env: { HOME: home, PATH: pathDirs.join(path.delimiter), LM_STUDIO_WINDOW: '0' },
   });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
@@ -627,7 +629,7 @@ test('two requests to start LM Studio at the same time run lms once', { skip: pr
   const url = `http://127.0.0.1:${await freePort()}/v1`;
   const child = spawn(process.execPath, ['--input-type=module', '-e',
     `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); startLmStudio(process.argv[1]); startLmStudio(process.argv[1]);`, url], {
-    env: { HOME: home, USERPROFILE: home, PATH: process.env.PATH }, detached: true, stdio: 'ignore',
+    env: { HOME: home, USERPROFILE: home, PATH: process.env.PATH, LM_STUDIO_WINDOW: '0' }, detached: true, stdio: 'ignore',
   });
   try {
     for (const t0 = Date.now(); !fs.existsSync(starts); await sleep(20)) assert.ok(Date.now() - t0 < 5000, 'lms was not run');
@@ -648,7 +650,7 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], {
     env: cleanEnv({
       HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
-      PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '',
+      PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '', LM_STUDIO_WINDOW: '0',
       PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: undefined, OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
       OWN_WINDOW: undefined, APP_WINDOW: undefined, WORK_IQ: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
       LLM_URL: `http://127.0.0.1:${closed}/v1`, STT_URL: '', STT_CMD: 'x',
@@ -703,12 +705,20 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
       r.end(JSON.stringify({ text: 'hello' }));
     });
     assert.match(asked.error, /LM Studio is starting its server.*Ask again in a moment\./);
+    assert.deepEqual([asked.soon, asked.noAi], [true, undefined], 'marked as on its way, so that Home is not told of a failure');
     assert.doesNotMatch(asked.error, /Press Start/);
     assert.doesNotMatch(asked.error, /nothing to press/, 'the glasses put "Tap to try again." under this answer');
   } finally {
     stopGroup(child);
     fs.rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('the start window: with no model only what to do on Home, after a load that failed the reason too', () => {
+  const none = Object.assign(new Error('LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
+  assert.equal(notLoaded(none), none.message);
+  assert.equal(notLoaded(new Error('insufficient memory')), "That didn't work: insufficient memory\nLoad a model in LM Studio yourself; CanUEven will use it.");
+  assert.equal(fs.readFileSync(path.join(here, '..', 'start.mjs'), 'utf8').match(/notLoaded\(e\)/g).length, 2);
 });
 
 test('without LM Studio the start window says so at once, and never to wait for it', async (t) => {
@@ -837,7 +847,7 @@ test("lms is started without CanUEven's keys or the bridge key", { skip: process
     const closed = await freePort();                                         // nothing answers there, so lms is tried
     const child = spawn(process.execPath, ['--input-type=module', '-e',
       `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); console.log(JSON.stringify(await startLmStudio('http://127.0.0.1:${closed}/v1')));`], {
-      env: { ...process.env, HOME: home, BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', LMS_TEST_NOTE: 'kept' },
+      env: { ...process.env, HOME: home, BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', LMS_TEST_NOTE: 'kept', LM_STUDIO_WINDOW: '0' },
     });
     let said = '';
     child.stdout.on('data', (d) => { said += d; });
@@ -873,7 +883,7 @@ function smallLm(models = []) {
 async function ownBridge(extra = {}, pretend = null) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-first-')), at = await freePort(), out = { home, log: '' };
   const child = spawn(process.execPath, [...(pretend ? ['--import', pathToFileURL(path.join(here, 'fixtures', 'pretend-computer.mjs')).href] : []), serverFile], { env: cleanEnv({
-    HOME: home, USERPROFILE: home, PATH: home, Path: undefined, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(at), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, STT_CMD: 'x', LM_FETCH_EVERY_MS: '60', PRETEND: JSON.stringify(pretend ?? {}), ...extra }) });
+    HOME: home, USERPROFILE: home, PATH: home, Path: undefined, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(at), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, STT_CMD: 'x', LM_STUDIO_WINDOW: '0', LM_FETCH_EVERY_MS: '60', PRETEND: JSON.stringify(pretend ?? {}), ...extra }) });
   child.stdout.on('data', (d) => { out.log += d; }); child.stderr.on('data', (d) => { out.log += d; });
   out.ask = (method, route, body) => new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port: at, method, path: `/k/${KEY}/${route}`, headers: { Host: `localhost:${at}`, ...json } }, (res) => { let said = ''; res.on('data', (d) => { said += d; }); res.on('end', () => { let data = null; try { data = JSON.parse(said); } catch { /* not JSON */ } resolve({ status: res.statusCode, json: data }); }); });
@@ -908,7 +918,7 @@ test('LM Studio is installed, then opened, while Home is open: its server starts
     await until('lms being asked, without a press', () => starts().length);
     await l.on(closed);
     await until('the model being loaded', async () => { await b.view(); return l.models[0].loaded_instances.length; }, 15000);
-    assert.equal((await b.view()).server, true);
+    v = await b.view(); assert.equal(v.server, true);
     await l.off();                                                           // the person switches it off
     for (let i = 0; i < 4; i++) { v = await b.view(); assert.equal(v.server, false); assert.equal(v.starting, false); await sleep(50); }
     assert.deepEqual(starts(), [`server start --port ${closed}`], 'once, and never after it was switched off');
@@ -947,7 +957,7 @@ test('lms that cannot be run yet, because LM Studio is still putting it in place
       let runs = 0; cp.spawn = () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); const first = ++runs === 1;
         setImmediate(() => { if (first) c.emit('error', Object.assign(new Error('x'), { code: ${JSON.stringify(code)} })); else { c.stdout.emit('data', 'Error: not yet'); c.emit('close', 1, null); } }); return c; };
       syncBuiltinESMExports();
-      const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = await startLmStudio(${JSON.stringify(url)}); process.stdout.write(JSON.stringify({ ...r, runs }), () => process.exit(0));`], { env: cleanEnv({ HOME: home, USERPROFILE: home }) });
+      const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = await startLmStudio(${JSON.stringify(url)}); process.stdout.write(JSON.stringify({ ...r, runs }), () => process.exit(0));`], { env: cleanEnv({ HOME: home, USERPROFILE: home, LM_STUDIO_WINDOW: '0' }) });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     child.on('close', () => { try { resolve(JSON.parse(out)); } catch { reject(new Error(out)); } });
   });

@@ -27,6 +27,7 @@ const han = (s) => /[\u3400-\u9fff]/.test(s), list = (words) => new Set(words.sp
 
 // ---- from a sentence to blocks: every length of time becomes <minutes>, then it is cut into things to do
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+const re = (pattern, flags = 'gi') => new RegExp(pattern, flags);
 const NUM = `(\\d+(?:\\.\\d+)?|(?:${TENS.join('|')})(?:[ -](?:${ONES.slice(1, 10).join('|')}))?\\b|(?:${ONES.slice(1).reverse().join('|')})\\b)`, HOUR = '[ -]?(?:hours?|hrs?|h)\\b', MINUTE = '[ -]?(?:minutes?|mins?)\\b', HOURS = '(?:小[时時]|[钟鐘][头頭])', ZNUM = '(\\d+(?:\\.\\d+)?|[一二两兩三四五六七八九十百]+)';
 function value(s) {
   if (/^\d/.test(s)) return parseFloat(s);
@@ -36,35 +37,37 @@ function value(s) {
   for (const c of s) { if (c === '百') { sum += (digit || 1) * 100; digit = 0; } else if (c === '十') { sum += (digit || 1) * 10; digit = 0; } else digit = '零一二三四五六七八九'.indexOf(c.replace(/[两兩]/, '二')); }
   return sum + digit;
 }
-const SLIP = new RegExp(`<\\d+>(?:[\\s,，.。;…-]*(?:\\b(?:no|sorry|i mean|make (?:that|it)|actually|wait(?=\\s*[,.]))\\b|不[对對是]?|[说說]?[错錯]了|[应應][该該]是))+[\\s,，.。…-]*(?:(?=<)|${NUM}(?=\\s*(?:[,.]|$|then\\b)))`, 'gi');
+const SLIP = re(`<\\d+>(?:[\\s,，.。;…-]*(?:\\b(?:no|sorry|i mean|make (?:that|it)|actually|wait(?=\\s*[,.]))\\b|不[对對是]?|[说說]?[错錯]了|[应應][该該]是))+[\\s,，.。…-]*(?:(?=<)|${NUM}(?=\\s*(?:[,.]|$|then\\b)))`);
 const mark = (n) => ` <${Math.max(1, Math.min(720, Math.round(n)))}> `;
+const PAST = 'fifteen|(?:twenty|thirty|forty|fifty)(?:[ -]five)?';
+const larger = (_, a, b) => String(Math.max(value(a), value(b)));
 function markTimes(text) {
-  const to = (s, pattern, f) => s.replace(new RegExp(pattern, 'gi'), (_, ...m) => mark(f(...m))), A = NUM.replace('(', '(an?\\b|'), B = `\\b${A}${HOUR}`, parts = (h, p) => value(h) * 60 + (/half/i.test(p) ? 30 : /three/i.test(p) ? 45 : 15), both = (h, m) => value(h) * 60 + value(m);
+  const to = (pattern, f) => { s = s.replace(re(pattern), (_, ...m) => mark(f(...m))); }, A = NUM.replace('(', '(an?\\b|'), B = `\\b${A}${HOUR}`, parts = (h, p) => value(h) * 60 + (/half/i.test(p) ? 30 : /three/i.test(p) ? 45 : 15), both = (h, m) => value(h) * 60 + value(m);
   let s = text.replace(/[’‘]/g, "'").replace(/\b(dr|mrs?|ms|st)\./gi, '$1').replace(/([钟鐘时時头頭半])左右/g, '$1').replace(/(\d)h(\d\d)\b/gi, '$1 hour $2 minutes').replace(/(?:剩下|[剩其][余餘])的?(?:[时時][间間])(?:用[来來]?)?/g, '，').replace(/\b(?:a|one) hundred(?: and)?(?: (ten|twenty|thirty|forty|fifty))?(?=[ -]min)/gi, (_, n) => String(100 + (n ? value(n) : 0)))
     .replace(/\b(?:(?:in|for|over|during|within) )?(?:the|my) (?:next|coming) (?:(?:two|2|couple of) )?hours?\b/gi, ' ').replace(/(?:[在这這])?(?:接下[来來]|未[来來]|今[后後])的?[这這]?(?:[两兩二2][个個]?(?:小[时時]|[钟鐘][头頭]))?[里裡内內]?/g, ' ')
     .replace(/\b(?:for )?the rest(?: of (?:the|my) (?:time|two hours)(?: (?:is )?(?:for|on)\b)?| (?:is )?(?:for|on)\b)/gi, ' ')
-    .replace(new RegExp(`${NUM}(?: to | or )${NUM}(?=${MINUTE})`, 'gi'), (_, a, b) => String(Math.max(value(a), value(b)))).replace(/\d+ ?[-–] ?(\d+)(?= ?min)/g, '$1').replace(new RegExp(`${ZNUM}(?:到|至|-)${ZNUM}(?=分[钟鐘])`, 'g'), (_, a, b) => String(Math.max(value(a), value(b))));
-  s = to(s, `\\b(?:three|3)[ -]quarters of an hour\\b`, () => 45);
-  s = to(s, `${B},? and (a half|a quarter|three quarters)\\b`, parts);
-  s = to(s, `\\b${NUM} and a (half|quarter)${HOUR}`, parts);
-  s = to(s, '\\b(?:a )?quarter(?: of)?(?: an)? hour\\b', () => 15);
-  s = to(s, '\\b(?:a )?half(?: an?)?[ -]hour\\b', () => 30);
-  s = to(s, `${B}(?:,? and|,)? ${NUM}${MINUTE}`, both);
-  s = to(s, `${B} ([1-5]\\d|fifteen|(?:twenty|thirty|forty|fifty)(?:[ -]five)?)\\b(?! (?:pages|questions|exercises|words)\\b)`, both); // "1 hour 30 report"
-  s = to(s, B, (h) => value(h) * 60);
-  s = to(s, `\\b${NUM}${MINUTE}`, value);
-  s = to(s, `${ZNUM}[个個]半(?:小[时時]|[钟鐘][头頭]?)`, (h) => value(h) * 60 + 30);
-  s = to(s, `${ZNUM}[个個]?${HOURS}(?:零|又)?${ZNUM}分[钟鐘]?`, both);
-  s = to(s, `${ZNUM}[个個]?${HOURS}(半)?`, (h, half) => value(h) * 60 + (half ? 30 : 0));
-  s = to(s, `半[个個]?${HOURS}`, () => 30);
-  s = to(s, `${ZNUM}刻[钟鐘]`, (n) => value(n) * 15);
-  s = to(s, `${ZNUM}分(?:[钟鐘]|(?=$|[\\s,，。、]))`, value);
+    .replace(re(`${NUM}(?: to | or )${NUM}(?=${MINUTE})`), larger).replace(/\d+ ?[-–] ?(\d+)(?= ?min)/g, '$1').replace(re(`${ZNUM}(?:到|至|-)${ZNUM}(?=分[钟鐘])`), larger);
+  to(`\\b(?:three|3)[ -]quarters of an hour\\b`, () => 45);
+  to(`${B},? and (a half|a quarter|three quarters)\\b`, parts);
+  to(`\\b${NUM} and a (half|quarter)${HOUR}`, parts);
+  to('\\b(?:a )?quarter(?: of)?(?: an)? hour\\b', () => 15);
+  to('\\b(?:a )?half(?: an?)?[ -]hour\\b', () => 30);
+  to(`${B}(?:,? and|,)? ${NUM}${MINUTE}`, both);
+  to(`${B} ([1-5]\\d|${PAST})\\b(?! (?:pages|questions|exercises|words)\\b)`, both); // "1 hour 30 report"
+  to(B, (h) => value(h) * 60);
+  to(`\\b${NUM}${MINUTE}`, value);
+  to(`${ZNUM}[个個]半(?:小[时時]|[钟鐘][头頭]?)`, (h) => value(h) * 60 + 30);
+  to(`${ZNUM}[个個]?${HOURS}(?:零|又)?${ZNUM}分[钟鐘]?`, both);
+  to(`${ZNUM}[个個]?${HOURS}(半)?`, (h, half) => value(h) * 60 + (half ? 30 : 0));
+  to(`半[个個]?${HOURS}`, () => 30);
+  to(`${ZNUM}刻[钟鐘]`, (n) => value(n) * 15);
+  to(`${ZNUM}分(?:[钟鐘]|(?=$|[\\s,，。、]))`, value);
   return s.replace(SLIP, (_, n) => (n ? mark(value(n)) : '')); // the last one said counts
 }
 
 // what a thing to do begins with; those of the second can be things ("the call"): more has to follow
 const MOVES = 'walk run swim shower exercise rest nap', MEALS = 'lunch dinner breakfast coffee tea snack';
-const DOES = list('write answer reply finish buy send pay fix wash prepare feed learn read make tidy clean cook pack do go take get bake build bring change choose collect create cut decide drive eat edit fetch fill find have hoover install iron listen look meet meditate move organise organize paint pick play practise put relax repair return search sell set sew shave sit sleep solve start study talk think throw translate try tune vacuum visit wait watch write');
+const DOES = list('answer reply finish buy send pay fix wash prepare feed learn read make tidy clean cook pack do go take get bake build bring change choose collect create cut decide drive eat edit fetch fill find have hoover install iron listen look meet meditate move organise organize paint pick play practise put relax repair return search sell set sew shave sit sleep solve start study talk think throw translate try tune vacuum visit wait watch write');
 const MAYBE = list(MOVES + ' call phone ring email mail text message book plan check review order practice work water draft print update sort train stretch sketch record test sign schedule file clear dust empty');
 const EVENTS = list(`${MOVES} ${MEALS} break gym yoga workout meditation stretching bath jog piano guitar`), FOOD = list(MEALS);
 const ALONE = list(MOVES + ' relax eat cook meditate stretch train work study sleep jog email');
@@ -75,16 +78,16 @@ const ZDO = /^(?:[去给給写寫回打买買做看读讀跑洗吃喝练練发�
 
 // a time of day in a name: "the call with Tom at ten" begins then, "the report until ten" ends then
 const BY = '\\b(?:at|from|until|till|by)', HR = `(?:\\d\\d?|${ONES.slice(1, 13).join('|')})\\b`, SURE = `(?:(?:half|quarter|\\d+|five|ten|twenty(?:[ -]five)?) past ${HR}|quarter to ${HR}|\\d{1,2}:\\d\\d|${HR} ?(?:[ap]\\.?m\\b|o'?clock)|noon|midday)`, ZT = '(?:今天)?(?:[上下中]午|[早晚]上)?(?:\\d{1,2}:\\d\\d|(?!一[点點](?![半一三钟鐘整]))(?:\\d{1,2}|[一二两兩三四五六七八九十]{1,3})[点點](?:半|[一三]刻|[钟鐘整]|[零〇]?[二三四五]?十?[一二三四五六七八九]?))';
-const CLOCK = new RegExp(`(?<!\\b(?:look|one) )${BY} (?:about |around )?(?:${SURE}|${HR}(?=$|,| (?:to|until|till|about|with|for|and|on|in)\\b))|^${BY} ${HR}|\\b${SURE}|^${ZT}(?![要意总總建])|[从從到至在]${ZT}|${ZT}$`, 'i');
-const ENDS = new RegExp(`\\b(?:until|till|by) |(?<!等)[到至]${ZT}|${ZT}[之以]?前`, 'i'), ONLY = new RegExp(`^\\s*(?:${BY} (?:${SURE}|${HR})|${SURE}|[在到]?${ZT}[之以]?前?)\\s*$`, 'i'), LATE = new RegExp(`(?<![从從到至在])${ZT}[之以]?前?\\s*$`);
+const CLOCK = re(`(?<!\\b(?:look|one) )${BY} (?:about |around )?(?:${SURE}|${HR}(?=$|,| (?:to|until|till|about|with|for|and|on|in)\\b))|^${BY} ${HR}|\\b${SURE}|^${ZT}(?![要意总總建])|[从從到至在]${ZT}|${ZT}$`, 'i');
+const AT = `(?:${SURE}|${HR})`, ENDS = re(`\\b(?:until|till|by) |(?<!等)[到至]${ZT}|${ZT}[之以]?前`, 'i'), ONLY = re(`^\\s*(?:${BY} ${AT}(?: (?:to|until|till) ${AT})?|${SURE}|[我想在到从從]*(?:${ZT}[到至])?${ZT}[之以]?前?)\\s*$`, 'i'), LATE = re(`(?<![从從到至在])${ZT}[之以]?前?\\s*$`, '');
 /** "at nine thirty" and 十点二十分 with a colon: no minutes in it. */
-const clocks = (t) => t.replace(new RegExp(`(${BY}) (${HR}) (\\d\\d|ten|fifteen|(?:twenty|thirty|forty|fifty)(?:[ -]five)?)\\b(?![ -]?(?:min|h))`, 'gi'), (_, by, h, m) => `${by} ${value(h)}:${value(m)}`).replace(/ minutes? past\b/gi, ' past')
-  .replace(new RegExp(`${ZNUM}[点點]([零〇]?)${ZNUM}分(?![钟鐘])`, 'g'), (_, h, o, m) => `${value(h)}:${String(value(m)).padStart(2, '0')}`);
+const clocks = (t) => t.replace(re(`(${BY}) (${HR}) (\\d\\d|ten|${PAST})\\b(?![ -]?(?:min|h))`), (_, by, h, m) => `${by} ${value(h)}:${value(m)}`).replace(/ minutes? past\b/gi, ' past')
+  .replace(re(`${ZNUM}[点點]([零〇]?)${ZNUM}分(?![钟鐘])`), (_, h, o, m) => `${value(h)}:${String(value(m)).padStart(2, '0')}`);
 function clean(part) {
   let t = part.replace(/(?:\b(?:for|about|around|maybe|roughly|spend|spending|takes?|needs?|(?<!\b(?:log|sign|check) )in|within|to|only|just)\s+)*(?:花|用|只要?|大概|大约|大約|差不多|各|每[个個])*\s*<\d+>\s*(?:each\b|左右|的)?/gi, ' ').replace(/[<>"“”「」]|[:：](?!\d)/g, ' ').replace(/\s+/g, ' ').trim(), before;
   do {
     before = t;
-    t = t.replace(/^(?:i(?:'d|'ll|'m| will)?|we(?:'d|'ll|'re| will)?|want to|wanna|would like to|like to|need to|have to|have got to|got to|should|must|going to|gonna|my plan is|first of all|first(?! (?:aid|draft|version|part|half|chapter|page)\b)|then|and|so|well|okay?|um+|uh+|please|let me|let's|maybe|to(?! do\b)|for|of|on|about|spend|also|an?)(?:\s+|$)/i, '')
+    t = t.replace(/^(?:(?:i|we)(?:'d|'ll|'m|'re| will)?|(?:want|(?:would )?like|need|(?:have )?got|have|going) to|wanna|should|must|gonna|my plan is|first of all|first(?! (?:aid|draft|version|part|half|chapter|page)\b)|then|and|so|well|okay?|um+|uh+|please|let me|let's|maybe|to(?! do\b)|for|of|on|about|spend|also|an?)(?:\s+|$)/i, '')
       .replace(/(?:^|\s+)(?:for|about|around|of|on|takes?|and|please|each|first)$/i, '').replace(/^(?:我们|我們|我)?(?:想要|需要|打算)|^(?:我们|我們|我)(?:想|要|得)|^(?:我们|我們|我|首先|先(?![生进進前后後])|再(?![见見次])|嗯+|的|和(?=(?:给|給)?.?(?:写|寫|回|打|买|買|散|休|跑|洗)))/, '').replace(/(?:吧|的)$/, '').trim();
   } while (t !== before);
   if ([...t].length > 80) t = `${[...t].slice(0, 77).join('').replace(/ \S*$/, '')}...`;
@@ -136,13 +139,13 @@ const saysMore = (before, s) => /^\s*(?:the|that|this) (?:.+ )?ones?\b|^\s*[^\s]
   || (/^(?:call|phone|ring|e?mail|text|message|meet|visit)\b|\bwith \S+$/i.test(clean(before)) && /\s[A-Z]\S*\s*$/.test(before) && /^\s*(?:my|our|his|her) (?:brother|sister|mum|mom|dad|mother|father|wife|husband|partner|son|daughter|boss|friend|colleague|cousin|uncle|aunt|neighbou?r)\b/i.test(s))
   || (/[给給找见見约約]/.test(before) && /^\s*(?:我|他|她)(?:的)?(?:([弟哥姐妹妈媽爸])\1|老婆|太太|老公|先生|儿子|兒子|女儿|女兒|老板|老闆|朋友|同事)\s*(?:<|$)/.test(s))
   || /\ban? (?:quick|short|long|easy|slow|light|small|big|nice|gentle|clear|simple|brief|calm|quiet)\s*$/i.test(before);
+const CUTS = /[;!?\n。；！？]+|\.(?!\d)|\b(?:and )?(?:then|after that|afterwards|followed by|finally|lastly|plus|also|as well as|next(?! (?:week|month|year|time|steps?|\w+day)))\b|[然之][后後]|接[着著]|最[后後](?!一)|[还還]有|以及|再(?![见見次加])|(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])(?!和)/i;
 function understand(text) {
   let parts = [];
-  const cuts = /[;!?\n。；！？]+|\.(?!\d)|\b(?:and )?(?:then|after that|afterwards|followed by|finally|lastly|plus|also|as well as|next(?! (?:week|month|year|time|steps?|\w+day)))\b|[然之][后後]|接[着著]|最[后後](?!一)|[还還]有|以及|再(?![见見次加])|(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])(?!和)/i;
-  for (const whole of markTimes(clocks(text)).split(cuts)) whole.split(/[,，、]+/).forEach((s, i, all) => {
+  for (const whole of markTimes(clocks(text)).split(CUTS)) whole.split(/[,，、]+/).forEach((s, i, all) => {
     // a number alone is minutes too: "email 20 and walk 30", but not "chapter 20"
-    s = s.replace(new RegExp(`(\\S+) ${NUM}(?=\\s+and\\b|\\s*$)`, 'gi'), (all, before, n) => (value(n) < 5 || value(n) > 240 || />$|^(?:chapters?|pages?|room|part|number|exercises?|unit|lesson|task|questions?|step|version|from|between|to|at|by|before|after|past|till|until|and|level|bus|line|(?:jan|febr|march|april|may|june|july|aug|sept|oct|nov|dec)\w*|.*\d)$/i.test(before) ? all : before + mark(value(n))))
-      .replace(new RegExp(`([\\u3400-\\u9fff])(?<![第到至点點和期零一二两兩三四五六七八九十百])${ZNUM}(?=\\s*$|\\s+[\\u3400-\\u9fff]|和)`, 'g'), (all, before, n) => (value(n) < (/\d/.test(n) ? 5 : 10) || value(n) > 240 ? all : before + mark(value(n))));
+    s = s.replace(re(`(\\S+) ${NUM}(?=\\s+and\\b|\\s*$)`), (all, before, n) => (value(n) < 5 || value(n) > 240 || />$|^(?:chapters?|pages?|room|part|number|exercises?|unit|lesson|task|questions?|step|version|from|between|to|at|by|before|after|past|till|until|and|level|bus|line|(?:jan|febr|march|april|may|june|july|aug|sept|oct|nov|dec)\w*|.*\d)$/i.test(before) ? all : before + mark(value(n))))
+      .replace(re(`([\\u3400-\\u9fff])(?<![第到至点點和期零一二两兩三四五六七八九十百])${ZNUM}(?=\\s*$|\\s+[\\u3400-\\u9fff]|和)`), (all, before, n) => (value(n) < (/\d/.test(n) ? 5 : 10) || value(n) > 240 ? all : before + mark(value(n))));
     const before = parts.at(-1);
     if (i && clean(s) && before && !/</.test(before) && (saysMore(before, s) || bought(before, all.slice(i)))) parts[parts.length - 1] += `${han(s) ? '，' : ', '}${s.trim()}`;
     else parts.push(s);
@@ -158,6 +161,7 @@ function understand(text) {
     if (/>\s*each\b|\beach\b.*<|(?:各|每[个個]).*</i.test(s)) each = said;
     if (title) { items.push({ title, said: said || waiting }); waiting = 0; } else if (said && items.length && !items.at(-1).said) items.at(-1).said = said; else if (said && !each) waiting = said;
   }
+  const last = items.at(-1); if (when && last && !CLOCK.test(last.title)) last.title += (han(when) ? '' : ' ') + when.trim(); // "report, at ten"
   return items.map((x) => ({ ...x, said: x.said || each }));
 }
 
@@ -167,10 +171,11 @@ function understand(text) {
 const empty = (last = null, at = 0) => ({ blocks: [], begin: 0, until: 0, at, last });
 let w, plan, view = 'main', pick = 'go', seen = 0, note = '', busy = false, touched = 0, came = 0, shown = '';
 const ms = (g) => g.now().getTime(), minute = (g) => Math.floor(ms(g) / MIN) * MIN;
-const end = (b) => b.from + b.min * MIN;
+const end = (b) => b.from + b.min * MIN, mins = (time) => Math.round(time / MIN);
+const planEnd = () => end(plan.blocks.at(-1));
 const nowAt = (g) => Math.max(0, plan.blocks.findLastIndex((b) => b.from <= ms(g)));
 function share(rest, from, until) {
-  let open = rest.filter((b) => !b.said).length, room = Math.max(open * LEAST, Math.round((until - from) / MIN) - rest.reduce((sum, b) => sum + b.said, 0));
+  let open = rest.filter((b) => !b.said).length, room = Math.max(open * LEAST, mins(until - from) - rest.reduce((sum, b) => sum + b.said, 0));
   for (const b of rest) {
     b.min = b.said || (open === 1 ? room : Math.min(room - (open - 1) * LEAST, Math.max(LEAST, Math.ceil(room / open / 5) * 5)));
     if (!b.said) { room -= b.min; open -= 1; }
@@ -191,9 +196,14 @@ function lay(k, from, free = false) {
     if (i < 0) return void share(rest, from, plan.until);
     const [t, ends] = hit, own = at.get(rest[i]); own.splice(0, own.indexOf(hit) + 1);
     from = share(rest.splice(0, i + ends), from, t);
-    const min = Math.round((t - from) / MIN);
+    const min = mins(t - from);
     if (min >= LEAST && plan.blocks.length + rest.length < MOST) { plan.blocks.push({ title: w.gap, said: min, from, min, gap: true }); from = t; }
   }
+}
+/** "Report from six to seven, emails" at five: what has no time goes into the free hour before. */
+function intoGap() {
+  const all = plan.blocks, last = all.findLastIndex((b) => pins(b)[0]) + 1, gap = all.findIndex((b) => b.gap), tail = all.slice(last);
+  if (planEnd() > plan.until && tail.reduce((n, b) => n - (b.said || 15), all[gap]?.min) >= 0) all.splice(gap, MOST, ...tail, ...all.slice(gap + 1, last));
 }
 /** The kept plan: what is sound stays. Nothing is saved here. */
 function keptPlan(g) {
@@ -203,13 +213,13 @@ function keptPlan(g) {
     const before = blocks[i - 1];
     b.said = count(b.said); b.was &&= time(b.was); if (b.whole && !count(b.whole)) delete b.whole;
     b.from = time(b.from) || (before ? end(before) : begin); if (b.min !== 0) b.min = count(b.min) || b.said || LEAST;
-    if (before && k.blocks.length > blocks.length && end(before) < b.from) before.min = Math.round((b.from - before.from) / MIN); // dropped one
+    if (before && k.blocks.length > blocks.length && end(before) < b.from) before.min = mins(b.from - before.from); // dropped one
   });
   return { blocks, begin, until: time(k.until) || begin && begin + SPAN * MIN, at: time(k.at) || ms(g), last: Array.isArray(last?.items) ? { items: sound(last.items).map((b) => ({ title: b.title, said: count(b.said) })), ended: time(last.ended), waited: last.waited === true } : null };
 }
 /** 'ask' (no plan), 'draft', 'run' or 'done'. An old one is put aside. */
 function phase(g) {
-  const now = ms(g), gone = Math.round((Math.max(seen, plan.at) - now) / MIN) * MIN;
+  const now = ms(g), gone = mins(Math.max(seen, plan.at) - now) * MIN;
   seen = now;
   if (gone > 0 && plan.blocks.length) { // clock put back: the time left stays
     plan.begin &&= plan.begin - gone; plan.until -= gone;
@@ -218,7 +228,7 @@ function phase(g) {
   }
   const { blocks, begin } = plan;
   if (!blocks.length) return 'ask';
-  const over = begin ? end(blocks.at(-1)) : plan.at;
+  const over = begin ? planEnd() : plan.at;
   if (now > over + OLD) { putAside(g, begin ? over : 0, !begin); return 'ask'; }
   if (!begin) { plan.until = minute(g) + SPAN * MIN; lay(0, minute(g)); return 'draft'; }
   return now < over ? 'run' : 'done';
@@ -287,14 +297,13 @@ const D = (() => {
   return { T, quiet, wide, rows, fit, ring, bar, top, beside, middle, sign, choice };
 })();
 // ----
-let clock = String;                                                         // g.time, the way the phone writes it
+let clock = String; // g.time, the way the phone writes it
 const long = (m) => fill(m < 60 ? w.min : m % 60 ? w.both : w.hour, { h: Math.floor(m / 60), m: w === EN && m > 59 ? String(m % 60).padStart(2, '0') : m % 60 });
-const width = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0);
 const short = (s, most) => { let n = 0; const kept = [...s].filter((c) => (n += c > '\u2e7f' ? 1 : 0.56) <= most).join(''); return kept === s ? s : `${kept.trim()}...`; };
 const head_ = (g, count = '') => D.top(`${w.plan}${count ? `   ${count}` : ''}`, clock(ms(g)));
 /** The two hours as a bar in parts, longer when more was said: the chosen part is bright, what is over is hardly seen. */
 function bar(g, chosen, running) {
-  const { blocks } = plan, now = minute(g), from = running ? plan.begin : now, until = running ? plan.until : from + SPAN * MIN, to = Math.max(until, end(blocks.at(-1))), x = (t) => Math.round(20 + 536 * Math.max(0, Math.min(1, (t - from) / (to - from))));
+  const { blocks } = plan, now = minute(g), from = running ? plan.begin : now, until = running ? plan.until : from + SPAN * MIN, to = Math.max(until, planEnd()), x = (t) => Math.round(20 + 536 * Math.max(0, Math.min(1, (t - from) / (to - from))));
   const line = (a, b, light) => ({ path: [a, 206, Math.max(a + 1, b), 206], line: light, width: 8 }), shapes = [];
   blocks.forEach((b, i) => {
     const l = x(b.from) + (i ? 7 : 0), far = x(end(b)) - (i < blocks.length - 1 || end(b) < to ? 7 : 0), gone = running ? Math.min(far, x(now)) : 0;
@@ -304,7 +313,7 @@ function bar(g, chosen, running) {
   if (to > until) { // here the two hours end
     const at = x(until); shapes.push({ path: [at, 192, at, 220], line: 15, width: 3 });
     if (at > 150 && at < 430) shapes.push(D.T(clock(until), at, 234, 20, { align: 'center' }));
-  } else if (end(blocks.at(-1)) < to) shapes.push(line(x(end(blocks.at(-1))) + 7, 556, 1));
+  } else if (planEnd() < to) shapes.push(line(x(planEnd()) + 7, 556, 1));
   return [...shapes, D.quiet(clock(from), 16, 234, 20), D.quiet(clock(to), 560, 234, 20, { align: 'right' })];
 }
 function askScreen(g) {
@@ -321,10 +330,10 @@ const framed = (all) => all.find((r) => (r.is === 'block' ? plan.blocks[r.i] : r
 const frame = (r) => { pick = r.is === 'block' ? plan.blocks[r.i] : r.is; };
 function listScreen(g, running) {
   const all = rows(g, running), on = framed(all), it = plan.blocks[on.i], blocks = all.filter((r) => r.is === 'block'), from = running ? plan.begin : minute(g);
-  const sum = Math.round((end(plan.blocks.at(-1)) - from) / MIN), spare = SPAN - sum, head = note || (running ? fill(w.ends, { t: clock(end(plan.blocks.at(-1))) }) : spare < 0 ? fill(w.over, { a: long(sum), t: long(-spare) }) : spare ? fill(w.free, { t: long(spare) }) : w.next);
+  const sum = mins(planEnd() - from), spare = SPAN - sum, head = note || (running ? fill(w.ends, { t: clock(planEnd()) }) : spare < 0 ? fill(w.over, { a: long(sum), t: long(-spare) }) : spare ? fill(w.free, { t: long(spare) }) : w.next);
   const loud = note || (spare < 0 && !running), dot = (on, x, y) => ({ circle: [x, y, 8], line: on ? 15 : 4, width: 3, ...(on ? { fill: 15 } : {}) });
   const two = blocks.length > 4, wide = two ? 264 : 544, now = running ? plan.blocks[nowAt(g)] : null, much = (b) => { const m = b === now ? stays(g, b) : b.min, t = two ? fill(w.min, { m }) : long(m); return b === now ? fill(w.stays, { t }) : t; };
-  const roomFor = (b) => Math.round(wide - 40 - D.wide(much(b), 20)), cut = it && !note && D.wide(it.title, 20) > roomFor(it);        // a name that is cut in the list stands whole at the top
+  const roomFor = (b) => Math.round(wide - 40 - D.wide(much(b), 20)), cut = it && !note && D.wide(it.title, 20) > roomFor(it); // a name that is cut in the list stands whole at the top
   const shapes = [cut || !loud ? D.quiet(cut ? it.title : head, 16, 18, 20, { room: 430 }) : D.T(head, 16, 18, 20, { room: 430 }), D.quiet(clock(ms(g)), 560, 18, 20, { align: 'right' })];
   all.filter((r) => r.is !== 'block').forEach(({ is }, i) => { const chosen = on.is === is, x = 16 + i * 188, name = is === 'go' ? (running ? w.goOn : w.start) : w[is]; shapes.push(dot(chosen, x + 12, 58), (chosen ? D.T : D.quiet)(name, x + 32, 58, 24, { bold: chosen, room: 148 })); });
   blocks.forEach((r, k) => {
@@ -335,15 +344,16 @@ function listScreen(g, running) {
   const go = on.is === 'go' || (running && it === now), bottom = go ? (running ? w.keysGoOn : w.keysStart) : ((it ? (running ? w.keysNow : on.i ? w.keysFirst : '') : on.is === 'more' ? w.keysAsk : w.keysAnew) + w.keysMove).trim();
   return { shapes, bottom, words: `${head}\n${it ? `> ${short(it.title, 18)}, ${much(it)}` : short(blocks.map((r) => `${short(plan.blocks[r.i].title, 11)} ${long(plan.blocks[r.i].min)}`).join(', '), 88)}` };
 }
+const inRing = (icon) => [...D.ring(1), { icon, at: [108, 138], size: 88, width: 6 }];
 /** Just begun: its name is the news, and the one before can still go on. */
 const isNew = (g) => { const i = nowAt(g); return i > 0 && ms(g) - plan.blocks[i].from < 1.5 * MIN && !plan.blocks[i].seen; };
 /** A block has just ended by itself: a "done" now was meant for it. */
-const justOver = (g, b) => Boolean(b) && !b.was && ms(g) >= end(b) && ms(g) - end(b) < 3000;
+const justOver = (g, b, ago = b && ms(g) - end(b)) => ago >= 0 && ago < 3000 && !b.was;
 /** The large ring is how much of this block is left. A block that has just begun has a bell in it. */
 function runScreen(g) {
   const i = nowAt(g), b = plan.blocks[i], next = plan.blocks[i + 1], m = stays(g, b), left = long(m), ends = fill(w.until, { t: clock(end(b)) }), lasts = `${long(b.min)}${w.comma}${ends}`, big = w === EN ? `${left} ${w.left}` : `${w.left}${left}`, count = `${i + 1}/${plan.blocks.length}`;
   if (isNew(g)) return {
-    shapes: [...head_(g, count), ...D.ring(1), { icon: 'bell', at: [108, 138], size: 88, width: 6 }, ...D.beside(b.title, [lasts])],
+    shapes: [...head_(g, count), ...inRing('bell'), ...D.beside(b.title, [lasts])],
     bottom: justOver(g, plan.blocks[i - 1]) ? w.keysSoon : w.keysNew, words: `${w.now}: ${short(b.title, 15)}\n${lasts}`,
   };
   const small = fill(next ? w.then : w.last, { t: clock(end(b)), b: next?.title });
@@ -354,7 +364,7 @@ function runScreen(g) {
 }
 function doneScreen(g) {
   const early = plan.blocks.at(-1).was, head = early ? w.done : w.up, more = note || (plan.until > ms(g) + MIN ? fill(w.freeUntil, { t: clock(plan.until) }) : early ? '' : w.upSay);
-  return { shapes: [...head_(g), ...D.ring(1), { icon: early ? 'check' : 'bell', at: [108, 138], size: 88, width: 6 }, ...D.beside(head, [more])], bottom: justOver(g, plan.blocks.at(-1)) ? w.keysOver : w.keysDone, words: more ? `${head}\n${more}` : head };
+  return { shapes: [...head_(g), ...inRing(early ? 'check' : 'bell'), ...D.beside(head, [more])], bottom: justOver(g, plan.blocks.at(-1)) ? w.keysOver : w.keysDone, words: more ? `${head}\n${more}` : head };
 }
 /** Draws only another picture than before: tick asks every second. */
 function draw(g) {
@@ -382,7 +392,7 @@ function known(there, title) {
 function read(there, piece, last, by = '', over = []) {
   let s = piece.trim().replace(/^(?:(?:and|then|please|can you|could you)\s+|[请請]|[帮幫]我)+/i, '').replace(/\s*(?:\bplease|吧)$/i, '');
   if (!s) return { text: '' };
-  if (!/</.test(s)) s = s.replace(new RegExp(`(?<!\\bby)(?:\\s|^)${NUM}(?=(?: (?:longer|shorter|more|less))?$|\\s+to\\s)`, 'i'), (all, n) => (value(n) < 5 ? all : mark(value(n)))).replace(/(?<=[到加多少减減成])\d+$/, mark); // "the report by 5" is a time of day
+  if (!/</.test(s)) s = s.replace(re(`(?<!\\bby)(?:\\s|^)${NUM}(?=(?: (?:longer|shorter|more|less))?$|\\s+to\\s)`, 'i'), (all, n) => (value(n) < 5 ? all : mark(value(n)))).replace(/(?<=[到加多少减減成])\d+$/, mark); // "the report by 5" is a time of day
   s = s.replace(/\s+/g, ' ').trim().replace(/\banother (?=<)/i, 'more ');
   const time = s.match(/ ?<(\d+)> ?/), minutes = Number(time?.[1] ?? 0);
   let name = s.replace(/ ?<\d+> ?/, ' ').trim(), what = '', block, done;
@@ -433,18 +443,18 @@ function add(g, words) {
   const minutes = (b, n) => { b.said = Math.max(1, Math.min(720, n)); if (running && b === plan.blocks[now]) b.min = Math.max(b.said, Math.floor((ms(g) - b.from) / MIN) + 1); };
   const over = running ? plan.blocks.slice(0, now) : phase(g) === 'done' ? plan.blocks : [];
   const { fixes, rest, added } = correction(there, words, over) ?? { fixes: [], rest: words, added: '' }, fresh = [];
-  for (const { what, block, minutes: n } of fixes) if (what === 'again') fresh.push({ title: block.title, said: n, from: 0, min: 0 }); else if (what === 'remove') off.add(block); else minutes(block, what === 'set' ? n : block.min + (what === 'more' ? n : -n));
+  for (const { what, block, minutes: n } of fixes) if (what === 'again') fresh.push({ title: block.title, said: n }); else if (what === 'remove') off.add(block); else minutes(block, what === 'set' ? n : block.min + (what === 'more' ? n : -n));
   const news = understand(rest), count = news.length;
   [...news, ...understand(added)].forEach(({ title, said }, i) => {
     const old = said && i < count && known(there, title); // said again with other minutes: those count
-    if (old) minutes(old, said); else fresh.push({ title, said, from: 0, min: 0 });
+    if (old) minutes(old, said); else fresh.push({ title, said });
   });
   if (!fixes.length && !count && !fresh.length) { note = w.what; return; }
   if (!there.length) { if (!fresh.length) return; plan = empty(plan.last, ms(g)); }
   const room = MOST - there.length + off.size - (plan.blocks[now]?.gap ? 1 : 0);
   if (fresh.length > room) note = fill(w.full, { n: MOST });
   plan.blocks.push(...fresh.slice(0, room));
-  if (running) lay(now + 1, end(plan.blocks[now])); else phase(g);
+  if (running) lay(now + 1, end(plan.blocks[now])); else { phase(g); if (!CUTS.test(words)) intoGap(); phase(g); }
   const late = plan.blocks.slice(now + 1).find((b) => !off.has(b) && pins(b).some(([t, ends]) => t - ms(g) < 360 * MIN && (ends ? end(b) - t : Math.abs(b.from - t)) >= LEAST * MIN));
   if (late) note ||= fill(w.missed, { b: late.title });
   pick = 'go'; changed(g);
@@ -452,33 +462,33 @@ function add(g, words) {
 }
 /** This one now, the block of now behind it with the minutes it has left. */
 function doNow(g, i) {
-  const m = minute(g), k = nowAt(g), on = plan.blocks[k], it = plan.blocks[i], gone = Math.round((m - on.from) / MIN);
-  plan.blocks.splice(i, 1);
+  const all = plan.blocks, m = minute(g), k = nowAt(g), on = all[k], it = all[i], gone = mins(m - on.from);
+  all.splice(i, 1);
   if (gone) {
-    plan.blocks.splice(k, 0, { title: on.title, said: gone, min: gone, from: on.from, was: end(on), part: true });
+    all.splice(k, 0, { title: on.title, said: gone, min: gone, from: on.from, was: end(on), part: true });
     on.whole ??= on.said; on.said = on.min -= gone;
   }
-  const at = gone ? k + 1 : k, before = plan.blocks[at - 1];
-  plan.blocks.splice(at, 0, it); it.seen = true; delete on.seen;
+  const at = gone ? k + 1 : k, before = all[at - 1];
+  all.splice(at, 0, it); it.seen = true; delete on.seen;
   let from = m;
-  if (before?.part && before.title === it.title) { plan.blocks.splice(at - 1, 1); it.said = it.min += before.min; from = before.from; }
-  for (const b of plan.blocks.slice(plan.blocks.indexOf(it))) { b.from = from; from = end(b); }
-  const next = plan.blocks.indexOf(it) + 1;
-  if (plan.blocks.slice(next).some((b) => b.gap || pins(b).length)) lay(next, end(it));
+  if (before?.part && before.title === it.title) { all.splice(at - 1, 1); it.said = it.min += before.min; from = before.from; }
+  for (const b of all.slice(all.indexOf(it))) { b.from = from; from = end(b); }
+  const next = all.indexOf(it) + 1;
+  if (all.slice(next).some((b) => b.gap || pins(b).length)) lay(next, end(it));
   changed(g);
 }
 function takeOff(g, i) {
-  const running = plan.begin > 0, now = running ? nowAt(g) : -1;
-  if (plan.blocks.filter((b) => !b.gap).length === 1) { putAside(g, 0); return; }
-  plan.blocks.splice(i, 1);
-  if (running && i === now && i === plan.blocks.length) plan.blocks[i - 1].was = end(plan.blocks[i - 1]); // it was the last one: all done
-  else if (running && i !== now) lay(now + 1, end(plan.blocks[now])); else lay(Math.max(0, now), minute(g));
+  const all = plan.blocks, running = plan.begin > 0, now = running ? nowAt(g) : -1;
+  if (all.filter((b) => !b.gap).length === 1) { putAside(g, 0); return; }
+  all.splice(i, 1);
+  if (running && i === now && i === all.length) all[i - 1].was = end(all[i - 1]); // it was the last one: all done
+  else if (running && i !== now) lay(now + 1, end(all[now])); else lay(Math.max(0, now), minute(g));
   changed(g);
 }
 /** The block before goes on, until its own end or for five minutes. */
 function back(g, i) {
   const b = plan.blocks[i], to = Math.max(b.was ?? 0, minute(g) + 5 * MIN);
-  b.min = Math.round((to - b.from) / MIN); delete b.was; b.seen = true; // seen: show its time, not its name as news
+  b.min = mins(to - b.from); delete b.was; b.seen = true; // seen: show its time, not its name as news
   for (const x of plan.blocks.slice(i + 1)) delete x.seen;
   lay(i + 1, to); changed(g);
 }
@@ -490,7 +500,7 @@ async function use(g, what, at) {
   note = '';
   if (at === 'ask') {
     if (what !== 'up' || !plan.last?.items.length) return;
-    plan = { ...plan, blocks: plan.last.items.map((b) => ({ ...b, from: 0, min: 0 })), at: ms(g) }; pick = 'go'; phase(g); changed(g);
+    plan = { ...plan, blocks: plan.last.items.map((b) => ({ ...b })), at: ms(g) }; pick = 'go'; phase(g); changed(g);
   } else if (at === 'done') { if (what === 'up') back(g, plan.blocks.length - 1); }
   else if (at === 'draft' || view === 'list') {
     const all = rows(g, at === 'run').filter((r) => !plan.blocks[r.i]?.gap), on = framed(all);
@@ -505,7 +515,7 @@ async function use(g, what, at) {
     if (what === 'down') { view = 'list'; pick = 'go'; }
     else if (what === 'up' && isNew(g)) back(g, i - 1);
     else if (what === 'up') { b.min += 5; b.seen = true; lay(i + 1, end(b)); changed(g); }
-    else { b.was = end(b); b.min = Math.max(0, Math.round((minute(g) - b.from) / MIN)); lay(i + 1, minute(g), b.gap); changed(g); }
+    else { b.was = end(b); b.min = Math.max(0, mins(minute(g) - b.from)); lay(i + 1, minute(g), b.gap); changed(g); }
   }
   draw(g);
 }

@@ -45,7 +45,10 @@ then; a timer does. **While no AI is chosen,** the first screen is the ordinary 
 listens, and a swipe down opens the first line there, or your apps: timers, lists, apps and the other things that need no
 AI work as always. What it suggests to say needs none either. Once an AI is chosen on the computer, the screen changes by itself.
 **While LM Studio's server is off** on the computer, it is the same, with "Start LM Studio's server on the computer" at the
-top, until this page has seen the AI working once. If the AI goes away after that, the screen says "Not ready" and why.
+top, until this page has seen the AI working once. **If the AI goes away after that,** or is missing for another reason, your
+day, your running timers and your list stay, with one line above them: that LM Studio's server has to be started, "The AI is
+starting" or "The AI is not ready". A swipe down still opens the first line, or your apps. A tap listens, or says why the AI is not
+ready where nothing can be recorded; so does a question that needs the AI. With nothing of yours on it, the screen says "Not ready" and why.
 
 **While the microphone is on, the display shows a microphone and "Listening"**, the same in a
 question, a practice, a decision and the interpreter.
@@ -182,7 +185,7 @@ from one card to the next. A long text or a list is swiped through first.
   goes into that field, as always.
 
 **Timers.** A timer runs on while you do other things, takes the display when time is up (while an
-answer is on its way, right after it; until then its name stands below), and its ring blinks. A swipe up puts a minute on; with one
+answer is on its way, right after it; until then its name stands below; while captions run, after them), and its ring blinks. A swipe up puts a minute on; with one
 timer a swipe down takes one off, with several it shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
 at most twelve hours ahead. If that would be on another day, or late at night, it sets nothing and
@@ -239,6 +242,9 @@ on the phone works too. How good a translation is depends on your model.
 
 **Captions and listening along.** The glasses ask you to check with the people around you
 first. **Captions** show what is said two to four seconds later. A tap asks "what did I miss?".
+Captions do not translate. When somebody speaks a language that is not set in Settings, the words shown are
+wrong. After two longer sentences one line then says "This sounds like Spanish" and what to say to have it
+translated. Nothing starts by itself. The line does not come with "Hears better" on.
 **Listen along** shows nothing until you tap. Then the last things said are written out, and the
 question somebody asked you follows by itself, in their words. It is picked by simple rules, not by a
 model, so read it: it can be the wrong one. Without a clear question you see the words themselves.
@@ -246,6 +252,11 @@ The bottom line says what a touch does: swipe up for all the words, down at thei
 again, tap to go back. After two minutes it goes away by itself. The top line says "MIC ON" while the
 microphone is on, for 30 minutes at most. It does not know who is speaking, and several voices at once
 come out badly. What others say is never sent to a cloud service.
+A timer or a reminder that comes due does not end them. The top line says it beside "MIC ON" ("Time is up: Pasta")
+until a swipe down says that you saw it, and the whole message comes when the captions end.
+A double tap ends captions and forgets the text. Made while you read what you missed, or read back, it switches
+the microphone off and leaves the text to read, for five minutes or until the next double tap. Swipe up there for what
+was said before, also when the microphone went off by itself.
 
 **Speak without notes.** Write points or a whole script on **My things**, under **Talks**.
 Points tick themselves off as you say them; a script moves along with your voice. A double

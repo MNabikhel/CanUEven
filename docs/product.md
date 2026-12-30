@@ -62,6 +62,16 @@ for working on the project are in [CLAUDE.md](../CLAUDE.md).
   connected service. See [work-iq.md](work-iq.md).
 - **Company computers are respected.** A block is reported, never worked around.
 
+## LM Studio is the person's own program
+
+- **CanUEven talks to it only through its server and its `lms` command,** and never reads or changes its files.
+- **One exception, decided by the owner on 2026-12-29:** CanUEven may start LM Studio's own program the way
+  a person does, so that its window opens. Started through `lms` alone it runs hidden, and the owner could then
+  not open it. The window is the default, and taking the tick away in Settings starts it
+  without one.
+- **What the exception does not cover:** ending LM Studio, installing or downloading it, and getting around
+  a block. LM Studio stays open when CanUEven closes ([lmstudio.mjs](../bridge/lmstudio.mjs)).
+
 ## Being honest about the product
 
 - **Real glasses have not been tried.** Screens are checked with drawing code and Even's simulator.

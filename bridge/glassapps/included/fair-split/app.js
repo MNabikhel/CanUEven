@@ -286,7 +286,7 @@ function off([x, y], [ax, ay], [bx, by]) {
 function labels(S, drawn, more) {
   const faces = [...S.values()], taken = [], out = [];
   for (const one of [...drawn].sort((a, b) => a.i - b.i)) {
-    const { line, text, light, width } = one, half = wide(text) * 5.3 + 5, [ux, uy] = line.u;
+    const { line, text, light } = one, half = wide(text) * 5.3 + 5, [ux, uy] = line.u;
     const others = [...drawn.filter((o) => o !== one), ...more];
     const long = Math.hypot(line.to[0] - line.from[0], line.to[1] - line.from[1]), covers = Math.min((2 * half) / (Math.abs(ux) || 1e-9), (2 * PILL) / (Math.abs(uy) || 1e-9));
     let best = null;

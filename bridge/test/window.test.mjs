@@ -2,7 +2,7 @@
 // window is drawn by a program (Electron) that is fetched only then. These checks cover the
 // choice, and what happens on a computer that does not allow the program: one plain reason,
 // no endless wait, the browser instead, and no second try at the next start.
-import test, { after } from 'node:test';
+import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -147,6 +147,7 @@ test('a download that never arrives is given up on, not waited for forever', asy
 // longer than any pause, shorter than the whole. With 0.4 seconds of patience and pieces 0.12
 // seconds apart, one of them failed on a Windows machine of GitHub's: a slow start of the stand-in
 // program or a slow write to the disk is enough for that. If one fails again, it says how far it got.
+describe('the two slow ones, side by side', { concurrency: 2 }, () => {
 test('a slow download that keeps arriving is waited for, and its progress is reported', async () => {
   const f = folder();
   const seen = [];
@@ -167,6 +168,7 @@ test('the count shown is the download alone, and a slow unpacking afterwards say
   assert.ok(counted.every((bytes, i) => i === 0 || bytes >= counted[i - 1]), `the count does not go back: ${seen}`);
   assert.ok(counted.every((bytes) => bytes <= 4000), `the count is only what was downloaded (4000 bytes): ${seen}`);
   assert.ok(seen.slice(first).every((x) => x === 'unpacking'), `no count while unpacking: ${seen}`);
+});
 });
 
 test('a download folder that cannot be removed yet (a virus scanner still reading it) does not stop the window', async () => {

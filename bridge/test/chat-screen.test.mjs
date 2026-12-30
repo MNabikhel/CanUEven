@@ -114,7 +114,8 @@ for (const [name, top, moves] of [['a long answer that opens the conversation is
 test('one field and one button: grey while empty, blue with words, and three sentences on Home only', async (t) => {
   const s = await screen(t); await s.start();
   assert.equal(s.field.placeholder, 'What do you need?'); assert.equal(s.send.textContent, 'Send'); assert.equal(s.send.className.includes('chat-next'), false);
-  assert.deepEqual(s.buttons(), ['What can my glasses do?', 'Only listen for Mandarin', 'Make me a push-up counter']);
+  assert.deepEqual(s.buttons(), ['What can my glasses do?', 'Connect my calendar', 'Make me an app that counts my push-ups']);
+  computer.state = { ...computer.state, calendar: true }; await s.chat.look(); assert.equal(s.buttons()[1], 'What do I have today?', 'connected already');
   s.type('hello'); assert.ok(s.send.className.includes('chat-next')); assert.ok(s.body.className.includes('chat-typing'));
   s.type(''); assert.equal(s.body.className.includes('chat-typing'), false);
   for (const [on, hint] of [['apps', 'What do you need?'], ['settings', 'What should change?'], ['things', 'What do you need?']]) {
@@ -143,7 +144,7 @@ test('a sentence: what is sent, the words as they come, the place opened and mar
   const s = await screen(t, { places: ['hearing.language'] }); await s.start();
   computer.says['Only listen for Mandarin'] = { words: ['Questions'], line: { id: 'l3', text: 'Questions are heard in Mandarin only.', show: { place: 'hearing.language' }, back: true } };
   computer.does['chat/back'] = (b) => ({ id: 'l4', said: '', text: `Both are heard again (${b.id}).` });
-  s.button('Only listen for Mandarin').press();
+  s.type('Only listen for Mandarin'); s.send.press();
   await until(() => s.marks['hearing.language'].className.includes('chat-here'));
   const [, sent] = s.said()[0];
   assert.deepEqual([sent.text, sent.language, sent.at, typeof sent.zone], ['Only listen for Mandarin', 'en', { screen: 'home' }, 'string']);
@@ -159,7 +160,7 @@ test('a sentence: what is sent, the words as they come, the place opened and mar
 test('the line stays when the chat itself moves to another screen and the page looks again while it moves', async (t) => {
   const s = await screen(t, { places: ['hearing.language'] }); await s.start(); s.pageLooks = true;
   computer.says['Only listen for Mandarin'] = { line: { id: 'l3', text: 'Questions are heard in Mandarin only.', show: { place: 'hearing.language' }, back: true } };
-  s.button('Only listen for Mandarin').press();
+  s.type('Only listen for Mandarin'); s.send.press();
   await until(() => s.button('Take back')); await rest();
   assert.equal(s.big(), 'Questions are heard in Mandarin only.');
 });

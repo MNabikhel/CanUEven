@@ -53,6 +53,14 @@ en: Open LM Studio, go to the Developer tab and switch the server on. If a secur
 zh: 请打开 LM Studio，进入 Developer 页，把服务器打开。公司电脑上如果被安全设置拦下，请咨询 IT 部门。
 place: home.model
 
+## lm-no-window
+when: lm!=none, lm!=unopened
+ask: i cant open lm studio; lm studio does not open; lm studio wont open; lm studio has no window; where is the lm studio window; lm studio is in task manager but there is no window
+问: lm studio 打不开; 打不开 lm studio; lm studio 没有窗口; lm studio 的窗口在哪里
+en: It may be running without its window. On Windows press Ctrl+Shift+Esc, choose LM Studio, press End task. On a Mac or Linux quit it. Then press Start LM Studio's server on Home.
+zh: 它可能没有窗口地在运行。Windows：按 Ctrl+Shift+Esc，选 LM Studio，按“结束任务”。Mac 或 Linux：退出它。再在主页按“启动 LM Studio 的服务器”。
+place: answers.model
+
 ## lm-model
 when: lm=no-model
 ask: no chat model; there is no model; which model do i download; model list is empty; no model in lm studio; how do i get a model
@@ -84,14 +92,14 @@ zh: 如果你的模型已经不在 LM Studio 里，请在设置里另选一个�
 place: answers.model
 
 ## lm-token
-ask: lm studio wants a token; lm studio wants a token; require authentication; api token needed; token refused; lm studio asks for a token
+ask: lm studio wants a token; require authentication; api token needed; token refused; lm studio asks for a token
 问: lm studio 要令牌; 需要令牌; 令牌被拒绝; require authentication 是什么
 en: Require Authentication is on in LM Studio. Switch it off under Developer, Server Settings, or make a token there and paste it in Settings, never here.
 zh: LM Studio 打开了 Require Authentication。在 Developer 页的 Server Settings 里关掉它，或在那里新建令牌，粘贴到设置里，不要粘贴在这里。
 place: answers.model
 
 ## lm-old
-ask: lm studio version; lm studio is too old; do i need to update lm studio; too old to download; lm studio version
+ask: lm studio version; lm studio is too old; do i need to update lm studio; too old to download
 问: lm studio 太旧; 要更新 lm studio 吗; lm studio 版本
 en: An old LM Studio cannot download a model when asked. Update LM Studio, or get a chat model in its Discover tab.
 zh: 旧版 LM Studio 不能替你下载模型。请更新它，或在它的 Discover 页里自己下载聊天模型。
@@ -126,7 +134,7 @@ zh: LM Studio 里的聊天模型都可以，在设置里选。中文请选中文
 place: answers.model
 
 ## wrong-answers
-ask: made that up; wrong answer; the answer is wrong; it is lying; it made that up; wrong answer; stupid ai; can i trust the answers
+ask: made that up; wrong answer; the answer is wrong; it is lying; it made that up; stupid ai; can i trust the answers
 问: 答案是错的; 回答不对; 它在瞎编; 答案可信吗
 en: The AI can be wrong and sound sure. Check what matters: health, money, law, dates. A bigger model makes fewer mistakes, if the memory is enough.
 zh: AI 可能答错，而且说得很肯定。重要的事请核对：健康、钱、法律、日期。内存够的话，大一点的模型错得少。
@@ -224,7 +232,7 @@ en: Yes, this computer has to stay on and awake: it does the answering. Set the 
 zh: 对。电脑要一直开着、不能睡眠，回答是在它上面生成的。睡眠时间在系统设置里改；公司电脑请保持公司的设置。
 
 ## from-anywhere
-ask: outdoor use; can i use it outside; can i use it away from home; use it on the train; can i use it on mobile data; tailscale; outdoor use; on the go; use it from anywhere
+ask: outdoor use; can i use it outside; can i use it away from home; use it on the train; can i use it on mobile data; tailscale; on the go; use it from anywhere
 问: 出门能用吗; 在外面能用吗; 用流量能用吗; tailscale 怎么用
 en: Yes, with a private network such as Tailscale on the phone and this computer, and the computer left on. Do not put CanUEven on a public address.
 zh: 可以：手机和这台电脑都装 Tailscale 这类私人网络，并让电脑开着。不要把 CanUEven 放到公开网址上。
@@ -238,7 +246,7 @@ zh: 没有网络就没有码。开着 Work IQ 时，只有加密的连接（私�
 place: home.connect
 
 ## port
-ask: another program is using; address in use; port 8787 is in use; address in use; another program is using the port; the port number changed
+ask: another program is using; address in use; port 8787 is in use; another program is using the port; the port number changed
 问: 端口被占用; 8787 被占用; 端口变了
 en: If another program has the usual port, CanUEven may take another number, or not start and say what to change. Read the start window, then scan the code again.
 zh: 常用端口被别的程序占了时，CanUEven 可能改用另一个端口号，或者不启动，并说明要改哪里。请看启动窗口，再重新扫码。
@@ -293,14 +301,14 @@ zh: 录到的是静音。轻点一下，在它听的时候说话，再点一下�
 when: hearing=trouble
 ask: huggingface blocked; speech model failed; getting the speech model; speech is not ready; typing works but talking does not; speech model download failed; huggingface is blocked
 问: 语音模型下载失败; 语音还没准备好; 打字可以说话不行
-en: The speech model is not there yet or did not load. CanUEven tries again by itself; typing works meanwhile. If the network refuses it, ask IT to allow huggingface.co.
-zh: 语音模型还没下载好或没有载入。CanUEven 会自己再试，打字提问照常可用。如果被网络拒绝，请让 IT 允许 huggingface.co。
+en: The speech model is not there yet or did not load. CanUEven tries again by itself; typing works meanwhile. If the network refused it, ask IT to allow huggingface.co, then start CanUEven again.
+zh: 语音模型还没下载好或没有载入。CanUEven 会自己再试，打字提问照常可用。如果被网络拒绝，请让 IT 允许 huggingface.co，再重新启动 CanUEven。
 
 ## misheard
 ask: it mishears me; wrong words; it writes nonsense; it never gets my name right; it hears chinese when i speak english; improve the hearing; it does not understand me
 问: 总是听错; 听错字; 名字总听错; 我说英语它听成中文; 听得不准
-en: Choose only the language you speak, add names under Names on My things, or switch on Hears better in Settings: 243 MB, once, with a licence of its own.
-zh: 只选你说的那种语言；在“我的内容”的“让它听对人名”里添加名字；或在设置里打开“听得更准”：下载一次 243 MB，它有自己的许可。
+en: Choose only the language you speak, add names under Names on My things, or set up Hears better in Settings with one press: 243 MB, once, with a licence of its own.
+zh: 只选你说的那种语言；在“我的内容”的“让它听对人名”里添加名字；或在设置里一键设置“听得更准”：下载一次 243 MB，它有自己的许可。
 place: hearing.better
 
 ## speak-chinese
@@ -374,7 +382,7 @@ zh: 密钥不在使用时，设置里可以删除。在那家公司那里它仍�
 place: answers.key
 
 ## what-leaves
-ask: do you save this; is it private; does anything leave this computer; who can see my questions; is it private; is it listening all the time; do you save my questions; is my data sold; where do my questions go; privacy; is it safe
+ask: do you save this; is it private; does anything leave this computer; who can see my questions; is it listening all the time; do you save my questions; is my data sold; where do my questions go; privacy; is it safe
 问: 有内容会离开这台电脑吗; 我的问题会传出去吗; 谁能看到我的问题; 会一直在听吗; 会保存我的问题吗; 隐私; 安全吗
 en: With LM Studio, questions are answered on this computer; Claude, ChatGPT or a connected service gets something only after you choose it.
   Answers go to the glasses through the Even app. On the same Wi-Fi, people who only listen cannot read them; someone who tampers with the network can. CanUEven saves and logs no questions; LM Studio may log them itself.
@@ -415,7 +423,7 @@ en: Unpack the ZIP first: on Windows, right-click it and choose Extract All. The
 zh: 请先解压 ZIP：在 Windows 上右键选“全部解压缩”。然后在新文件夹里双击启动文件。
 
 ## windows-warning
-ask: smartscreen blocks it; windows protected your pc; unknown publisher; is it a virus; smartscreen blocks it
+ask: smartscreen blocks it; windows protected your pc; unknown publisher; is it a virus
 问: windows 已保护你的电脑; 提示未知发布者; 是病毒吗
 en: Windows says this about downloaded start files. If you got it from the project's own GitHub page: More info, then Run anyway. On a company computer, ask IT.
 zh: Windows 对下载的启动文件会这样提示。如果来自本项目的 GitHub 页面，点“更多信息”再点“仍要运行”。公司电脑请咨询 IT 部门。
@@ -503,8 +511,8 @@ place: work.iq
 ## work-iq-fails
 ask: work iq not working; work iq does not work; work iq error; eula; workiq sign in failed
 问: work iq 用不了; work iq 报错; work iq 登录失败
-en: Settings, Work IQ, says what is missing. Accepting Microsoft's terms and signing in are yours to do, with the steps in docs/work-iq.md.
-zh: 设置的 Work IQ 部分会写明缺什么。接受微软条款和登录要你自己做，步骤见 docs/work-iq.md。
+en: Open Settings, Work IQ, on the computer. It has a button for Microsoft's terms, one to sign in, and one to check it, and says what is missing.
+zh: 在电脑上打开设置里的 Work IQ。那里有接受微软条款、登录和检查的按钮，也会写明缺什么。
 place: work.iq
 
 ## make-app
@@ -515,7 +523,7 @@ zh: 可以。说出想要什么，例如“帮我做一个俯卧撑计数器”�
 place: apps.build
 
 ## build-failed
-ask: could not get this app to work; app build stuck; the app could not be built; building failed; it could not get this app to work; app build stuck
+ask: could not get this app to work; app build stuck; the app could not be built; building failed; it could not get this app to work
 问: 应用做失败了; 做应用失败; 应用没做成
 en: A small model on this computer often fails at apps. Ask for something simpler, take a bigger model, or let Claude or ChatGPT build with your own key.
 zh: 电脑上的小模型做应用常常失败。把要求说简单些，换大一点的模型，或用自己的 Claude、ChatGPT 密钥来做。
@@ -547,6 +555,13 @@ ask: where are my notes; it forgot what i told it; how do i make it remember thi
 en: Switch keeping on under My things, then say "remember that ..." and tap to confirm. It is a plain file on this computer: keep no passwords there.
 zh: 在“我的内容”里打开记事，然后说“记住……”再点一下确认。内容是这台电脑上的普通文件，不要存密码。
 place: things.notes
+
+## send-text
+ask: how do i send a text to my glasses; can i put text on the glasses; how do i read a text on my glasses; send something to the glasses
+问: 怎么把文字发到眼镜; 能在眼镜上看一段文字吗; 怎么在眼镜上看我的文字
+en: Under My things, "Send to glasses" opens a text on the glasses at once. It is not saved.
+zh: “我的内容”里的“发到眼镜”会马上在眼镜上打开一段文字，不会保存。
+place: things.send
 
 ## papers
 ask: can it read my pdf; ask about a document; read my files; take a picture with the glasses; my scanned file does not work
@@ -597,7 +612,7 @@ en: Here I help set things up, find faults and change settings. On the glasses y
 zh: 在这里，我帮你设置、找问题、改设置。在眼镜上可以提问、计时、记事、用应用。
 
 ## cannot
-ask: why can it not do anything; call my mom; can it play music; can it send email; can it make calls; can it show the weather; what is the weather; can it browse the internet; why can it not do anything
+ask: why can it not do anything; call my mom; can it play music; can it send email; can it make calls; can it show the weather; what is the weather; can it browse the internet
 问: 能放音乐吗; 能打电话吗; 能发邮件吗; 今天天气怎么样; 能上网查吗
 en: Not by itself: no live weather, news or prices, no sound, no calls. A connected service can do some things, after your tap.
 zh: 它自己做不到：没有实时天气、新闻和价格，没有声音，不能打电话。连接的服务可以做一些事，要你点一下确认。

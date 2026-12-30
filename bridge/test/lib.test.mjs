@@ -10,20 +10,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
-  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
+  wavFromPcm, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, sortWays, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
-  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
+  speechModelProblem, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
   speechPartMessage, claudePartMessage, plainSaveError, savedKey, AT_START,
 } from '../lib.mjs';
 import { readToolStream } from '../workiq.mjs';
 import { held, utf16 } from './helpers.mjs';
 
-// test/all.mjs finds the check files itself (all.test.mjs tries it). Nothing else may stand in the "test" script: an "|| exit 0" at its
-// end would make every failed check count as passed.
-test('npm test is test/all.mjs and nothing else', () => {
-  const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(bridge, 'package.json'), 'utf8')).scripts.test, 'node test/all.mjs');
+// all.mjs finds the check files itself, so none can be left out; all.test.mjs tries it. Nothing else may stand in the line:
+// an "|| exit 0" at its end would make every failed check count as passed.
+test('"npm test" is the program that runs every check file, and nothing else', () => {
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.test, 'node test/all.mjs');
 });
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -610,7 +609,7 @@ test('the conversation is forgotten when the idle time runs out, not when the ne
 
 test('speechModelProblem: a busy huggingface.co is said as that, without its long address', () => {
   const at = 'occurred while trying to load file: "https://huggingface.co/Xenova/whisper-base/resolve/main/onnx/decoder_model_merged_quantized.onnx".';
-  for (const why of [`Error (429) ${at}`, `Error (502) ${at}`, `Internal server error error ${at}`, `Service unavailable ${at}`, `Bad gateway error ${at}`]) {
+  for (const why of [`Error (429) ${at}`, `Error (502) ${at}`, `Internal server error error ${at}`, `Service unavailable ${at}`, `Bad gateway error ${at}`, '429 from the server', '503 from the server']) {
     const said = speechModelProblem(why, 'Xenova/whisper-base', { isDefault: true });
     assert.match(said, /did not work: huggingface\.co is too busy right now\. Leave CanUEven open: it tries again in a few minutes/, why);
     assert.doesNotMatch(said, /https?:|onnx|\(\d{3}\)/, why);
@@ -696,7 +695,7 @@ test('a missing speech or Claude part is told with a step a person can take, and
   const at = '/x/bridge/node_modules/y/';
   for (const e of [new SyntaxError('Unexpected end of input'), new Error(`Cannot find module '${at}dist/a.js' imported from ${at}b.js`), new Error("Cannot find module 'C:\\\\x\\\\a.js'"), new Error("Cannot find module './a.js'")]) {
     for (const out of [speechPartMessage(e, 'win32', 'x64'), claudePartMessage(e)]) {
-      assert.match(out, /is damaged\..*close CanUEven and start it again while connected to the internet/);
+      assert.match(out, /is damaged\..*close CanUEven \(its start window too\) and start it again while connected to the internet/);
       assert.doesNotMatch(out, /node_modules/);
     }
   }
@@ -750,8 +749,24 @@ test('retryLater remembers a failed download for a while, in memory only', () =>
   t += 1;
   assert.equal(r.blocked('m'), null, 'after the wait it may be tried again');
   r.failed('m', e);
+  assert.equal(r.last('m'), e, 'why it failed is known until something works');
   r.clear('m');
-  assert.equal(r.blocked('m'), null);
+  assert.equal(r.blocked('m'), null); assert.equal(r.last('m'), null);
+  // a network that said no is not asked again by itself, however long it takes
+  const no = Object.assign(new Error('no'), { refused: true });
+  r.failed('m', no); t += 1e10;
+  assert.equal(r.blocked('m'), no);
+  r.clear('m');
+  assert.equal(r.blocked('m'), null, 'only when somebody asks for it');
+});
+
+test('a refused download: who said no, what to do, and nothing about trying again by itself', () => {
+  for (const [why, kind] of [['Forbidden access to file: "x"', ''], ['Unauthorized access to file: "x"', ''], ['403 from the server', ''], ['407 from the server', ''], ['fetch failed', 'refused']]) {
+    assert.equal(isRefusal(why, kind), true, why);
+    const said = speechModelProblem(why, 'm', { isDefault: true, proxyKind: kind });
+    assert.match(said, /Once it is allowed, start CanUEven again\./, why); assert.doesNotMatch(said, /tries again|Connect to the internet/, why);
+  }
+  for (const [why, kind] of [['fetch failed', ''], ['fetch failed', 'silent'], ['ENOSPC', ''], ['a web page arrived', ''], ['Error (429) occurred', ''], ['503 from the server', ''], ['Could not locate file', '']]) assert.equal(isRefusal(why, kind), false, why);
 });
 
 test('oneAtATime runs tasks strictly in order, and a failed one does not hold up the next', async () => {
@@ -806,12 +821,9 @@ test('hasSpeech tells speech from silence and steady noise', () => {
   assert.equal(hasSpeech(make(30, () => noise() * 0.03)).speech, false, 'half a minute of hiss');
 });
 
-test('pcmStats and wavFromPcm', () => {
-  const silent = Buffer.alloc(32000);
-  assert.deepEqual(pcmStats(silent), { seconds: 1, rms: 0 });
+test('wavFromPcm', () => {
   const loud = Buffer.alloc(32000);
   for (let i = 0; i < 16000; i++) loud.writeInt16LE(Math.round(Math.sin(i / 5) * 8000), i * 2);
-  assert.ok(pcmStats(loud).rms > 0.1);
   const wav = wavFromPcm(loud);
   assert.equal(wav.length, 32044);
   assert.equal(wav.toString('ascii', 0, 4), 'RIFF');

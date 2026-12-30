@@ -85,7 +85,7 @@
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 8px; background: var(--fill); font-weight: 600; white-space: nowrap; transition: background var(--quick), color var(--quick); }
   .btn:hover { background: var(--fill-over); }
   .btn.next { background: var(--next); color: var(--on-next); }
-  .btn.next:hover { background: var(--next-over); }
+  .btn.next:not(:disabled, [aria-disabled="true"]):hover { background: var(--next-over); }
   .btn:active { transform: translateY(1px); }
   .btn:focus-visible { outline-offset: 2px; border-radius: 8px; }
   .btn:is([aria-disabled="true"], :disabled) { color: var(--soft); background: var(--fill); cursor: default; transform: none; }
@@ -115,7 +115,7 @@
 
   /* one of several, or yes and no */
   .option { display: grid; grid-template-columns: 20px 1fr; gap: 0 12px; padding: 8px 0; cursor: pointer; }
-  .option:first-child { padding-top: 2px; }
+  .option:first-child { padding-top: 2px; } .option:has(> input[hidden]) { display: block; cursor: default; }
   .option input { appearance: none; width: 20px; height: 20px; margin: calc(.75rem - 10px) 0 0; border: 1.5px solid var(--edge); border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
   .option input[type="radio"]:checked { border: 6px solid var(--ink); }
   .option input[type="checkbox"] { border-radius: 6px; }
@@ -155,12 +155,14 @@
      How much that is hangs on how many squares the code has: codeFits in panel.js; until then, for one of 45 */
   #qr { display: block; width: 117.78%; max-width: none; margin: -8.89%; background: #fff; } .bad, .note.bad { color: var(--stop); }
   #shortcut-home .note { font-size: .875rem; }
-  #wanted-top, .wanted-line.now { background: var(--fill); border-radius: 12px; padding: 14px 16px; font-size: .875rem; } #wanted-top { margin-bottom: 24px; }
   @media (prefers-color-scheme: dark) { .code { padding: 24px; border-radius: 12px; overflow: hidden; } }
   /* a thing to know before saying yes */
   .care { background: var(--fill); border-radius: 12px; padding: 16px 20px 12px; }
   .care .btn:not(.next) { background: var(--paper); } .care .btn:not(.next, :disabled, [aria-disabled="true"]):hover { background: var(--fill-over); }
   .care p + p { margin-top: 8px; }
+  /* the glasses wait for something: at the top of any screen, and on Connectors at the place itself */
+  #wanted-top, .wanted-line.care { padding-block: 14px; margin-bottom: 16px; } #wanted-top { margin-bottom: 24px; }
+  #wanted-top:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 
   /* ---- the glasses ---- */
   .shot { display: block; width: 100%; aspect-ratio: 2; border-radius: 8px; background: #000; color: var(--lens); padding: 2.5%; object-fit: contain; }
@@ -205,17 +207,17 @@
   /* ---- Settings, Connectors, My things ---- */
   .over { display: block; margin-bottom: 6px; }
   #settings .more { margin-top: 16px; } #chinese-part { margin-top: 12px; }
-  #settings .more .field + .small, #model-help { margin-top: 8px; } #settings .more p + p, #lm-token-part, #cloud-model-part, #better-note, #speech-goes { margin-top: 8px; }
+  #settings .more .field + .small, #model-help { margin-top: 8px; } #settings .more p + p, #lm-token-part, #cloud-model-part, #better-own, #speech-goes { margin-top: 8px; } #better-part > :is(#better-note, #better-again) { margin: 0 0 8px 32px; } #better-set-up { margin: 12px 0 8px; white-space: normal; }
   #lm-token-part, #cloud-model-part, #model-name-part { margin-top: 12px; } #copilot-part > * + *, #build-copilot > * + * { margin-top: 8px; } #copilot-part ol, #build-copilot ol { padding-left: 20px; list-style: decimal; } #copilot-part li + li, #build-copilot li + li { margin-top: 4px; } #copilot-part:not([hidden]) + #key-part:not([hidden]) { margin-top: 16px; } #build-copilot { margin-bottom: 16px; } #cloud-warn { margin-top: 16px; }
   #build-goes, #update-note, #update-asks { margin-top: 12px; } #update-does { margin-top: 16px; }
   #better-part { margin-top: 12px; } #better-part .option:first-child { padding-top: 8px; }
-  #licence p + p { padding-bottom: 4px; } #licence .small a + a, .links button:not([hidden]) ~ button { margin-left: 16px; }
+  #licence { margin-bottom: 8px; } #licence p + p { padding-bottom: 4px; } .links button:not([hidden]) ~ button { margin-left: 16px; }
   #settings .note { font-size: .875rem; line-height: 1.25rem; } #settings .note:not(.bad), #saved.note { color: var(--soft); } #saved.note { color: inherit; font-size: 1rem; line-height: 1.5rem; } #saved.note.bad { color: var(--stop); }
   #lm-checks { display: grid; gap: 16px; margin-top: 16px; } #lm-checks li > * { display: block; } #lm-checks .detail { color: var(--soft); overflow-wrap: anywhere; } #lm-checks .btn { margin-top: 8px; }
   #lm-checks .bad { color: inherit; } #lm-checks .bad .detail { color: var(--stop); }
   #lines .in > * + *, #workiq-part > * + *, #workiq-part > div > * + * { margin-top: 12px; } #lines .in [role=radiogroup] { margin-top: 0; }
   #workiq-warn ul { margin-top: 8px; display: grid; gap: 4px; } #workiq-warn li { list-style: disc; margin-left: 20px; }
-  #workiq-part pre { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; background: var(--fill); border-radius: 12px; padding: 12px 16px; overflow-x: auto; }
+  #workiq-setup > * + * { margin-top: 8px; }
   .care > .option:last-child { margin-top: 8px; }
   .save:not(:has(> :not([hidden]))), #unsaved:has(~ #saved:not([hidden])) { display: none; }
   #save-bar span { overflow-wrap: anywhere; min-width: 0; } #saved { flex: 1 1 280px; } #saved.busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--edge); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
@@ -360,121 +362,6 @@
   }
   @media (pointer: coarse) and (max-width: 800px) { .menu { --row: max(3rem, 44px); } }
 
-  /* ---- until they are rebuilt: My things, Connectors and Settings (data-old) keep their rules, in the colours above.
-     Nothing of the rules above reaches into them. A screen that is rebuilt loses data-old, and the last one this part. ---- */
-  .screen[data-old] {
-    --surface: var(--paper); --line: var(--fill-over); --press: var(--ink); --press-over: var(--ink); --on-press: var(--paper); --calm: var(--fill); --calm-over: var(--fill-over);
-    --go: var(--ink); --go-tint: var(--fill); --care-ink: var(--ink); --care-tint: var(--fill); --care-line: var(--edge); --on-mark: var(--paper); --ring: var(--ink);
-    --ui: var(--font); --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
-    font-size: .9375rem; line-height: 1.5;
-  }
-  .screen[data-old] :where(:not(h1, .lead)) { all: revert; } .screen[data-old] :where(:not(h1, .lead)), .screen[data-old] ::before { box-sizing: border-box; }
-  .screen[data-old] .lead { margin-bottom: 40px; }
-  .screen[data-old] a { color: var(--go); }
-  .screen[data-old] :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-  .screen[data-old] :is(a, button.link, summary):focus-visible { border-radius: 4px; }
-  .screen[data-old] h2 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; margin: 0 0 12px; }
-  .screen[data-old] .box { padding: 0; }
-  .screen[data-old] .box + .box { margin-top: 48px; }
-  .screen[data-old] button.act, .screen[data-old] a.act, .screen[data-old] button.plain { font: inherit; cursor: pointer; min-height: 42px; border-radius: 8px; padding: 8px 18px; border: 0; font-weight: 600; }
-  .screen[data-old] a.act { display: inline-flex; align-items: center; text-decoration: none; }
-  .screen[data-old] button.act, .screen[data-old] a.act { background: var(--press); color: var(--on-press); }
-  .screen[data-old] :is(button, a).act:hover { background: var(--press-over); }
-  .screen[data-old] button.plain { background: var(--calm); color: var(--ink); }
-  .screen[data-old] button.plain:hover { background: var(--calm-over); }
-  .screen[data-old] button:active { transform: translateY(1px); }
-  .screen[data-old] button:disabled { opacity: .5; cursor: default; transform: none; }
-  .screen[data-old] button.link { font: inherit; cursor: pointer; padding: 0; border: 0; background: none; color: var(--go); text-decoration: underline; }
-  .screen[data-old] .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-  .screen[data-old] .now { margin: 0; }
-  .screen[data-old] .now + .note { margin-top: 6px; font-size: .875rem; }
-  .screen[data-old] .note { font-size: .875rem; color: var(--soft); margin: 12px 0 0; }
-  .screen[data-old] .note.bad { color: var(--stop); }
-  .screen[data-old] .note.good { color: var(--go); }
-  .screen[data-old] details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px; }
-  .screen[data-old] summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
-  .screen[data-old] details .note { margin-top: 4px; }
-  .screen[data-old] details .note + .note { margin-top: 10px; }
-  .screen[data-old] h3 { font-size: .9375rem; font-weight: 600; margin: 24px 0 12px; }
-  .screen[data-old] label.field { display: block; font-weight: 600; margin: 20px 0 6px; }
-  .screen[data-old] h2 + label.field { margin-top: 0; }
-  .screen[data-old] .help { font-size: .875rem; color: var(--soft); margin: 6px 0 0; max-width: 64ch; }
-  .screen[data-old] select, .screen[data-old] textarea, .screen[data-old] input:where(:not([type=checkbox], [type=radio], [type=file], [type=range])) { font: inherit; color: var(--ink); width: 100%; max-width: 480px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); }
-  .screen[data-old] textarea { max-width: none; resize: vertical; }
-  .screen[data-old] ::placeholder { color: var(--soft); opacity: 1; }
-  .screen[data-old] input[type=checkbox], .screen[data-old] input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--go); flex: none; }
-  .screen[data-old] input[type=file] { font: inherit; color: var(--soft); max-width: 100%; }
-  .screen[data-old] ::file-selector-button { font: inherit; font-weight: 600; cursor: pointer; min-height: 42px; margin-right: 12px; padding: 8px 18px; border: 0; border-radius: 8px; background: var(--calm); color: var(--ink); }
-  .screen[data-old] .ask input[type=text] { max-width: none; }
-  .screen[data-old] .choices { display: grid; gap: 8px; }
-  .screen[data-old] .choice { display: grid; grid-template-columns: 22px 1fr; gap: 2px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
-  .screen[data-old] .choice:hover { border-color: var(--edge); }
-  .screen[data-old] .choice:has(input:checked) { border-color: var(--go); background: var(--go-tint); }
-  .screen[data-old] .choice.cloud:has(input:checked) { border-color: var(--care-line); background: var(--care-tint); }
-  .screen[data-old] .choice input { margin: 2px 0 0; }
-  .screen[data-old] .choice b { font-weight: 600; }
-  .screen[data-old] .choice span { grid-column: 2; font-size: .875rem; color: var(--soft); }
-  .screen[data-old] .choice:has(input:checked) span { color: var(--ink); }
-  .screen[data-old] .warn { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; margin: 14px 0 0; font-size: .875rem; }
-  .screen[data-old] .warn label { display: flex; gap: 10px; margin-top: 10px; font-weight: 600; cursor: pointer; }
-  .screen[data-old] .warn ul { margin: 6px 0 2px; padding-left: 20px; }
-  .screen[data-old] details.small { margin: 6px 0 0; padding: 0; border: 0; font-size: .875rem; }
-  .screen[data-old] .ask { display: flex; gap: 10px; margin: 16px 0 0; max-width: 624px; }
-  .screen[data-old] .apps { list-style: none; margin: 0; padding: 0; }
-  .screen[data-old] .apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
-  .screen[data-old] .apps li:first-child { border-top: 0; padding-top: 0; }
-  .screen[data-old] .apps li:last-child { padding-bottom: 0; }
-  .screen[data-old] .apps .title { font-weight: 600; overflow-wrap: anywhere; }
-  .screen[data-old] .apps .detail { grid-column: 1; color: var(--soft); font-size: .875rem; overflow-wrap: anywhere; }
-  .screen[data-old] .apps .failed .detail, .screen[data-old] .apps .detail.bad { color: var(--stop); }
-  .screen[data-old] .apps .row-buttons { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
-  .screen[data-old] button.small { min-height: 36px; padding: 5px 14px; font-size: .875rem; }
-  .screen[data-old] .own-field { grid-column: 1 / -1; margin: 10px 0 0; }
-  .screen[data-old] .own-field label.field { margin-top: 0; }
-  .screen[data-old] .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 28px 20px; }
-  .screen[data-old] .cards:empty { display: none; }
-  .screen[data-old] h3.part { font-size: 1.0625rem; margin: 34px 0 14px; }
-  .screen[data-old] .cards li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-  .screen[data-old] .cards .title { font-weight: 600; overflow-wrap: anywhere; margin-top: 6px; }
-  .screen[data-old] .cards .detail { color: var(--soft); font-size: .875rem; overflow-wrap: anywhere; }
-  .screen[data-old] .cards .detail.bad { color: var(--stop); }
-  .screen[data-old] .cards .need, .screen[data-old] .ideas .need { font-size: .875rem; color: var(--soft); }
-  .screen[data-old] .cards .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
-  .screen[data-old] .cards .quiet { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .875rem; padding-top: 2px; }
-  .screen[data-old] .cards .quiet button { min-height: 28px; }
-  .screen[data-old] .cards li.wide { grid-column: 1 / -1; }
-  .screen[data-old] .cards .own-field { width: 100%; }
-  .screen[data-old] .now-list { margin-top: 18px; grid-template-columns: minmax(0, 1fr); padding: 18px; border-radius: 14px; background: var(--paper); }
-  .screen[data-old] .own-shots { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
-  .screen[data-old] .own-picture { --rim: 12px; box-sizing: content-box; width: calc(100% - 2 * var(--rim)); height: auto; aspect-ratio: 2; padding: var(--rim); border-radius: 16px; background: #000; color: var(--lens); }
-  .screen[data-old] .own-shots .own-lens { width: min(100%, 344px); }
-  .screen[data-old] .own-shots .own-picture { width: min(100% - 2 * var(--rim), 320px); }
-  .screen[data-old] .own-lens { margin: 0; width: 100%; padding: 12px 18px; border-radius: 16px; background: #000; color: var(--lens); font: .9375rem/1.4 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .screen[data-old] .ideas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
-  .screen[data-old] .ideas button { text-align: left; }
-  .screen[data-old] #build-line { max-width: none; }
-  .screen[data-old] .facts { margin: 14px 0 0; }
-  .screen[data-old] .facts dt { font-weight: 600; }
-  .screen[data-old] .facts dd { margin: 0 0 10px; color: var(--soft); font-size: .875rem; max-width: 64ch; }
-  .screen[data-old] .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-  .screen[data-old] .player-head h2 { margin: 0; overflow-wrap: anywhere; }
-  .screen[data-old] #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-  .screen[data-old] .ask.wide { max-width: none; }
-  .screen[data-old] .ask button { flex: none; white-space: nowrap; }
-  .screen[data-old] .busy::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 2px solid var(--go); border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: turn .9s linear infinite; }
-  @media (prefers-reduced-motion: reduce) {
-  }
-  @media (forced-colors: active) {
-    .screen[data-old] button.act, .screen[data-old] a.act, .screen[data-old] button.plain, .screen[data-old] .box, .screen[data-old] .warn { border: 1px solid; }
-  }
-  @media (max-width: 760px) and (max-height: 560px) {
-  }
-  @media (max-width: 480px) {
-    .screen[data-old] .ask.wide { flex-wrap: wrap; }
-    .screen[data-old] .ask.wide input { flex: 1 1 100%; }
-    .screen[data-old] .apps li { grid-template-columns: minmax(0, 1fr); }
-    .screen[data-old] .apps .row-buttons { grid-column: 1; grid-row: auto; order: 1; margin-top: 8px; }
-  }
   /* digits drawn as blocks stand in letters of one width: the line under them is made to fit the display */
   .lens { container-type: inline-size; } .lens #lens[style*="monospace"] { font-size: max(.55rem, min(1.25rem, 2.6cqw)); line-height: 1.5; padding-inline: 14px; }
 </style>
@@ -506,9 +393,9 @@
     <h1 id="headline" tabindex="-1" aria-live="polite">Starting...</h1>
     <p class="lead" id="lead">Checking the model and the hearing.</p>
     <!-- the settings file was held when CanUEven started (settings.mjs): what stands below are the usual settings -->
-    <div class="near" id="settings-held" role="status" hidden><p>CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.</p></div>
+    <div class="near" id="settings-held" role="status" hidden><p>CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven (its start window too, not only this page) and start it again.</p></div>
     <!-- a phone still uses a code from before 0.7.0: the code opens right under this, and it goes once the new one was scanned -->
-    <div class="near" id="scan-again" hidden><p>Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.</p><p style="margin-top:16px"><button type="button" class="btn next show-code" id="scan-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div>
+    <div class="near" id="scan-again" hidden><p>Scan the code again with every phone you use. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.</p><p style="margin-top:16px"><button type="button" class="btn next show-code" id="scan-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div>
     <div class="gap buttons soft" id="home-wait" hidden><span class="spin"></span><span id="home-wait-text"></span></div>
     <!-- no AI is chosen yet: the display of Try it (#glasses) stands here meanwhile, with three sentences to press (panel/try-first.js) -->
     <div class="near" id="home-try" hidden>
@@ -526,12 +413,12 @@
           <p id="lm-cannot" hidden></p>
           <p id="lm-about">Free and private: what you ask is answered on this computer. It needs LM Studio.</p>
           <p id="lm-unopened" hidden>LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.</p>
-          <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Opened it already? In LM Studio, go to the Developer tab and switch the server on.</p>
+          <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Still here a few minutes after opening it? In LM Studio, go to the Developer tab and switch the server on.</p>
           <div id="lm-direct" hidden>
             <p style="margin-top:16px"><a class="btn next" id="lm-get" target="_blank" rel="noopener">Download LM Studio</a></p>
-            <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it and open it once.</p>
+            <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it and open it once. CanUEven does the rest.</p>
           </div>
-          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li></ol>
+          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once. CanUEven does the rest.</span></li></ol>
         </div>
       </div>
       <div class="gap pair" id="way-key">
@@ -548,8 +435,8 @@
               </div>
               <p style="margin-top:16px"><button type="button" class="btn" id="home-key-use" aria-disabled="true"></button></p>
             </div>
-            <p class="small soft" id="home-key-help" style="margin-top:12px">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
-            <p class="small soft buttons" id="home-key-make" style="margin-top:8px"><span>Make one:</span><a class="text" id="keys-anthropic" target="_blank" rel="noopener">platform.claude.com</a><a class="text" id="keys-openai" target="_blank" rel="noopener">platform.openai.com</a></p>
+            <p class="small soft" id="home-key-help" style="margin-top:12px">A key is a long password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.</p>
+            <p class="small soft buttons" id="home-key-make" style="margin-top:8px"><span>Make one:</span><a class="text" id="keys-anthropic" target="_blank" rel="noopener" translate="no">Claude (platform.claude.com)</a><a class="text" id="keys-openai" target="_blank" rel="noopener" translate="no">ChatGPT (platform.openai.com)</a></p>
           </div>
           <p class="small soft" id="use-cloud-line" style="margin-top:12px" hidden><button type="button" class="text" id="use-cloud">More choices in Settings</button></p>
         </div>
@@ -557,9 +444,9 @@
     </div>
     <!-- something is wrong: the one button that puts it right -->
     <div class="gap" id="fix" hidden>
-      <div id="fix-llm" hidden><button type="button" class="btn next" id="start-lm">Start LM Studio's server</button><p class="small soft" id="start-lm-help" style="margin-top:16px">Or open LM Studio and switch the server on in its Developer tab.</p></div>
+      <div id="fix-llm" hidden><button type="button" class="btn next" id="start-lm">Start LM Studio's server</button><p class="small soft" id="start-lm-help" style="margin-top:16px">Or open LM Studio and switch the server on in its Developer tab.</p><p style="margin-top:16px"><button type="button" class="text" id="fix-instead" data-go="settings">Use Claude or ChatGPT instead</button></p></div>
       <div id="fix-model" hidden><button type="button" class="btn next" id="get-model"></button><p id="get-smaller-row" style="margin-top:16px"><button type="button" class="text" id="get-smaller"></button></p><p class="small soft" id="get-model-help" style="margin-top:16px; max-width:34em"></p></div>
-      <div id="fix-settings" hidden><button type="button" class="btn next" data-go="settings">Open Settings</button></div>
+      <div id="fix-settings" hidden><p id="fix-first" style="margin-bottom:16px" hidden><a class="btn next" id="add-credit" target="_blank" rel="noopener" hidden></a><button type="button" class="btn next" id="load-again" hidden>Try again</button></p><p class="small bad" id="load-again-note" role="status" style="margin-bottom:16px" hidden></p><button type="button" class="btn next" id="fix-open" data-go="settings">Open Settings</button></div>
     </div>
     <!-- no way in for the phone: why, and what can be done -->
     <div class="gap" id="cannot" style="max-width:34em" hidden>
@@ -674,7 +561,7 @@
         </div>
         <p class="note" id="app-note" hidden></p>
         <div class="care" id="build-none" style="margin-top:16px" hidden>
-          <p id="build-none-yet">There is no model to build apps with yet. Choose one:</p><p id="build-none-why" hidden></p>
+          <p id="build-none-why">There is no model to build apps with yet. Choose one:</p>
           <p class="buttons" style="margin:12px 0 4px"><button class="btn" type="button" id="build-start">Start LM Studio's server</button><button class="btn" type="button" id="build-get" hidden>Get LM Studio</button><button class="btn" type="button" id="build-use-cloud">Use Claude or ChatGPT</button></p>
           <p class="small bad" id="build-start-note" hidden></p>
         </div>
@@ -782,6 +669,7 @@
             <div class="field plain"><input type="password" id="lm-token" autocomplete="new-password" spellcheck="false"></div>
             <p class="small soft">Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.</p>
           </div>
+          <label class="option"><input type="checkbox" id="lm-window"><span>Open LM Studio's window<small>When CanUEven starts LM Studio. Minimise the window rather than close it: closing it can stop the answers.</small><small>Without the tick LM Studio runs hidden, and you may not be able to open it.</small><small>No window, though LM Studio is running? On Windows press Ctrl+Shift+Esc, choose LM Studio, press "End task". On a Mac or Linux quit it. Then press "Start LM Studio's server" on Home.</small></span></label>
         </div>
 
         <div class="more arrive" id="cloud-part" hidden>
@@ -791,7 +679,7 @@
           <div id="key-field">
           <label class="small soft over" for="api-key" id="key-label"></label>
           <div class="field plain"><input type="password" id="api-key" autocomplete="new-password" spellcheck="false" aria-describedby="key-help"></div>
-          <p class="small soft" id="key-help">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
+          <p class="small soft" id="key-help">A key is a long password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.</p>
           <p class="small soft" id="key-stays">It is saved on this computer only and is never shown again. <a class="text" id="key-at" target="_blank" rel="noopener">Create a key</a></p>
           </div>
           <p class="small" id="key-note" role="status" hidden></p>
@@ -824,15 +712,21 @@
         </select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></div>
         <div id="better-part">
           <label class="option"><input type="checkbox" id="better-hearing"><span>Hears better<small>Fewer mistakes, above all in Mandarin and noise. It also answers sooner, most of all on a slower computer.</small></span></label>
+          <p class="small soft" id="better-note" role="status" hidden></p>
+          <button class="btn" type="button" id="better-again" hidden>Try again</button>
           <div class="care arrive" id="licence" hidden>
             <p>It also shows your words while you speak: for that, the sound goes to this computer as you speak.</p>
-            <p>Downloads 243 MB once. Its licence says “for reference and learning purposes only”. On 24 December 2026 its maker added: “Commercial use is permitted.” Read it before using it for work.
-              <a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall/blob/main/MODEL_LICENSE.md" target="_blank" rel="noopener">Read the licence</a></p>
-            <p class="small"><a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a></p>
+            <p>Downloads 243 MB once. Its licence says “for reference and learning purposes only”. On 24 December 2026 its maker added: “Commercial use is permitted.” Read it before using it for work.</p>
+            <button class="btn" type="button" id="better-set-up" hidden>Set it up for me (243 MB)</button>
+            <p class="small soft">Only to read, nothing to download there:<br>
+              <a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall/blob/main/MODEL_LICENSE.md" target="_blank" rel="noopener">The licence</a><br>
+              <a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a></p>
           </div>
+        </div>
+        <div id="pause-part">
           <label class="option"><input type="checkbox" id="after-pause"><span>Send by itself<small>After two seconds of quiet. It can cut you off if you pause to think.</small><small id="after-pause-note">Needs "Hears better".</small></span></label>
         </div>
-        <p class="small soft" id="better-note" role="status" hidden></p>
+        <p class="small soft" id="better-own" hidden>Another speech model is set in the settings file, so "Hears better" cannot be chosen here.</p>
         <p class="small soft" id="speech-goes" hidden></p>
       </div></div>
 
@@ -876,10 +770,7 @@
                 <label class="option"><input type="radio" name="workiqVia" value="lmstudio"><span>Through LM Studio<small>For when Work IQ is already set up there. Needs LM Studio's API token.</small></span></label>
               </div>
               <div id="workiq-program-part">
-                <p class="small soft">Do this once in a terminal on this computer, so that the program is signed in to Microsoft:</p>
-                <pre class="small" translate="no" tabindex="0" aria-label="Two lines for the terminal">npx -y @microsoft/workiq accept-eula
-npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
-                <p class="small soft">If the second line answers, it works here too.</p>
+                <div id="workiq-setup"></div>
               </div>
               <div id="workiq-lmstudio-part" hidden>
                 <label class="small soft over" for="workiq-server">Its name in LM Studio's mcp.json</label>
@@ -902,7 +793,8 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <details id="line-remote"><summary><span>Away from this Wi-Fi&#8203;</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
           <div class="in">
             <label for="remote">An https:// address for this computer, for example from Tailscale.</label>
-            <div class="field plain"><input type="text" id="remote" placeholder="https://" spellcheck="false"></div>
+            <p class="small soft" id="remote-help" style="margin:4px 0 10px">With Tailscale switched on, on this computer and on the phone, nothing is needed here: Home offers “From anywhere” by itself.</p>
+            <div class="field plain"><input type="text" id="remote" placeholder="https://" spellcheck="false" aria-describedby="remote-help"></div>
             <p class="small"><a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">How to get one</a></p>
           </div>
         </details>

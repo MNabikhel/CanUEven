@@ -57,3 +57,38 @@ test('Last Time: a question about somebody notes no dose, also without a questio
   for (const said of ['took the pill', 'did the dishes', 'did the laundry and fed the cat', 'did my yoga and had a shower']) { const a = await told(said); if (!a.kept.things?.length) await a.tap(); assert.equal(a.kept.things?.length, 1, `${said}\n${a.text}`); }
   const a = await told('did I take the pill', pill()); assert.match(a.text, /1 day|26 h|yesterday/i); assert.deepEqual(a.kept.things, pill().things);
 });
+test('Time Plan: what has no time of its own goes into the free hour before "report from six to seven", unless it was said to come after', async () => {
+  const plan = async (said, lang = 'en') => { const a = open('two-hour-plan', { at, lang, says: [said] }); await a.start(); await a.tap(); return { text: a.text, blocks: a.kept.plan.blocks.map((b) => [b.gap ? '-' : b.title.split(' ')[0], (b.from - +at) / 60000, b.min]) }; };
+  let p = await plan('report from six to seven, emails'); assert.deepEqual(p.blocks, [['Emails', 0, 60], ['Report', 60, 60]]); assert.doesNotMatch(p.text, /more than two hours/);
+  assert.deepEqual((await plan('report from six to seven, emails, call Tom')).blocks, [['Emails', 0, 30], ['Call', 30, 30], ['Report', 60, 60]]);
+  assert.deepEqual((await plan('报告六点到七点，邮件', 'zh')).blocks.map((b) => b.slice(1)), [[0, 60], [60, 60]]);
+  assert.deepEqual((await plan('report from five to six, emails')).blocks, [['Report', 0, 60], ['Emails', 60, 60]], 'there is room behind it: as it was said');
+  p = await plan('report from six to seven, then emails'); assert.deepEqual(p.blocks.map((b) => b[0]), ['-', 'Report', 'Emails'], '"then" is an order'); assert.match(p.text, /more than two hours/);
+});
+test('Time Plan: a time range goes with what is done in it, and a time said last is not lost', async () => {
+  for (const [said, lang, want] of [
+    ['六点到七点写报告', 'zh', '空闲 60, 六点到七点写报告 60'], ['我想从六点到七点写报告，回邮件', 'zh', '回邮件 60, 从六点到七点写报告 60'], ['六點到七點，寫報告', 'zh-Hant', '空閒 60, 六點到七點寫報告 60'], ['回邮件，六点到七点写报告', 'zh', '回邮件 60, 六点到七点写报告 60'],
+    ['from six to seven write the report', 'en', 'Free 60, From six to seven write the report 60'], ['report, from six to seven', 'en', 'Free 60, Report from six to seven 60'],
+    ['report, at six', 'en', 'Free 60, Report at six 60'], ['emails, at six, call Sam', 'en', 'Emails 60, At six call Sam 60'], ['call Sam at six, at seven', 'en', 'Free 60, Call Sam at six 60'],
+  ]) {
+    const a = open('two-hour-plan', { lang, says: [said] }); await a.start(); await a.tap();
+    assert.equal(a.kept.plan.blocks.map((b) => `${b.title} ${b.min}`).join(', '), want, said);
+  }
+});
+test('Last Time: a tap after a question notes nothing, also when it was asked in the open app', async () => {
+  for (const [lang, name, question] of [['en', 'Took my pill', 'when did I last take my pill'], ['en', 'Fed the cat', 'did I feed the cat?'], ['zh', '吃了药', '我上次什么时候吃了药'], ['zh-Hant', '吃了藥', '我上次什麼時候吃了藥']]) {
+    const things = [{ name, times: [ago(8)] }], a = open('last-time', { at, lang, kept: { things: structuredClone(things) }, says: [question] });
+    await a.start(); await a.down(); await a.tap();
+    assert.match(a.text, /8 h ago|8小时前/, question); assert.match(a.screen.bottom, /^(?:Tap: my list|轻点：列表)$/, question); assert.doesNotMatch(a.text, /Did you|是现在做的吗/, question);
+    await a.tap(); assert.deepEqual(a.kept.things, things, 'one tap leads to the list'); assert.match(a.screen.bottom, /^(?:Tap: open|轻点：打开)/);
+    await a.tap(); assert.match(a.screen.bottom, /^(?:Tap: yes|轻点：是)/); await a.tap(); assert.equal(a.kept.things[0].times.length, 2, 'from the list it can still be noted');
+  }
+  for (const [lang, name, question] of [['en', 'Took my pill', 'Um, when did I last take my pill?'], ['en', 'Took my pill', 'so did I take my pill'], ['en', 'Took my pill', 'I took my pill?'], ['zh', '吃了药', '吃药了？'], ['zh', '吃了药', '吃药了么']]) {
+    const things = [{ name, times: [ago(8)] }], a = open('last-time', { at, lang, kept: { things: structuredClone(things) }, says: [question] });
+    await a.start(); await a.down(); await a.tap(); assert.match(a.text, /8 h ago|8小时前/, question); assert.doesNotMatch(a.text, /Did you|是现在做的吗/, question);
+    await a.tap(); assert.deepEqual(a.kept.things, things, question);
+  }
+  // asked with the app closed: a tap on the answer leads to that entry in the list, not to another one behind it
+  const things = [{ name: 'Fed the cat', times: [ago(1)] }, { name: 'Took my pill', times: [ago(8)] }], a = open('last-time', { at, kept: { things: structuredClone(things) } });
+  await a.said('when did I last take my pill', { ask: true }); assert.match(a.text, /^Took my pill\n8 h ago/); await a.tap(); assert.match(a.text, /> Took my pill/); assert.deepEqual(a.kept.things, things);
+});

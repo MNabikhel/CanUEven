@@ -221,7 +221,6 @@ function secondOne(after) {
 const FORMS = new Map('週周 禮礼 號号 後后 設设 個个 點点 兩两 幾几 記记 刪删 顯显 開开 麼么 嗎吗 誰谁 沒没 為为'.split(' ').map((p) => [...p]));
 const plainZh = (s) => [...simplified(s)].map((c) => FORMS.get(c) ?? c).join('');
 const ZN = '[\\d一二两三四五六七八九十]{1,3}';
-const ZPART = '(?<part>早上|早晨|上午|中午|下午|傍晚|晚上|夜里|凌晨)?';
 const partOf = (p = '') => (/早|上午|凌晨/.test(p) ? 'morning' : /下午|中午/.test(p) ? 'afternoon' : /傍晚/.test(p) ? 'evening' : /晚|夜/.test(p) ? 'night' : '');
 const DAY_ZH = [
   [`大后天`, () => ({ plus: 3 })], [`后天`, () => ({ plus: 2 })], [`明天|明日`, () => ({ plus: 1 })],
@@ -328,6 +327,8 @@ function named(items, name) {
 }
 
 // ---- "no, make that ten", right after a reminder was offered or set ----------------------------
+/** Did this sentence bring a reminder's card, tapped or not? (talk/timer.mjs) */
+export const reminderCard = (turn) => Boolean(turn && latest?.item && latest.turn === turn);
 let latest = null;                         // { turn, asked, item, id, before: the ones it takes the place of }, or item: null
 const BACK = /^(?:(?:no|wait|actually|oh|sorry)[,.]? )*(?:(?:cancel|delete|remove|undo|forget|scratch) (?:that|it|this|the reminder|that reminder|that one)|undo)(?: please)?$/i;
 const ZH_BACK = /^(?:(?:不对|不|算了)[，, ]*)*(?:取消|删掉|删除|撤销|撤回)(?:掉)?(?:它|这个|那个)?(?:提醒)?(?:吧)?$/u;
@@ -479,7 +480,7 @@ const SAY = {
     shut: (file) => `A file on your computer cannot be opened: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. Close other programs that may be using the file, then try again.`,
     set: 'Set this reminder?', cancel: 'Remove this reminder?', cancelAll: (n) => `Remove all ${n} reminders?`,
     tapSet: '(Only a tap on the glasses sets it.)', tapCancel: '(Only a tap on the glasses removes it.)',
-    open: 'It rings only while CanUEven is open on the phone.', listOpen: '(They ring only while CanUEven is open on the phone.)',
+    open: 'It rings only while CanUEven is open on the phone.', openHere: 'It rings only while CanUEven is open, here or on the phone.', listOpen: '(They ring only while CanUEven is open on the phone.)',
     repeat: 'A reminder rings once. It cannot repeat. Say which day, for example: remind me on Friday at nine to call Sam.',
     vague: 'Which day? Say, for example: remind me on Friday at nine to call Sam.',
     bad: 'There is no such date. Say, for example: remind me on the 3rd of January at two to call Sam.',
@@ -551,7 +552,8 @@ export async function typedHere(got, asked, ctx, now = Date.now()) {
     if (!at) return got;
   }
   const kept = switches(ctx.folder);
-  if (at && !tool?.timers && kept.on && !kept.unread) {
+  // "no, four" after one that runs in the page takes its place there: a card beside it would make two
+  if (at && !tool?.timers && kept.on && !kept.unread && !(started && ctx.corrected && ctx.last?.timers?.length)) {
     const read = wallClock(ctx.zone), c = read(at), n = read(now), day = (x) => Date.UTC(x.year, x.month - 1, x.day);
     return reminders.run({ do: 'set', day: { plus: (day(c) - day(n)) / 864e5 }, part: '', time: { h: c.hour, m: c.minute, half: 'exact' }, label: tool?.label ?? asked.label ?? '' }, ctx);
   }
@@ -812,7 +814,7 @@ const reminders = {
       const words = [whenText(at, ctx, now), label || say.nothing, ...(goes ? [ctx.zh ? await ctx.script(goes) : goes] : [])].join('\n');
       const id = offer({ item, before });
       latest = { turn: ctx.turn, asked: { day: asked.day, part: asked.part, time: asked.time, label: asked.label }, item, id, before, until: now + WAITS_MS };
-      return { reply: [say.set, words, say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };
+      return { reply: [say.set, words, (ctx.desk && say.openHere) || say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };
     }
     if (asked.do === 'list' && !kept.unread && !readReminders(ctx.folder).length) return { reply: say.empty };
     if (!kept.on) return { reply: [say.offList, ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };      // today's run on the glasses, and ring

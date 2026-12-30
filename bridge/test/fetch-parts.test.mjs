@@ -1,6 +1,6 @@
 // app/fetch-parts.mjs: the step of every start that brings the app's parts (node_modules). npm is
 // played by a stand-in; test/real-start.mjs does the same with the real one.
-import test, { after } from 'node:test';
+import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -58,6 +58,17 @@ function copy(parts, { deps = '4' } = {}) {
 const HERE = '  App parts:   already here, nothing to download\n';
 const OLD = { 'one/index.js': 'old', 'one/package.json': '{"version":"0.9.0"}' };
 
+// Each check has a copy of its own, so they run side by side. The first one waits a quarter of a minute for its program,
+// and the others are done meanwhile.
+describe('the step that brings the parts', { concurrency: 4 }, () => {
+test('a turn left behind before the computer was switched off does not block, although its number belongs to another program now', async () => {
+  const c = copy();
+  c.write({ '.local/parts-busy': String(process.pid) });                  // this program runs, and never touches the file
+  const r = c.begin();
+  assert.equal(await r.end, 0, r.out);
+  assert.equal(c.npm(), 1);
+});
+
 test('the parts are fetched once, into a folder of their own, and the next start downloads nothing', () => {
   const c = copy();
   let r = c.run();
@@ -66,6 +77,7 @@ test('the parts are fetched once, into a folder of their own, and the next start
   assert.equal(c.asked(), 'npm install --no-audit --no-fund --omit=dev', 'without the parts of the window');
   assert.deepEqual([c.read('node_modules/one/index.js'), fs.existsSync(c.at('node_modules', '@electron'))], ['new', false]);
   assert.equal(c.read('node_modules/linux-setting'), process.platform === 'linux' ? 'skip' : 'not set', 'no graphics-card files on Linux');
+  assert.deepEqual(fs.readdirSync(c.at('node_modules', 'onnxruntime-node', 'bin', 'napi-v6')), [process.platform], "of the speech part's programs only this system's stay");
   assert.deepEqual(c.local(), ['deps-4'], 'nothing else stays');
   r = c.run();
   assert.deepEqual([r.code, r.out, c.npm()], [0, HERE, 1]);
@@ -162,14 +174,6 @@ test('a start that was ended outright while npm ran: the next one goes straight 
     assert.equal(c.read('node_modules/one/index.js'), 'new');
     assert.ok(c.local().includes('deps-4') && !c.local().includes('parts-busy'));
   }
-});
-
-test('a turn left behind before the computer was switched off does not block, although its number belongs to another program now', async () => {
-  const c = copy();
-  c.write({ '.local/parts-busy': String(process.pid) });                  // this program runs, and never touches the file
-  const r = c.begin();
-  assert.equal(await r.end, 0, r.out);
-  assert.equal(c.npm(), 1);
 });
 
 test('closing the window (or Ctrl+C) stops npm too', { skip: windows && 'Windows ends all programs of a window itself' }, async () => {
@@ -296,7 +300,19 @@ test('parts made for another kind of computer are fetched again; without interne
   r = c.run();
   assert.match(r.out, /made for another kind of computer/);
   assert.equal(c.read('node_modules/one/index.js'), 'new');
+  assert.deepEqual(fs.readdirSync(c.at('node_modules', 'onnxruntime-node', 'bin', 'napi-v6')), [process.platform], 'the speech part has the program for this one');
   assert.equal(c.run().out, HERE);
+});
+
+test("a virus scanner holds the speech part's programs for another system: they stay, and the start goes on", () => {
+  const c = copy(), held = c.at('held.mjs');
+  fs.writeFileSync(held, `import fs from 'node:fs';
+const rm = fs.promises.rm;
+fs.promises.rm = async (p, o) => { if (/napi-v6/.test(p)) throw Object.assign(new Error('held'), { code: 'EBUSY' }); return rm(p, o); };`);
+  const r = c.run({}, undefined, ['--import', pathToFileURL(held).href]);
+  assert.deepEqual([r.code, /App parts: +downloaded\./.test(r.out)], [0, true], r.out);
+  assert.equal(fs.readdirSync(c.at('node_modules', 'onnxruntime-node', 'bin', 'napi-v6')).length, 3);
+  assert.deepEqual([c.run().out, c.local()], [HERE, ['deps-4']]);
 });
 
 test('the window stays with an update of the parts: its program moves over, and is not fetched again', () => {
@@ -372,4 +388,5 @@ test('a npm that is given up on is ended with all it started: on Windows the who
   endAll(child, 'linux', () => asked.push('wrong'));
   endAll(null, 'win32', () => asked.push('wrong'));
   assert.deepEqual(asked, ['taskkill /pid 42 /t /f', 'SIGKILL', 'SIGKILL']);
+});
 });

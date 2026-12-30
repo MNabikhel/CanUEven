@@ -31,16 +31,17 @@ import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
-  speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
+  speechModelProblem, isWebPage, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
   openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages, othersWait } from './lib.mjs';
-import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
+import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION, WORK_IQ_PROGRAM, LICENCE_FIRST } from './workiq.mjs';
+import { workIqSetup } from './workiq-setup.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { stopCopilot } from './copilot.mjs';
 import { firstOf, makerOf } from './copilot-models.mjs';
 import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
-import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
-import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
+import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, refusedKey, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
+import { startLmStudio, LMS_REFUSED, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
 import { say } from './app/say.mjs';
@@ -68,6 +69,7 @@ import { onStep } from './features/steps.mjs';
 import { shownApp } from './features/builder.mjs';
 import { countingTakes } from './features/counting.mjs';
 import { alongHeld } from './features/along.mjs';
+import { bringBesides, wakeWaiting } from './features/stage.mjs';
 import { carriedHeld, dropCarried } from './features/carried.mjs';
 import { deskBefore, deskAgain, deskSaw, deskLeaves, answersHeld, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
@@ -79,6 +81,7 @@ import { noteDeed, noteOrder, stillThere, takeDeed } from './features/takeback.m
 import { saysYes } from './features/closes-card.mjs';
 import { ofAThing } from './features/thread.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
+import { convert } from './features/taiwan.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
@@ -87,9 +90,10 @@ import { timePutRight } from './assistant/whole.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 import { nothingDone } from './assistant/nothing.mjs';
 import { wishes } from './talk/two.mjs';
+import { wholeWish } from './talk/timer.mjs';
 import { things } from './talk/on-list.mjs';
 import { thing } from './talk/things.mjs';
-import { SORT, untag, untagPartial, untagMessage, isOrder, offers, offersBut, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
+import { SORT, untag, untagPartial, untagMessage, offers, offersBut, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
 import { formsOf, noteFor, firstNoteFor, offerOf, lineOf, isAsked, mayBeNone } from './assistant/reword.mjs';
 import { framed, chatty, timerLine, whoFor, saidWho, WHO_MOST } from './assistant/frame.mjs';
 import { timerCard } from './features/stated-time.mjs';
@@ -311,9 +315,13 @@ function lookUpFor(workIq) {
   if (workIq?.via !== 'program') return null;
   const shown = workIq.command.join(' ');
   if (workIqProgram?.shown !== shown) { workIqProgram?.stop(); workIqProgram = toolProgram(workIq.command); }
-  return programLookUp(workIqProgram, workIq);
+  const lookUp = programLookUp(workIqProgram, workIq), told = (f) => (...a) => f(...a).catch((e) => { if (e.message === LICENCE_FIRST) setUpWorkIq.noTerms(); throw e; });
+  return { ...lookUp, call: told(lookUp.call), check: told(lookUp.check) };      // the sentence names a button in Settings: it has to be there
 }
 function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
+/** The terms, the sign-in and the check in Settings, each on its own press (workiq-setup.mjs). */
+const setUpWorkIq = workIqSetup({ command: () => { try { return env.WORK_IQ_CMD ? parseCommand(env.WORK_IQ_CMD) : WORK_IQ_PROGRAM; } catch { return []; } }, note: (what) => log(what) });
+const workIqSetupView = () => { if (cfg.workIq?.via === 'program') setUpWorkIq.inUse(); return setUpWorkIq.view(); };
 // Work IQ switched off or changed in Settings: a question that may use it ends at once, at the model too. Stopping
 // the program is not enough: LM Studio looks up by itself, and an answer may be in the making from what was found.
 let workIqChanged = new AbortController();
@@ -345,8 +353,22 @@ const sameService = (a, b) => a.provider.name === b.provider.name && (b.provider
  *  stays nearer: never to a service on the internet that was chosen since, while it waited its
  *  turn or while its speech was turned into text. */
 function notElsewhere(then, zh) {
+  if (then.unseen && cfg.provider.cloud) {
+    const who = decliner(cfg.provider);
+    throw Object.assign(new Error(!zh ? `Your AI is ${who} now. Ask again to send this there.` : cfg.chinese === 'traditional' ? `現在回答的是 ${who}。請再問一次，才會傳過去。` : `现在回答的是 ${who}。请再问一次，才会发过去。`), { status: 409 });
+  }
   if (far(cfg) && !sameService(then, cfg)) throw new Error(zh ? '设置刚刚改了，请再问一次。' : 'The settings were just changed. Ask again.');
 }
+
+/** The settings a request comes in with. unseen: its page still names another AI than the company that answers now, so
+ *  what is said there was not meant for that company, and no model gets it. The page looks again, and the next one goes. */
+function cameInWith(req) {
+  const shown = req.headers['x-canueven-shown'];
+  return cfg.provider.cloud && shown && shown !== cfg.provider.name ? { ...cfg, unseen: true } : cfg;
+}
+// Other settings are heard of at once by an open page, with the question it keeps open here: it looks what they are.
+// Also when it missed the change, and still names another AI than the company that answers.
+bringBesides((ctx) => () => (ctx.cfg === cfg && !ctx.unseen ? null : { settings: true }));
 
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
@@ -488,12 +510,12 @@ const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provi
 function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted = false, cameWith = cfg }) {
   return inTurn(async () => {
     if (cancel?.aborted) throw new Error('The question was cancelled.');
-    notElsewhere(cameWith, false);
     const { provider, system, chinese, forgetAfterMs, workIq, think } = cfg;
     if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', refused: true };
     if (Date.now() - lastUsed > forgetAfterMs) history = [];
     const talk = history, old = answerOf(turn), at = talk.indexOf(old), question = talk[at - 1]?.content ?? '';
     if (!old) return { gone: true, reply: '', model: '' };
+    notElsewhere(cameWith, isChinese(question));
     // an answer from a picture: more of it comes from the picture, and every version says that it can be misread
     const seen = old.seen, again = seen && how === 'more' && !provider.cloud && isLocalUrl(cfg.llmUrl) ? pictureAgain(seen) : null;
     const noMore = () => ({ nothing: true, reply: scriptNow(noMoreOf(isChinese(question)), chinese), model: '', question });
@@ -657,7 +679,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, card, due, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, card, due, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, unseen: Boolean(cameWith.unseen), since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -692,7 +714,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     sendSight: (body) => sendSight(body, { cancel }),
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
-    later: (more = {}) => featureContext({ text, typed, encrypted, sealed, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
+    later: (more = {}) => featureContext({ text, typed, encrypted, sealed, here, hour12, cameWith, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null, exact = false, free = null }) => {
       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
@@ -772,7 +794,7 @@ const newWindow = (body) => { if (cfg.builder?.provider.cloud && body?.since ===
 async function featureAnswer(where, req, res, name, query) {
   const fn = featureRoute(where, req.method, name);
   if (!fn) return notFound(res);
-  const cameWith = cfg;
+  const cameWith = cameInWith(req);
   let body = null;
   if (req.method === 'POST') {
     const raw = await readBody(req, fn.most ?? MAX_BODY, 'That is too big to send.');
@@ -856,13 +878,20 @@ async function chatRules(text, at = {}) {
   const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), alarms: timeReminders(at.around?.alarms), ...(Array.isArray(at.around?.timers) ? { timers: heldTimers(at.around.timers) } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', hour12: at.hour12, turn: newTurn(true) }), cameIn = forgotten;
   ctx.desk = true;                                                         // the chat on the computer, not the glasses
   ctx.typedBefore = typedTurn;                                             // "undo", "no, at eight": the reminder of the sentence before (features/reminders.mjs)
-  if (at.away) ctx.maker = { ...maker, current: () => ({ id: '', open: false }) };      // on a screen without an app: one is meant only by its name
+  const open = at.away ? maker.current() : null;
+  if (open) ctx.maker = { ...maker, current: () => ({ id: '', open: false }) };      // on a screen without an app: one is meant only by its name
   ctx.timersUnknown = !Array.isArray(at.around?.timers);                    // then nothing may say that there is none
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
   // "make the text bigger" said beside an app's page is a change to that app, not to the letters on the glasses
   // of a list that is not there, the computer's own line says more: where to make one (chat/assistant.mjs)
+  if (!wanted && open?.open) {                                              // on Try it this would have changed the open app: said with the answer
+    const meant = changeFor(text, { names: maker.names(), current: open.id, open: true }) ?? (maker.recipeChange?.(open.id, text) ? {} : null);
+    if (!meant || meant.undo || meant.redo) return null;
+    maker.look(open.id);                                                   // nothing was done with it: said a second time, it is answered the same
+    return { unnamed: maker.names().find((a) => a.id === open.id)?.name };
+  }
   if (!wanted || (wanted.feature.name === 'size' && at.app) || wanted.asked?.none) return null;
   // What is switched off under "What the assistant may use" is left alone when typed here too.
   const off = chatOff(wanted);
@@ -926,6 +955,7 @@ function chatNotNow(language, llm) {
   if (llm.ok || llm.none) return '';
   if (cfg.provider.cloud || !llm.code) return llm.error ?? '';
   if (llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) return LM_STARTING;
+  if (llm.code === 'unreachable' && lmsRefused()) return LMS_REFUSED;
   if (llm.code !== 'unreachable' && !(llm.code === 'no model' && lmComing())) return llm.error;
   const said = needsAi(llm, '', Math.max(0, ['en', 'zh', 'zh-Hant'].indexOf(language)));
   return llm.code === 'unreachable' && onThisComputer(cfg.llmUrl) ? said.split('\n')[0] : said;       // the chat has the button under it: with more lines the conversation would open over Home, where that button is
@@ -1109,7 +1139,7 @@ function ticketFor(id) {
  *  again: also when it is in memory already, to give it that room. Nothing to do for a cloud service. */
 let loading = '';                          // the model LM Studio is loading for us right now
 let loadFailed = false;                    // the last load did not work: until one does, or the model is in memory anyway
-const NOT_LOADED = 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.';
+const NOT_LOADED = 'LM Studio could not load the model. Ask again to try once more. If it fails again, choose another model in CanUEven on the computer.';
 export async function loadModel({ again = false } = {}) {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();
@@ -1161,7 +1191,7 @@ function lmStudioNow(serverOn) {
   lmAwaited = !serverOn && is !== 'ready' && lmAwaited !== false;
   if (!came || env.START_LM_STUDIO === '0') return is;
   log('LM Studio is here now: asking it to start its server');
-  startLmStudio(cfg.llmUrl).then((r) => { noteLmStart(r.running ? '' : r.why); if (r.running && !cfg.provider.cloud) return loadModel(); }).catch(() => {});
+  startLmStudio(cfg.llmUrl, { settleMs: 20000 }).then((r) => { noteLmStart(r.running ? '' : r.why); if (r.running && !cfg.provider.cloud) return loadModel(); }).catch(() => {});
   return is;
 }
 /** The models offered for a download: when LM Studio has none, or only ones too big for this computer and nothing was
@@ -1171,6 +1201,8 @@ function lmOffer(seen) {
   // never one that cannot run here: on a very small computer nothing is offered (lib.mjs says what works instead)
   return seen.server && (seen.code === 'no model' || seen.model?.tooBig) && fitsMemory(usual.gb * 1e9, memoryHere()) ? { usual, smaller } : null;
 }
+/** This computer lets nobody start LM Studio's server from here: the person does it in LM Studio, or another AI answers. */
+const lmsRefused = () => lmStartWhy === LMS_REFUSED && !lmStudioStarting(cfg.llmUrl);
 async function lmStudioView() {
   const { provider } = cfg;
   if (provider.cloud) { lmAwaited = null; return { inUse: false }; }
@@ -1190,7 +1222,7 @@ async function lmStudioView() {
     low: offer && tooFull(free, offer.usual.gb) ? { freeGb: free < 1e9 ? Number((free / 1e9).toFixed(1)) : Math.round(free / 1e9), smaller: Boolean(offer.smaller) && tooFull(free, offer.smaller.gb) } : null,
     download: lmFetch ? { name, gb, state, got, total, perSecond, error } : null,
     // asked to start its server (when CanUEven started, or by the button) and not done yet
-    starting: !seen.server && lmStudioStarting(cfg.llmUrl),
+    starting: !seen.server && lmStudioStarting(cfg.llmUrl), refused: !seen.server && !unopened && !missing && lmsRefused(),
     startWhy: seen.server ? '' : lmStudioStarting(cfg.llmUrl)
       ? 'LM Studio is starting its server. This can take a minute; this screen notices by itself when it is on.' : unopened ? NOT_OPENED : lmStartWhy,
   };
@@ -1237,12 +1269,15 @@ async function startLmFetch(which = 'usual') {
 const speechModels = new Map();            // model name -> promise of { hear, live }
 // A failed download is not tried again for a while: the screens check the status every few
 // seconds, and a blocked download on a company network can be recorded each time. Memory only.
+// A network that said no is not asked again at all, not for a spoken question either: only after the
+// next start, or when "Hears better" is chosen anew or "Try again" is pressed.
 const speechRetry = retryLater({ waitMs: 5 * 60 * 1000 });
+const heldBack = (name, force) => { const e = speechRetry.blocked(name); return e && (!force || e.refused) ? e : null; };
 const downloadStarts = new Map();          // model name -> promise that resolves if its download begins
 const downloading = new Map();             // models being downloaded right now -> how much is here, 0 to 1 (null: not known)
 /** The built-in speech-to-text, ready to use: hear(audio, { languages, words }) answers
  *  { text, until }, and live says whether it is quick enough to listen along.
- *  force: a spoken question tries the download at once, even within the wait. */
+ *  force: a spoken question tries the download at once, even within the wait (not one that was refused). */
 function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   if (speechModels.has(name)) return speechModels.get(name);
   let started;
@@ -1263,10 +1298,16 @@ function letStandardGo() {
 }
 let proxyMet = '';                                        // what the proxy did to the last download: the library drops it
 /** The download of a speech model goes through the computer's proxy, where one is set (proxy.mjs). */
-const speechGet = (input, init) => netFetch(input, init).catch((e) => { proxyMet = e.proxyKind ?? proxyMet; throw e; });
+const speechGet = (name) => async (input, init) => {
+  try {
+    const r = await netFetch(input, init);
+    if (r.ok && downloading.get(name) === null) downloading.set(name, 0);  // it is really on its way
+    return r;
+  } catch (e) { proxyMet = e.proxyKind ?? proxyMet; throw e; }
+};
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {
-  const before = force ? null : speechRetry.blocked(name);
+  const before = heldBack(name, force);
   if (before) throw before;                                               // it failed a moment ago: not again on every status check
   const mb = megabytes(name);
   console.log(`Downloading the speech model ${name} from huggingface.co (one time${mb ? `, about ${mb} MB` : ''})...`);
@@ -1278,7 +1319,8 @@ async function fetchSpeech(name, force, started, get) {
     if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
     // the library's own words ("fetch failed") say nothing to a person: they go to this window only
     if (!e?.notOpened) console.log(`The speech model download failed: ${withoutPaths(e?.message ?? e)}`);
-    const plain = e?.notOpened ? e : new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind: e?.proxyKind ?? e?.cause?.proxyKind ?? proxyMet }));
+    const why = [e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), proxyKind = e?.proxyKind ?? e?.cause?.proxyKind ?? proxyMet;
+    const plain = e?.notOpened ? e : Object.assign(new Error(speechModelProblem(why, name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind, button: name === MODEL.name })), { refused: isRefusal(why, proxyKind) });
     speechRetry.failed(name, plain);
     console.log(`Speech-to-text: NOT READY. ${plain.message}`);
     throw plain;
@@ -1294,7 +1336,7 @@ function sayHeard() {
  *  download would not help. e: the library's own error, for this window only. */
 function notOpened(e) {
   console.log(`The speech model could not be opened: ${withoutPaths(e?.message ?? e, 'the reason given names a folder of this computer, so it is left out here')}`);
-  return Object.assign(new Error('The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.'), { notOpened: true });
+  return Object.assign(new Error('The speech model could not be opened on this computer. Close CanUEven (its start window too) and start it again; if that does not help, restart the computer.'), { notOpened: true });
 }
 let translated = null;                                                     // asked once: the screens look every few seconds
 const noSpeechPart = async (e) => new Error(speechPartMessage(e, process.platform, process.arch, await (translated ??= isTranslated())));
@@ -1305,7 +1347,7 @@ async function betterSpeech(name, force, started) {
   const folder = path.join(paths.models, MODEL.folder);
   const choice = betterChoice = new AbortController(), wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
   const fetched = !modelHere(folder, MODEL);
-  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, get: speechGet, signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
+  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, get: speechGet(name), signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
   let speech, silent = false;
   try {
     speech = await openModel(folder, ort);
@@ -1396,14 +1438,18 @@ function removeWebPages(folder) {
 let whisperRepaired = false;                                              // the large files: once per start
 const THEIRS_WAIT_MS = 10000;                                             // for the file a model in STT_MODEL lacks
 async function whisper(name, force, started) {
-  const before = force ? null : speechRetry.blocked(name);
+  const before = heldBack(name, force);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
   const cannot = (e) => { const plain = notOpened(e); speechRetry.failed(name, plain); return plain; };
+  // Its picture library (sharp) is left out: "overrides" in package.json puts a tiny part in its place, one that
+  // exports something, or the library refuses to load. CanUEven gives it sound only.
   let tf;
   try { tf = await import('@huggingface/transformers'); } catch (e) { throw await noSpeechPart(e); }
   hearFileErrors();
   tf.env.cacheDir = paths.models;
-  tf.env.fetch = speechGet;
+  tf.env.fetch = speechGet(name);
+  // Tried and taken back: without the encoder's memory arena it needs about 0.7 GB less, but a short question takes about
+  // 0.3 s longer (16% of the hearing, 4 cores).
   const load = () => (name === WHISPER ? openQuick(tf, name) : tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' }));   // any other model is theirs: opened as it always was
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
@@ -1464,20 +1510,20 @@ async function whisper(name, force, started) {
   if (fetched) sayHeard();
   return {
     live: false,                                                          // it takes a second or more for each look at the sound
-    async hear(audio, { languages = [], words = [] } = {}) {
+    async hear(audio, { languages = [], words = [], scores = false } = {}) {
       let read = null;
       const sound = () => (read ??= readOnce(asr, audio));
-      const { language, ahead } = await languageGuess({ tf, asr }, sound, languages);
+      const guess = await languageGuess({ tf, asr }, sound, languages, scores), { language } = guess;
       // the library's own way for what is not Whisper (STT_MODEL), and for more than Whisper takes at once
       if (asr.model.config?.model_type !== 'whisper' || audio.length > 30 * 16000) {
         const out = await asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
-        return { text: out.text ?? '', until: 0, language, ahead };
+        return { text: out.text ?? '', until: 0, ...guess };
       }
       const told = NAMES_HELP.includes(language) ? await withNames(asr, await sound(), language, words) : '';
-      if (told) return { text: told, until: 0, language, ahead };
+      if (told) return { text: told, until: 0, ...guess };
       const out = await asr.model.generate({ ...await sound(), ...(language ? { language } : {}) });
       const [text] = asr.tokenizer._decode_asr([{ tokens: out.tolist()[0], stride: [audio.length / 16000, 0, 0] }], { time_precision: 0.02, force_full_sequences: false });
-      return { text, until: 0, language, ahead };
+      return { text, until: 0, ...guess };
     },
   };
 }
@@ -1507,11 +1553,16 @@ function gettingReady(name) {
   const part = downloading.get(name), mb = megabytes(name);
   return `Getting the speech model ready (a one-time download${mb ? ` of about ${mb} MB${part ? `, ${Math.floor(part * 100)}% done` : ''}` : ''}). Typed questions already work.`;
 }
-/** The model, or an error that says it is being downloaded: nobody waits minutes in front of "Thinking...". */
+/** The model, or an error that says it is being downloaded: nobody waits minutes in front of "Thinking...".
+ *  After a download that failed, "on its way" is said only if something arrives; else why it failed. */
+const ARRIVES_MS = 3000;
 async function readyAtOnce(name) {
+  const failed = speechRetry.last(name);
   const ready = builtInAsr(name, { force: true });                        // a question may try a failed download again at once
   await Promise.race([ready.catch(() => {}), downloadStarts.get(name)]);
-  if (downloading.has(name)) { ready.catch(() => {}); throw new Error(gettingReady(name)); }
+  for (let i = 0; failed && i < ARRIVES_MS / 50 && downloading.has(name) && downloading.get(name) === null; i++) await Promise.race([ready.catch(() => {}), new Promise((r) => { setTimeout(r, 50); })]);
+  if (failed && downloading.has(name) && downloading.get(name) === null) { ready.catch(() => {}); throw failed; }
+  if (downloading.has(name)) { ready.catch(() => {}); throw Object.assign(new Error(gettingReady(name)), { soon: true }); }
   return ready;
 }
 async function speechNow(name) {
@@ -1526,17 +1577,20 @@ async function speechNow(name) {
  *  word, which is always a language mark, and the likeliest of the allowed ones is taken.
  *  (Left to itself, the speech library assumes English.) Returns null for an English-only model. */
 /** And how sure that is: { language, ahead }. ahead is how far it is in front of the next
- *  one (2.3 is ten times as likely); Infinity when there was nothing to choose. */
-async function languageGuess({ tf, asr }, sound, allowed) {
+ *  one (2.3 is ten times as likely); Infinity when there was nothing to choose.
+ *  all: also { scores }, one for each language the model knows. They are there anyway once it is asked; when there was
+ *  nothing to choose it is asked for them (0.06 s on 4 cores). */
+async function languageGuess({ tf, asr }, sound, allowed, all = false) {
   const marks = asr.model.generation_config?.lang_to_id;
   if (!marks || asr.model.generation_config.is_multilingual === false) return { language: null, ahead: Infinity };
   const known = (allowed.length ? allowed : Object.keys(marks).map((m) => m.slice(2, -2))).filter((c) => marks[`<|${c}|>`] !== undefined);
-  if (known.length < 2) return { language: known[0] ?? null, ahead: Infinity };
+  if (known.length < 2 && !all) return { language: known[0] ?? null, ahead: Infinity };
   const first = asr.tokenizer.convert_tokens_to_ids(['<|startoftranscript|>'])[0];
   const out = await asr.model({ ...await sound(), decoder_input_ids: new tf.Tensor('int64', [BigInt(first)], [1, 1]) });
   const scores = out.logits.data;
-  const score = (c) => scores[marks[`<|${c}|>`]], language = likeliest(known, score);
-  return { language, ahead: score(language) - Math.max(...known.filter((c) => c !== language).map(score)) };
+  const score = (c) => scores[marks[`<|${c}|>`]], language = known.length ? likeliest(known, score) : null;
+  return { language, ahead: known.length < 2 ? Infinity : score(language) - Math.max(...known.filter((c) => c !== language).map(score)),
+    ...(all ? { scores: Object.fromEntries(Object.keys(marks).map((m) => [m.slice(2, -2), scores[marks[m]]])) } : {}) };
 }
 
 /** Write Chinese in the characters chosen in the settings. Whisper and the model mix
@@ -1548,9 +1602,7 @@ let scripts = null;
 const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
-    scripts ??= await import('opencc-js').then((o) => ({
-      simplified: o.Converter({ from: 'tw', to: 'cn' }), traditional: o.Converter({ from: 'cn', to: 'tw' }),
-    }));
+    scripts ??= { simplified: (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' }), traditional: convert };
   } catch {}                                                              // the converter is missing: text stays as it is
 }
 // the converter is loaded once, so a streamed answer can be converted piece by piece without waiting
@@ -1571,11 +1623,12 @@ async function inChosenScript(text, chinese) {
 async function warmUp() {
   await speechModels.get(cfg.sttModel)?.catch(() => {});
   await loadScripts();
+  scriptNow('设', cfg.chinese);                                             // Traditional chosen: its large table now. Chosen later, the first such sentence waits about 0.1 s for it
   for (const text of ['What is the capital of France?', '法国的首都是什么？']) {
     for (let twice = 0; twice < 2; twice++) for (const feature of FEATURES) {     // twice: a rule is made fast the second time it is used
       await new Promise(setImmediate);
       if (lastAsked) return;
-      await featureFor(text, featureContext({ text }), [feature]);
+      await featureFor(text, Object.assign(featureContext({ text }), { maker: { ...maker, passed() {} } }), [feature]);      // nobody said it: an app just opened stays the one meant
     }
   }
 }
@@ -1619,8 +1672,9 @@ async function liveSpeech() {
 /** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
  *  Only the built-in speech model can tell which of several it is; language is then null elsewhere.
  *  others: what other people say. A program set up with STT_CMD may send sound anywhere, so it does
- *  not get theirs: the built-in model hears it, or nothing does. */
-function hearIn(pcm, languages, cancel = null, { others = false, zh = false } = {}) {
+ *  not get theirs: the built-in model hears it, or nothing does.
+ *  scores: also how much it sounds like each language, where Whisper hears it. */
+function hearIn(pcm, languages, cancel = null, { others = false, zh = false, scores = false } = {}) {
   recordingsWaiting++;
   return oneRecording(async () => {
     if (cancel?.aborted) throw new Error('The phone has gone away.');     // nobody waits for this any more
@@ -1633,9 +1687,9 @@ function hearIn(pcm, languages, cancel = null, { others = false, zh = false } = 
     const other = now.sttModel === MODEL.name && !hearsAll(languages), words = readWords(paths.kept);
     // with a speech program nothing fetched the built-in model at the start: nobody waits minutes for it here
     const asr = other ? readyAtOnce(WHISPER) : own && now.sttModel !== MODEL.name ? readyAtOnce(now.sttModel) : speechNow(now.sttModel);
-    const out = await (await asr.catch((e) => { throw own ? needsBuiltIn(e, zh) : e; })).hear(pcmToFloat32(pcm), { languages, words });
+    const out = await (await asr.catch((e) => { throw own ? needsBuiltIn(e, zh) : e; })).hear(pcmToFloat32(pcm), { languages, words, scores });
     const language = only ?? out.language ?? null;
-    return { language, ahead: only ? 0 : out.ahead ?? 0, text: await inChosenScript(putRight(out.text, words), chinese(language)) };
+    return { language, ahead: only ? 0 : out.ahead ?? 0, ...(out.scores ? { scores: out.scores } : {}), text: await inChosenScript(putRight(out.text, words), chinese(language)) };
   }).finally(() => { recordingsWaiting--; });
 }
 // Why a speech server of your own could not turn the last recording into text: its front page can
@@ -1830,6 +1884,7 @@ async function health(quick = false) {
     out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   finally { clearTimeout(timer); }
+  if (sttMode === 'built-in' && sttModel === MODEL.name && speechRetry.last(sttModel) && !downloading.has(sttModel)) out.stt.failed = true;   // Settings has "Try again"
   out.ok = out.llm.ok && out.stt.ok;
   return out;
 }
@@ -1920,7 +1975,7 @@ async function applySettingsNow(input, overtaken) {
   const retire = (c) => { c?.provider.retire?.(); c?.builder.provider.retire?.(); };
   // the Work IQ program that was tried goes, and the one in use so far (if any) is the one in use again
   const programAsBefore = () => { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); };
-  const bad = (e) => { retire(fresh); return overtaken.aborted ? tooLate() : Object.assign(new Error(e.message), { status: 400 }); };
+  const bad = (e) => { retire(fresh); return overtaken.aborted ? tooLate() : Object.assign(new Error(refusedKey(e, (input.build ?? input).apiKey)), { status: 400 }); };
   let fresh;
   try { fresh = readConfig(next); } catch (e) { throw bad(e); }
   // GitHub Copilot: the company behind the model is named everywhere, so a model is chosen and saved with the choice
@@ -1942,7 +1997,9 @@ async function applySettingsNow(input, overtaken) {
   // So is Work IQ, when it is switched on or something it depends on changes: does Microsoft's
   // program start and have the tool, or does LM Studio allow it?
   const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
+  if (cfg.workIq?.via === 'program') setUpWorkIq.inUse();                // on already: nothing more is asked of anybody
   if (fresh.workIq?.via === 'program') {
+    if (otherWorkIq && !setUpWorkIq.ready()) throw Object.assign(new Error(setUpWorkIq.view().first), { status: 400 });      // nothing of Microsoft's is started or fetched before that
     if (otherWorkIq) {
       try { await unlessOvertaken(lookUpFor(fresh.workIq).check()); }
       catch (e) { programAsBefore(); throw bad(e); }
@@ -1973,13 +2030,17 @@ async function applySettingsNow(input, overtaken) {
     if (!downloading.has(MODEL.name)) speechModels.delete(MODEL.name);    // a download stops by itself (betterSpeech); there is never a second one next to it
     speechRetry.clear(MODEL.name);
   }
-  else if (cfg.sttMode === 'built-in') builtInAsr(MODEL.name).catch(() => {});   // chosen: the download starts now, not at the first question
+  else if (cfg.sttMode === 'built-in') {
+    if (input.setUpHearing === true) speechRetry.clear(MODEL.name);       // pressed for: also a network that said no is asked once more
+    builtInAsr(MODEL.name).catch(() => {});                               // chosen: the download starts now, not at the first question
+  }
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
   if (otherWorkIq) { dropCarried(); forgetAll('settings'); }                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
     forgetAll('settings');                                                // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
   }
+  wakeWaiting();                                                          // the pages that are open (bringBesides)
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
@@ -1995,7 +2056,7 @@ const settingsNow = async (quick = false) => {
     clearTimeout(soon);
   } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), better: { name: MODEL.name, here: modelHere(path.join(paths.models, MODEL.folder), MODEL) }, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
@@ -2007,7 +2068,7 @@ async function cloudChoices(input) {
     provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
     const models = await provider.choices();
     return { models, usual: service.usual, ...(which === 'copilot' ? { first: firstOf(models.map((m) => m.id)), left: { kept: models.kept, off: models.off, other: models.other } } : {}), best: bestOf(which, models.map((m) => m.id)) };
-  } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); } finally { provider?.retire?.(); }
+  } catch (e) { throw Object.assign(new Error(refusedKey(e, input.apiKey)), { status: 400 }); } finally { provider?.retire?.(); }
 }
 
 // Updates. Nothing here runs by itself: GitHub is contacted only when the owner presses a
@@ -2054,7 +2115,7 @@ function openSimulator() {
   simulator = child;
   return { already: false };
 }
-process.on('exit', () => { stopFetch(); stopCopilot({ now: true }); });
+process.on('exit', () => { stopFetch(); stopCopilot({ now: true }); setUpWorkIq.stop(); });
 process.on('exit', () => { try { simulator?.kill(); } catch { /* already gone */ } });
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(0));
 
@@ -2220,6 +2281,7 @@ async function pcOnly(req, res, route, query, version) {
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'copilot') return json(res, 200, partView(paths.local));
+    if (route === 'workiq') return json(res, 200, workIqSetupView());
     if (route === 'update') return json(res, 200, updateView());
     if (route.startsWith('pc/')) return featureAnswer('pc', req, res, route.slice(3), query);
     return false;
@@ -2227,7 +2289,7 @@ async function pcOnly(req, res, route, query, version) {
   if (req.method === 'POST' && route.startsWith('pc/')) return fromOwnScreen(req) ? featureAnswer('pc', req, res, route.slice(3), query) : send(res, 403, 'text/plain', 'not from this app');
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   const upd = route.match(/^update\/(check|download|forget)$/);
-  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload', 'copilot/get', 'copilot/stop', 'copilot/remove'].includes(route))) return false;
+  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload', 'copilot/get', 'copilot/stop', 'copilot/remove', 'workiq/terms', 'workiq/signin', 'workiq/check', 'workiq/stop'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -2260,6 +2322,15 @@ async function pcOnly(req, res, route, query, version) {
     if (asked?.cloudOk === true) tell(String(asked.provider));
     if (asked?.build?.cloudOk === true) tell(String(asked.build.provider));
     return json(res, 200, { ok: true, ...(await settingsNow()) });
+  }
+  // Microsoft's Work IQ program: each step only on its own press, and only after "My company allows this"
+  if (route === 'workiq/stop') return json(res, 200, setUpWorkIq.stop());
+  if (route.startsWith('workiq/')) {
+    const what = route.slice(7), asked = await readJson(req);
+    if (asked?.company !== true && cfg.workIq?.via !== 'program') throw Object.assign(new Error('Tick "My company allows this" first.'), { status: 400 });
+    if (what === 'terms' && asked?.accept !== true) throw Object.assign(new Error("Microsoft's terms are accepted only by a press on the button that says so."), { status: 400 });
+    workIqSetupView();
+    return json(res, 200, setUpWorkIq.go(what));
   }
   // GitHub's program for Copilot: fetched when the person presses for it, and never otherwise (copilot-part.mjs)
   if (route === 'copilot/get') { fetchPart(paths.local).then(() => { for (const c of [cfg.provider, cfg.builder?.provider]) c?.renew?.(); const { state, problem } = partView(paths.local); log(`GitHub's program for Copilot: ${state === 'here' ? 'downloaded' : problem || 'the download was stopped'}`); }); return json(res, 200, partView(paths.local)); }
@@ -2316,7 +2387,7 @@ async function api(req, res, route, query) {
   const [, version, named] = (req.method === 'GET' && route.match(/^v\/([0-9a-f]{16})\/(.+\.js)$/)) || [];
   route = named ?? route;
   if ((req.method === 'GET' || req.method === 'HEAD' ? readFromAnotherSite(req) : fromAnotherSite(req))) return send(res, 403, 'text/plain', 'not from this app');
-  const t0 = Date.now(), cameWith = cfg;                                  // the settings as they are when it comes in
+  const t0 = Date.now(), cameWith = cameInWith(req);                       // the settings as they are when it comes in
   req.cameWith = cameWith;
   const local = onThisPc(req);
   const encrypted = local || arrivedEncrypted(req);
@@ -2425,7 +2496,7 @@ async function api(req, res, route, query) {
       if (workIqLeftAt > t0 - seconds * 1000) return finish({ heard: '', reply: WORK_IQ_STOPPED, ...(page ? { forget: true } : {}) });
     }
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
-    notElsewhere(cameWith, isChinese(text));
+    if (!cameWith.unseen) notElsewhere(cameWith, isChinese(text));       // unseen: a timer needs no AI and is set; answer() and ctx.write refuse the rest
     const tools = fromTools(req.headers['x-tools']);
     // "yes" to "Did you mean ...?": the line on the display, as if it had been tapped. Of several, which one is asked, and nothing is done
     const yes = route !== 'ask-again' && tools.offered?.length && !maker.answering() && saysYes(text) ? tools.offered : [];
@@ -2486,7 +2557,7 @@ async function api(req, res, route, query) {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again (unless that one was given to an app).
         // What an app noted for another phone is not put right from this one
         const theirs = fixesNote(text) || othersWait(last?.heard) || (!cameBefore?.answered && !last?.heard?.ticket && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
-        const meant = !theirs && !onDraft(tools.about) && (correction(text, last && timePutRight(last.text), Boolean(last?.heard?.ticket)) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
+        const meant = !theirs && !onDraft(tools.about) && (correction(text, last && timePutRight(wholeWish(last.text, last.turn)), Boolean(last?.heard?.ticket)) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
@@ -2610,7 +2681,7 @@ async function api(req, res, route, query) {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
-      if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
+      if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code, soon: true });
       else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code, none: e.none });
       return fromQuestion(e);
     });
@@ -2771,8 +2842,8 @@ async function answered(req, res, work) {
     if (res.destroyed) log('a question was stopped before the answer was finished');
     else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, e.unlogged ? '' : `| ${e.message}`, req.cameWith);
     else log(`error: ${e.message}`);
-    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}), ...(e.noAi ? { noAi: true } : {}) });
-    else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message, ...(e.noAi ? { noAi: true } : {}) }) + '\n');   // a live reply that failed part-way
+    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}), ...(e.noAi ? { noAi: true } : {}), ...(e.soon ? { soon: true } : {}) });      // soon: what it needs is on its way
+    else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message, ...(e.noAi ? { noAi: true } : {}), ...(e.soon ? { soon: true } : {}) }) + '\n');   // a live reply that failed part-way
   }
 }
 
@@ -2881,7 +2952,7 @@ export const ready = new Promise((resolve) => {
     const state = stateText({ ...cfg, opened, lmComing, health: h });
     if (state) console.log(state);
     lookUpFor(workIq)?.offered().catch(() => {});                         // start the Work IQ program now, not at the first question
-    resolve({ port: PORT, health: h, startPage, appPage, targets: ways, opened, firstLoad });
+    resolve({ port: PORT, health: h, startPage, targets: ways, opened, firstLoad });
     warmUp().catch(() => {});            // a sentence that cannot be tried now is tried with the first question, as before
   });
 });

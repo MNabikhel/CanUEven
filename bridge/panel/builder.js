@@ -5,7 +5,7 @@
 import { paintOn } from './picture.js';
 import { dimmed } from '../glasses/builder.js';
 import { inWords, SHORT } from './words.js';
-import { KEYS_AT } from './keys.js';
+import { KEYS_AT, KEY_FOR } from './keys.js';
 import { copilotPart, leftOut } from './copilot.js';
 import { pageLanguage, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
@@ -20,13 +20,6 @@ const place = (a) => ORDER.indexOf(a.id) + 1 || ORDER.length + 1;
 /** Their pictures show made-up people, meetings, to-dos or numbers, as if someone had put them in, and say so. (Ready Together and Far Windows say it in the picture.) */
 const PEOPLE = new Set(['home-by', 'two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'friend-sky',
   'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf', 'fair-split', 'coffee-round']);
-const NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-/** The line under the list, while some of these wait for something to be connected: [one of them, several]. */
-const NEEDS = {
-  calendar: ['{n} of these uses your calendar.', '{n} of these use your calendar.'],
-  todos: ['{n} of these uses your to-do list.', '{n} of these use your to-do list.'],
-  both: ['{n} of these uses your calendar or to-do list.', '{n} of these use your calendar or to-do list.'],
-};
 /** What happened to a build that is gone: [a build, a change]. */
 export const STOPPED = { closed: ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'], other: ['The build was stopped.', 'The change was stopped.'] };
 const USES = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };
@@ -249,8 +242,8 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
         },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
         again: async () => {                                  // the words go with their own mark, whatever the fields hold
-          if (undecided()) { note(undecided(), 'bad'); say(undecided()); return; }      // before the wish is taken away
           if (retrying) return;                               // pressed twice: one build, and one bill
+          if (undecided()) { note(undecided(), 'bad'); say(undecided()); return; }      // before the wish is taken away
           retrying = true;
           try {
             const text = j.request, mark = j.stays === true, at = j.change ? one || changed(j)?.id : '';
@@ -274,13 +267,13 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
   }
   const ready = (a, later) => stage(pictureOf(a, later, ''), make('h2', { textContent: t('{n} is ready', { n: nameOf(a) }) }), make('p', { className: 'soft', style: 'margin-top:8px', textContent: openSaid(a) }),
     make('p', { style: 'margin:20px 0' }, button(t('Try it'), 'btn next', a.id, 'open', () => open(a.id), t('Try {n} on this computer', { n: nameOf(a) }))),
-    make('p', { className: 'small soft', textContent: t('Example') }));
+    make('p', { className: 'small soft', textContent: t('Preview') }));
 
   // ---- all apps ----
   function card(a, later) {
-    const name = nameOf(a), short = SHORT[a.id], example = a.included ? PEOPLE.has(a.id) : Boolean(a.preview?.length);
-    const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${t('Example')}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
-    if (example) title.append(make('small', { className: 'small soft', textContent: t('Example') }));
+    const name = nameOf(a), short = SHORT[a.id], example = a.included ? PEOPLE.has(a.id) : Boolean(a.preview?.length), label = t(a.included ? 'Example' : 'Preview');      // one's own app: not what it holds now
+    const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${label}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
+    if (example) title.append(make('small', { className: 'small soft', textContent: label }));
     b.append(pictureOf(a, later), title);
     const by = !a.included && a.model ? [make('p', { className: 'small soft', textContent: t('Built by {m}.', { m: a.modelName ?? a.model }) })] : [];
     return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }), ...by);
@@ -471,8 +464,9 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     const lead = t(none && now.none ? 'Say what you want, and it is made for your glasses.' : 'Say what you want. The AI builds it for your glasses.');
     if ($('apps-lead').dataset.says !== lead) { $('apps-lead').dataset.says = lead; $('apps-lead').textContent = lead; }
     $('build-none').hidden = !none || Boolean(now.none); $('build-by').hidden = none; $('build-simple').hidden = !(none && now.none);
-    // a company was chosen, and it does not answer (no credit, say): why, and not that there is none
-    $('build-none-yet').hidden = Boolean(now.why); $('build-none-why').hidden = !now.why; $('build-none-why').textContent = now.why ? t(now.why) : '';
+    // a model was chosen and does not answer: what is wrong with it, not that there is none
+    const why = t(now.why || 'There is no model to build apps with yet. Choose one:');
+    if ($('build-none-why').textContent !== why) $('build-none-why').textContent = why;
     $('build-start').hidden = !now.canStart; $('build-get').hidden = now.canStart || !now.missing;
   }
   $('build-start').onclick = async () => {
@@ -520,8 +514,8 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     if (formFor !== `${pick} ${service}`) {
       formFor = `${pick} ${service}`;
       $('build-key-name').textContent = t('Your key from {c}', { c }); $('build-key').placeholder = saved() ? t('A key is saved. Leave empty to keep it.') : '';
-      $('build-key-help').replaceChildren(t('A key is a password for programs. A ChatGPT or Claude subscription is not a key.'), ' ', t('It is saved on this computer only and never shown again. Make one:'), ' ',
-        ...['anthropic', 'openai'].flatMap((x, i) => [...(i ? [' · '] : []), make('a', { className: 'text', href: KEYS_AT[x], target: '_blank', rel: 'noopener', textContent: KEYS_AT[x].replace(/^https:\/\/|\/.*$/g, (m) => (m === 'https://' ? '' : '')) })]));
+      $('build-key-help').replaceChildren(t('A key is a password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.'), ' ', t('It is saved on this computer only and never shown again. Make one:'), ' ',
+        ...['anthropic', 'openai'].flatMap((x, i) => [...(i ? [' · '] : []), make('a', { className: 'text', href: KEYS_AT[x], target: '_blank', rel: 'noopener', textContent: KEY_FOR[x], translate: false })]));
       $('build-costs').textContent = t(b.advice.costs); $('build-sends').textContent = t('Sent to {c}:', { c }); $('build-leaves').textContent = t(b.advice.leaves);
       const isCopilot = service === 'copilot', others = Object.keys(COMPANY).filter((x) => x !== service && (b.services[x].key || x === 'copilot' || isCopilot));
       $('build-other-row').replaceChildren(...others.flatMap((x, i) => { const go = make('button', { type: 'button', className: 'text', textContent: b.services[x].key ? t('Use {n} instead: a key is saved', { n: SHOWN[x] }) : t('Use {n} instead', { n: SHOWN[x] }) }); go.onclick = () => { service = x; $('build-key').value = ''; note2(''); drawForm(); if (x === 'copilot') copilot.look().then(() => { if (service === x && !lacksProgram()) $('build-key').focus(); else copilot.focus(); }); else $('build-key').focus(); }; return i ? [' ', go] : [go]; }));

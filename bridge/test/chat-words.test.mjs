@@ -42,7 +42,7 @@ const ORDERS = {
   'hearing.language {"language":"en,zh"}': 'listen for both | listen to English and Mandarin | 中英文都听 | 英语和普通话都听',
   'hearing.chinese {"chinese":"traditional"}': 'Traditional characters, please | use traditional chinese | i want traditional | write chinese in traditional | tradtional chinese | 用繁体字 | 我要繁體字 | 改成繁体',
   'hearing.chinese {"chinese":"simplified"}': 'use simplified characters | simplified chinese | 用简体字 | 換成簡體字',
-  'hearing.better': 'Hear me better | turn on Hears better | use hears better | 听得更准一些 | 打开听得更准',
+  'hearing.better': 'Hear me better | turn on Hears better | use hears better | set up hears better | set up Hears better for me | download hears better | 听得更准一些 | 打开听得更准 | 设置听得更准 | 帮我设置好听得更准',
   'hearing.better-off': 'turn off hears better | stop using hears better | 关闭听得更准',
   'hearing.pause {"on":"yes"}': 'turn on send by itself | send once ive finished talking | 说完就发送 | Send it when I stop talking | send my question when I stop speaking | send after a pause | send it automatically | 我停下来就发送 | 我说完就自动发送 | 打开自动发送',
   'hearing.pause {"on":"no"}': "don't send it by itself | stop sending automatically | let me tap to send | 不要自动发送 | 关闭停顿后发送",
@@ -168,7 +168,7 @@ test('rules read only names from the state, and give no address, key or tick', (
 
 // ---- the written help -----------------------------------------------------------------------------------------
 const help = load(fs.readFileSync(new URL('../chat/help.md', import.meta.url), 'utf8'));
-const PLACES = 'home.choose home.model home.connect home.connect-help home.trouble home.sayings apps.list apps.build apps.building apps.open apps.better things.notes things.cards things.talks things.papers connect.list connect.add connect.calendar answers.from answers.cloud answers.key answers.model answers.think hearing.language hearing.chinese hearing.better hearing.pause hearing.words assistant.may work.iq away.address window.own window.shortcut update glasses.virtual page.language'.split(' ');
+const PLACES = 'home.choose home.model home.connect home.connect-help home.trouble home.sayings apps.list apps.build apps.building apps.open apps.better things.send things.notes things.cards things.talks things.papers connect.list connect.add connect.calendar answers.from answers.cloud answers.key answers.model answers.think hearing.language hearing.chinese hearing.better hearing.pause hearing.words assistant.may work.iq away.address window.own window.shortcut update glasses.virtual page.language'.split(' ');
 const KEYS = 'system language version updateWaiting company answers ai lm modelReady modelTooBig workIq step trouble hearing hears chinese better afterPause thinking showsThinking phone glasses apps building calendar todos builder window shortcut'.split(' ');
 const NEEDED = 'no-ai lm-unopened lm-server lm-model lm-too-big stt firewall old-code phone-refused glasses not-yet company what-is-lm-studio what-leaves what-can-glasses uninstall cost speak-other'.split(' ');
 

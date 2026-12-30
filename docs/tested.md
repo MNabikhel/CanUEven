@@ -2,10 +2,25 @@
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
 each part was tried, with what, and what nobody has tried. Most of it was written up for version 0.6.0, on
-December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29. Many parts were tried on their own,
+December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 on December 29. Many parts were tried on their own,
 before the finished version was put together. The automated checks were run on the finished version.
 
-**What is new in 0.7.0,** and where this page says more:
+**One person has used version 0.7.0 on a Windows computer with the real LM Studio,** on December 29, 2026. Questions
+were answered. LM Studio's own window did not open; with a test version of 0.7.1 it did, the same day. That was ordinary use, not a test of every part: where this page says that
+something was not tried on Windows or with LM Studio, nothing more is known about it than before.
+
+**What is new in 0.7.1.** All of it was checked on Linux with stand-ins, and none of it on real glasses, on a person's own
+Windows PC or Mac, or in a real company network:
+
+| New | Tried with | Not tried |
+| --- | --- | --- |
+| "Hears better" with one press, and "Try again" | Checks: the real server with a stand-in for the download site that sends the model, breaks off or refuses it, and the button's own code with a made-up page | A company network that really refuses it |
+| Which AI the phone names, and what is held back | Checks: the phone's real page with made-up glasses, and the real server with a stand-in for OpenAI that records every request. Typed, spoken, a list, a message and an app that asks the AI | A real key, a real phone |
+| "Build it" while a choice is not saved | Checks: the screen's own code with a made-up page, for OpenAI, Anthropic and GitHub Copilot | A real key |
+| Last Time: a tap after a question | Checks: the app's own code with a stand-in for its locked box, in English and Chinese, asked while it was open and while it was closed | Real glasses, a real voice |
+| LM Studio opens with its window | Checks with stand-ins, and the real LM Studio 0.4.32 on Linux up to its welcome screen. On one Windows computer the window opened | A Mac, LM Studio with a model loaded this way |
+
+**What was new in 0.7.0,** and where this page says more:
 
 | New | Tried with | Not tried |
 | --- | --- | --- |
@@ -36,7 +51,7 @@ code and looked at. "Helper" means an AI helper, not a person.
 | The 28 included apps | Their own checks and painted pictures; most also random touches; some in the simulator. The newest nine: see [Apps](#apps) |
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |
-| LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins |
+| LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins. One person used 0.7.0 with it on Windows |
 | Hiding from listeners on the same Wi-Fi | A recorder between Chromium and CanUEven, and between a made-up phone and CanUEven. See [below](#the-same-wi-fi) |
 | Start files and updates | For real, by a program, on Linux; GitHub is set up to do the same on its Windows machine and Mac |
 
@@ -51,7 +66,8 @@ code and looked at. "Helper" means an AI helper, not a person.
   strangers are allowed.
 - Reading the Chinese words: no native Chinese reader has. The interpreter's other languages have not
   been read by native speakers either.
-- CanUEven used by hand on a Mac or a Windows PC, or LM Studio's own window.
+- CanUEven used by hand on a Mac, or LM Studio's own window together with CanUEven on a Mac, or with
+  a model loaded.
 - A real Tailscale network, work VPN or virtual machine.
 - A screen reader, Safari, Firefox, or a Chinese input method.
 - Living with it: a noisy kitchen, a real meeting, two people speaking two languages, a whole day's battery.
@@ -61,7 +77,7 @@ reports for the running library once CanUEven's switch is set, and lists one wit
 (`bridge/test/windows-reports.test.mjs`). The switch is one the library has for its own tests and does not
 promise to keep; the same file checks that the library still has it. The Windows run of the start file
 plays a recorded sentence to the app and compares the words, and fails if it cannot
-(`bridge/test/real-start.mjs`). No PC of a person's own was tried.
+(`bridge/test/real-start.mjs`). This was not looked at on a person's own PC.
 
 ## The automated checks
 
@@ -113,7 +129,7 @@ Mandarin screens were tried by typing.
 | Sums, times, dates | About 3,600 written sentences, results worked out again with another program; 44 recordings in the simulator | Of 36 sentences in a computer voice, 23 were heard well enough. None of the others got a wrong exact answer |
 | Timers, steps, focus, breathing | Simulator with a small real model. Orders as spoken in a kitchen (a time put right in the middle, "never mind" at the end, "the potatoes need five more minutes"): written sentences with stand-ins only. Corrected timers, commands with a step on the display and steps out of your own papers: stand-ins only | Small models' steps are often partly wrong |
 | Interpreter | Simulator with Qwen2.5 1.5B; hearing measured with 15 recordings each in nine languages | Two real people; larger models. "Are you allergic to any medicine?" once came out as "Yes, it is an antibiotic" |
-| Captions, listening along | Simulator with a recorded meeting of four people. Half of the words came within 2 seconds of being said. 20 to 39 of 100 words were wrong | A real cafe; what 30 minutes do to the battery |
+| Captions, listening along | Simulator with a recorded meeting of four people. Half of the words came within 2 seconds of being said. 20 to 39 of 100 words were wrong. The line about another language, with public recordings and the speech model: never in 2.7 hours of English and Mandarin with many accents, on telephones and with noise. It named 43 of 43 recordings in 27 other languages rightly | A real cafe; what 30 minutes do to the battery. That line in a real talk; Catalan and Galician are called Spanish, and Urdu Hindi |
 | Talks | Six minutes of a person reading aloud: the place in the script was off by 8 words at worst. A minute of Mandarin: by 11 characters at worst | A room with people; more than a minute in the simulator |
 | Practice, decisions, cards, quiz | Simulator with Qwen2.5 1.5B; Chromium | A larger model. Small ones write wrong cards and quiz answers |
 | Pictures that explain | Stand-ins that write slowly, untidily or too much; Even's simulator with a stand-in model and a computer voice: all three shapes, swipes, the whole view, a reply cut off at its longest length, a question asked while it grew. A real small model (Qwen2.5 1.5B) gave a picture for 24 of 24 questions, with many wrong facts, before later repairs of how replies are read | A larger model, a cloud service, LM Studio. Chinese in the simulator. A connection that ends without saying why looks like a whole, shorter picture |
@@ -164,6 +180,18 @@ lacks a feature called VNNI, as many older laptops do. The file has been repaire
 notices such a model and downloads the repaired one. Tried on one Linux computer with that feature hidden
 from the program: before, no word in 280 recordings; after, 22% of the words wrong in 120 English
 commands and 3% of the characters in 80 Mandarin sentences, about as many as with the feature. No real older laptop was tried.
+
+**One-word orders, measured:** people saying "stop", "yes", "no", "go", "on", "off", "up" or "down", one word in
+each recording. "Hears better" used to cut "off" to "O." or double "down", and its text is now put together in
+another way. The share written right:
+
+| Recordings | Standard speech model | Hears better, before | Hears better, now |
+| --- | --- | --- | --- |
+| 263 | 75% | 71% | 80% |
+| 80 others, kept apart until the end | 80% | 81% | 89% |
+
+In 801 other recordings kept apart (sentences, numbers and names, noise, Mandarin, silence) nothing got worse by
+more than chance.
 
 **Names, measured** with the standard model, which is told the names before it listens. In 31 English
 commands with one of the names in them, mistakes fell from 41% to 33%; in 28 without, they went from 39%
@@ -292,6 +320,8 @@ seconds; after two answers that came too late, timers start at once for half an 
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was
   the iPhone's switch for the local network.
+- **Sentences pressed quickly on Home:** Chromium on Linux, with the page's answers held back on purpose so that they
+  came in the wrong order.
 - **The pictures in these guides** were made on December 22, 2026. The app pictures are painted from the
   apps' own drawing code, with made-up names, dates and meetings. The screens are from Chromium with a
   stand-in model, and the simulator picture is the simulator on Linux. None shows real glasses.
@@ -299,7 +329,8 @@ seconds; after two answers that came too late, timers start at once for half an 
 ## Setting up, start files and updates
 
 - **Start files:** used for real on Linux, and by a program on GitHub's Windows machine and Mac: first
-  start, second start, an update. **Nobody has double-clicked them**, also not inside a ZIP. Not tried:
+  start, second start, an update. One person has used CanUEven on Windows; how the start file behaved there was not
+  written down. **Nobody has written down a double-click on any of them**, also not inside a ZIP. Not tried:
   Linux on an ARM chip, a Mac with Apple's chip and a Node.js for Intel, Smart App Control, a virus scanner
   that holds files, and what a Mac or Windows asks on the first opening.
 - **The download from GitHub:** on Linux, the ZIP was unzipped and started with its start file, and it answered
@@ -323,12 +354,25 @@ seconds; after two answers that came too late, timers start at once for half an 
   (`bridge/test/real-shortcut.mjs`). **Not tried on Windows or a Mac:** there the checks use stand-ins, and on
   GitHub's machines Windows writes the shortcut and the Mac reads the app. No real Linux desktop's app menu
   has shown it.
+- **The speech part keeps only this computer's own programs, and comes without its picture library:** for real on
+  Linux: a first start, a repair, an update from 0.6.0, and a recording turned into the right words. A program that is
+  in use while it should go, and a folder copied from another computer, were tried with made-up files. Not yet tried
+  on a Mac or Windows PC, nor with a virus scanner.
 - **A start window that stands still:** tried on Linux only. The click that holds a real Windows console,
   and a Mac's Terminal, were not.
 - **The first model, from Home:** stand-ins for LM Studio, its command `lms` and both cloud companies, with
   made-up keys: nothing installed, installed but not opened, an Intel Mac, a nearly full disk, a model too
   big for the computer. A real LM Studio's first opening and its download links from a real Mac or PC were
   not tried.
+
+- **LM Studio opening with its window** (new after 0.7.0): **not tried on a Mac.** One person saw the
+  fault on Windows: after CanUEven had started LM Studio, its window could not be opened. Checks with stand-ins
+  cover the order and the count of what is started. The real LM Studio 0.4.32 was tried on Linux, on a virtual
+  screen, without a model and only as far as its welcome screen: CanUEven opened it, its window came, one copy
+  ran, its server was on after 9 to 14 seconds, and it stayed when CanUEven was ended. Closing its window
+  there ended LM Studio and its server. That fault was seen there only for a moment: opened within
+  about a second of a hidden start, no window came, and opening it once more showed it. On
+  December 29 the person who saw the fault tried a test version of 0.7.1: the window opened.
 
 ### First days
 
@@ -338,6 +382,8 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
 
 ## LM Studio, cloud services and Work IQ
 
+- **LM Studio, real, on Windows (0.7.0):** one person asked questions and got answers. LM Studio's window did not open.
+  Which model it was, and how long an answer took, was not written down.
 - **LM Studio, real (Linux, up to 0.5.0):** real models (Gemma 3 1B, Qwen3 1.7B, Qwen2.5 Coder 7B, Gemma 4
   E2B); finding and loading a model, the download route, faster answers without "thinking", spoken and typed
   questions in English and Mandarin. LM Studio asking for a token was checked with a stand-in only, and so
@@ -359,6 +405,11 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   - whether the program runs on a real Windows PC or Mac with its virus scanner, or behind a company's proxy.
 - **A conversation too long for the model, or an answer a service declines:** stand-ins only. How a real
   LM Studio words its refusal was written from memory.
+- **Work IQ, the buttons in Settings** (terms, sign-in, check): with a stand-in only, on Linux, and the screen in
+  Chromium. There, Enter or Space pressed twice or held, a double click, a slow second click on the same place, and a click meant for Stop accepted
+  nothing (`bridge/test/real-work-iq-terms.mjs`, by hand). Nobody has accepted the terms, signed in or asked with them in the real program, nor seen the extra
+  window on Windows. What only a company computer can show is listed in
+  [work-iq.md](work-iq.md#what-was-tested).
 - **Work IQ:** Microsoft's real program (version 1.0.1) was started on Linux up to the point where it needs
   a sign-in and its licence terms; CanUEven passed the refusal on and accepted nothing. Beyond that a
   stand-in returned made-up work information to a real LM Studio with Qwen3 1.7B (four of four as meant) and

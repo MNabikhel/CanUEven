@@ -271,8 +271,76 @@ test('"By how much?" is answered by a bare length: for the timer that was asked 
   ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
 });
 
+test('an English word and a space in a Chinese order: it stops, pauses or resumes the timer named by its length, and starts none', async () => {
+  const TEN = '定一个十分钟的计时器';
+  for (const [want, ...said] of [
+    [[], TEN, '帮我 cancel 十分钟的 timer'], [[], TEN, '把十分钟的 timer cancel 掉'], [[], TEN, '把十分钟的 timer 取消掉'], [[], TEN, 'cancel 掉十分钟的 timer'], [[], TEN, '十分钟的 timer 帮我 cancel'],
+    [[], TEN, '幫我 cancel 十分鐘的 timer'], [[], TEN, '取消所有的 timer'], [['- 600 paused'], TEN, '暂停十分钟的 timer'], [['- 600 paused'], TEN, 'pause 十分钟的 timer'], [['- 600'], TEN, '暂停计时器', '继续十分钟的 timer'],
+    // one that is not there, a refusal and a question change nothing; and a start stays one
+    [['- 600'], TEN, '帮我 cancel 五分钟的 timer'], [['- 600'], TEN, '别 cancel 十分钟的 timer'], [['- 600'], TEN, '怎么 cancel 十分钟的 timer'],
+    [['- 300', '- 600'], TEN, '再设一个五分钟的 timer'], [['- 600'], '帮我 set 一个十分钟的 timer'], [['- 600'], '帮我 start 十分钟的 timer'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
+});
+
+test('"By how much?": "cancel" calls the question off, "five" and "a couple of minutes" are lengths; and a timer called by its name is asked about too', async () => {
+  const RICE = 'set a rice timer for twenty minutes', PLANTS = 'remind me in ten minutes to water the plants', TEN = '定一个十分钟的计时器';
+  for (const [want, ...said] of [
+    ...['cancel', 'cancel it', 'no', 'never mind', 'forget it'].map((no) => [['pasta 600'], PASTA, 'make it longer', no]), [['- 600'], TEN, '长一点', '取消'], [['- 600'], TEN, '长一点', '不用了'],
+    [[], PASTA, 'make it longer', 'cancel the timer'], [[], PASTA, 'make it longer', 'stop'], [['- 300', 'pasta 600'], PASTA, 'make it longer', 'cancel', 'five minutes'],
+    [['pasta 900'], PASTA, 'make it longer', 'five'], [['pasta 480'], PASTA, 'make it shorter', 'two'], [['pasta 720'], PASTA, 'make it longer', 'a couple of minutes'],
+    [['pasta 900', 'rice 1200'], PASTA, RICE, 'make the pasta timer longer', 'five minutes'], [['pasta 900', 'rice 1200'], PASTA, RICE, 'extend my pasta timer', 'five minutes'],
+    [['pasta 900'], PASTA, 'extend the timer', 'five minutes'], [['pasta 480'], PASTA, 'shorten the timer', 'two minutes'], [['pasta 900'], PASTA, 'what is the capital of France', 'make the timer longer', 'five minutes'],
+    [['- 900'], TEN, '把计时器延长', '五分钟'], [['- 480'], TEN, '把计时器缩短一下', '两分钟'], [['煮面 900'], '定一个煮面的计时器，十分钟', '把煮面的计时器延长', '五分钟'], [['- 900'], TEN, '把計時器延長', '五分鐘'],
+    [['pasta 600'], PASTA, 'make the egg timer longer'], [['pasta 600'], PASTA, 'extend the deadline'], [['water the plants 600'], PLANTS, 'extend the timer'], [['pasta 900', 'water the plants 600'], PLANTS, PASTA, 'extend the timer', 'five minutes'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
+});
+
+test('"When?" is answered with "at half past eight tonight", and also when the reminder began "before the call with"', async () => {
+  for (const [label, ...said] of [
+    ['water the plants', 'remind me to water the plants', 'At half past eight tonight'], ['water the plants', 'remind me to water the plants', 'at eight this evening'], ['water the plants', 'remind me to water the plants', 'At quarter to nine'],
+    ['before the call with', 'Remind me before the call with Meridian to print the numbers', 'At three'],
+  ]) { const got = await session(...said); assert.equal(got.timers.length, 1, `${said.join(' > ')}: ${got.reply}`); assert.ok(got.timers[0].startsWith(label) && got.timers[0].endsWith(' at'), got.timers[0]); }
+  // "before three" set nothing and asked for an exact time: the time said next is that
+  for (const said of [['提醒我三点前给客户回电话', '两点半'], ['提醒我三點前給客戶回電話', '兩點半']]) { const got = await session(...said); assert.equal(got.timers.length, 1, `${said.join(' > ')}: ${got.reply}`); assert.match(got.timers[0], / at$/); }
+  // a question is no reminder that waits for its time
+  for (const asked of ['remind me what a haiku is', 'remind me why the sky is blue', 'remind me how many people came']) assert.deepEqual((await session(asked, 'at three')).timers, [], asked);
+});
+
+test('"the ten minute timer" is no reminder either, nor is "timer" in a Chinese sentence', async () => {
+  const PLANTS = 'remind me in ten minutes to water the plants', TEN = 'set a ten minute timer', FIVE = 'set a five minute timer', ZH = '十分钟后提醒我浇花', ZH_TEN = '定一个十分钟的计时器', kept = 'water the plants 600';
+  for (const [want, ...said] of [
+    ...['cancel the ten minute timer', 'stop my 10-minute timer', 'pause the ten minute timer', 'add five minutes to the ten minute timer', 'make the ten minute timer five minutes'].flatMap((order) => [[[kept], PLANTS, order], [[kept], PLANTS, order, order], [['- 300', kept], PLANTS, FIVE, order]]),
+    [['water the plants 1800'], 'remind me in half an hour to water the plants', 'cancel the half hour timer'],
+    ...['取消十分钟的计时器', '帮我 cancel 十分钟的 timer', '帮我 cancel 那个 timer', '取消 timer'].flatMap((order) => [[['浇花 600'], ZH, order], [['浇花 600'], ZH, ZH_TEN, order]]),
+    [['浇花 600 paused'], ZH, '暂停十分钟的提醒'], [['浇花 600'], ZH, '暂停十分钟的计时器'],
+    // the timer of that length beside it is meant, and none is asked about
+    [[kept], PLANTS, TEN, 'cancel the ten minute timer'], [['- 600 paused', kept], PLANTS, TEN, 'pause the ten minute timer'], [['- 900', kept], PLANTS, TEN, 'add five minutes to the ten minute timer'],
+    // the reminder can still be named by its length, and a start starts
+    [[], PLANTS, 'cancel the ten minute reminder'], [[], ZH, '取消十分钟的提醒'], [['- 600', '浇花 600'], ZH, '设一个十分钟的 timer'], [[], TEN, 'cancel the ten minute timer'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
+});
+
 test('"By how much?" with two timers that have no name: the answer is for the one last spoken of', async () => {
   const two = ['set a timer for five minutes', 'set a timer for ten minutes'];
   assert.deepEqual((await session(...two, 'make the timer longer', 'two minutes')).timers, ['- 300', '- 720']);
   assert.deepEqual((await session(...two, 'make the timer shorter', 'two minutes')).timers, ['- 300', '- 480']);
+});
+
+test('"Which one should stop?" is answered by a row, a length or "both"; a length said to it starts no other timer', async () => {
+  const TWO = ['set a ten minute timer', 'set a twenty minute timer', 'what is the capital of France'], STOP = 'stop the timer', PAUSE = 'pause the timer';
+  const ZH = ['定一个十分钟的计时器', '定一个二十分钟的计时器', '法国的首都是哪里'], ZH_STOP = '停止计时器', both = ['- 1200', '- 600'], ten = ['- 600'], twenty = ['- 1200'], DAD = 'remind me in fifteen minutes to call Dad';
+  assert.match((await session(...TWO, STOP)).screen, /^Which one should stop\?/); assert.match((await session(...ZH, ZH_STOP)).screen, /^停止哪一个/);
+  for (const [want, ...said] of [
+    ...['the first one', 'first', 'the ten minute one', 'ten minutes', 'the 10-minute timer'].map((it) => [twenty, ...TWO, STOP, it]),
+    ...['the second one', 'the last one please', 'the twenty minute timer', 'Twenty minutes.', '20 minutes'].map((it) => [ten, ...TWO, STOP, it]),
+    [[], ...TWO, STOP, 'both'], [[], ...TWO, STOP, 'all of them'], [['- 1200 paused', '- 600'], ...TWO, PAUSE, 'the twenty minute timer'], [['- 1200 paused', '- 600 paused'], ...TWO, PAUSE, 'both'],
+    ...['第一个', '十分钟的', '十分钟', '十分钟的计时器', '十分鐘那個', '第一個'].map((it) => [twenty, ...ZH, ZH_STOP, it]), ...['第二个', '最后一个', '二十分钟那个'].map((it) => [ten, ...ZH, ZH_STOP, it]), [[], ...ZH, ZH_STOP, '两个都要'], [[], ...ZH, ZH_STOP, '兩個都要'],
+    // one that is not there: the list asks on, and the next answer counts
+    [both, ...TWO, STOP, 'the third one'], [both, ...TWO, STOP, 'five minutes'], [twenty, ...TWO, STOP, 'five minutes', 'ten minutes'], [both, ...TWO, STOP, 'cancel'],
+    [['- 600', '- 600'], TWO[0], TWO[0], TWO[2], STOP, 'ten minutes'],
+    // a whole order is one, and without a list that asks these words are read as before
+    [['- 1200', '- 300', '- 600'], ...TWO, STOP, 'set a timer for five minutes'], [['- 1200', '- 600', '- 600'], ...TWO, 'ten minutes'], [both, ...TWO, 'both'],
+    // a reminder in the list: "both" leaves it, and "the second one" may be it
+    [['call Dad 900'], DAD, ...TWO, STOP, 'both'], [['- 1200', '- 600', 'call Dad 900'], DAD, ...TWO, STOP, 'the second one'], [['- 1200', 'call Dad 900'], DAD, ...TWO, STOP, 'the first one'], [['- 1200', '- 600', 'call Dad 900'], DAD, ...TWO, STOP, 'fifteen minutes'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers.map((x) => x.replace(/\d+/, (n) => Math.ceil(n / 60) * 60)).sort(), want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
 });

@@ -92,21 +92,30 @@ test('faults are found: broken code, an endless loop, a missing value, a dead to
 });
 
 // ---- the maker ----
-function workshop(replies, { connected = [], looksUp, cloud = true, check } = {}, now = Date.now, log = () => {}) {
+/** The trial of builder/check.mjs, as the maker runs it. Most checks below let the same few apps be written again and again:
+ *  each is really run once, and the same app with the same name, words and connectors after that has the same outcome. */
+const tried = new Map();
+async function trial(what) {
+  const key = JSON.stringify(what);
+  if (!tried.has(key)) tried.set(key, checkApp(what));
+  return structuredClone(await tried.get(key));
+}
+// check: null leaves the maker its own
+function workshop(replies, { connected = [], looksUp, cloud = true, check = trial } = {}, now = Date.now, log = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-builder-')), store = makeGlassStore(dir, { included: path.join(dir, 'none') });
   const asked = [], dropped = [], faults = new Map(), left = [...replies];
   const provider = { cloud, ask: async (q) => { asked.push(structuredClone(q.history)); const r = left.shift(); if (r instanceof Error) throw r; return { model: 'made-up', usage: { in: 1e4, out: 5e3 }, message: { content: r }, ...(r === 'REFUSED' ? { refused: true } : {}) }; } };
   const runner = { open: async () => {}, close() {}, openNow: () => [], drop: (id, { keep = false } = {}) => dropped.push(keep ? [id, true] : id), fault: (id) => faults.get(id) ?? null };
   let queue = Promise.resolve();
   const w = { builder: () => ({ provider, service: 'anthropic' }) };
-  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, looksUp, check, inTurn: (fn) => (queue = queue.then(fn)) });
+  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, looksUp, ...(check && { check }), inTurn: (fn) => (queue = queue.then(fn)) });
   // these checks press for their builds; the one below on a sentence alone does not
   const begin = maker.begin; maker.begin = (request, how = {}) => begin(request, { tapped: true, ...how }); w.unpressed = begin;
   const settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; });
   return Object.assign(w, { dir, store, maker, asked, dropped, faults, settled, runner, provider });
 }
 test('a wish becomes a saved app; a fault goes back to the model and is corrected', async () => {
-  const w = workshop([reply('Water Count', COUNTER.replace("'Glasses: ' + this.n", "'Glasses: ' + this.count")), reply()]);
+  const w = workshop([reply('Water Count', COUNTER.replace("'Glasses: ' + this.n", "'Glasses: ' + this.count")), reply()], { check: null });               // with the trial the maker brings itself
   const { id } = w.maker.begin('count my water');
   assert.equal((await w.settled(id)).state, 'ready');
   assert.equal(w.asked.length, 2); assert.match(w.asked[1].at(-1).content, /undefined/);
@@ -399,6 +408,8 @@ test('an ordinary sentence is not taken for a change, whatever was open; what is
   for (const said of ['Show the time', 'Sort the numbers 3 1 2', 'Make the list of planets', 'Make this text more polite', '不要显示时间', 'Make it shorter', 'Remove red wine from a carpet', 'Add a pinch of salt']) assert.equal(changeFor(said, { names, current: 'a1' }), null, said);
   for (const said of ['Make it shorter', 'Make the text shorter', 'Add a second timer', 'Show only the first meeting', 'The title should be in French', 'Let it count down', 'Leave out the time', '不要显示时间', '让它短一点', '把文字改短一点', '加一个倒计时']) assert.equal(changeFor(said, { names, current: 'a1', open: true })?.change !== undefined, true, said);
   for (const said of ['Make the text shorter', 'The app should also show the place', '把文字改短一点']) assert.equal(changeFor(said, { names, current: 'a1' })?.id, 'a1', said);
+  assert.deepEqual(changeFor('change Promises: show the days in red', { names }), { id: 'b2', change: 'show the days in red' });
+  for (const said of ['change score to three', 'update score: 3 to 2', 'the promises: change them']) assert.equal(changeFor(said, { names }), null, said);
   assert.equal(changeFor('change the Score app so that it counts by two', { names })?.id, 'c3'); assert.equal(changeFor('change Promises so that the newest is first', { names })?.id, 'b2'); assert.equal(changeFor('把Promises改成只显示一条', { names })?.id, 'b2');
   for (const [said, what] of [['undo that', 'undo'], ['go back to the version before', 'undo'], ['redo that', 'redo'], ['put the change back', 'redo'], ['恢复修改', 'redo']]) assert.equal(changeFor(said, { names, current: 'a1' })?.[what], true, said);
 });

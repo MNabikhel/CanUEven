@@ -207,14 +207,14 @@ export function copilot({ wanted = '', key, local, test = '', answerMs, mostMs, 
     try {
       const reply = await during(() => asFits({ history, needs, onProgress, plain: 'That is too much for GitHub Copilot to read at once. Ask something shorter.' }, async (talk, show) => {
         const time = patience(timeoutMs, end, cancel);
-        try { return await askOnce({ id, system, talk, show, cancel, time, effort, counted }); } finally { time.done(); }
+        try { return await askOnce({ id, system, talk, show, time, effort, counted }); } finally { time.done(); }
       }));
       out = false;
       return reply;
     } catch (e) { if (e.noCredit) out = true; else if (e.code === 'token' || e.code === 'refused') { model.forget(); letGo(program); } throw e; }   // the program remembers a list for as long as it runs
   }
 
-  async function askOnce({ id, system, talk, show, cancel, time, effort, counted }) {
+  async function askOnce({ id, system, talk, show, time, effort, counted }) {
     const stopped = () => (time.over.aborted ? tooSlow('GitHub Copilot took too long to answer.') : new Error('The question was cancelled.'));
     const it = await before(ready(), time.signal, stopped);
     return using(it, () => askIn(it, { id, system, talk, show, time, effort, counted, stopped }));

@@ -57,7 +57,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     noCredit: health.llm?.code === 'no credit',
     // the AI that was chosen is not there now: why, and what to do. '' too when none was ever chosen
     notNow: modelReady || !health.llm ? '' : await quiet(() => hands.notNow?.(language, health.llm), ''),
-    code: health.llm?.code ?? '', mayFetch: health.llm?.code === 'no model' && Boolean(view.suggestion) && !['downloading', 'paused'].includes(view.download?.state), starting: Boolean(view.starting),
+    code: health.llm?.code ?? '', mayFetch: health.llm?.code === 'no model' && Boolean(view.suggestion) && !['downloading', 'paused'].includes(view.download?.state), starting: Boolean(view.starting), refused: Boolean(view.refused),
     lm: lmOf(answers, view), modelReady, modelTooBig: Boolean(view.model?.tooBig), workIq: Boolean(settings.workIq?.on),
     step: 'daily', trouble: '',
     hearing: health.stt?.ok ? 'ready' : health.stt?.loading ? 'downloading' : 'trouble',

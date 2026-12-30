@@ -60,8 +60,8 @@ test('everything on the screen Apps has its Chinese words', () => {
 });
 
 test('everything in the menu, on Home and on Try it has its Chinese words', () => {
-  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), menu = wordsIn('zh', { ...screens.ZH, ...screens.MENU }, screens.FORMS), js = read('panel.js'), setup = read('panel/setup.js');
-  const SAME = ['CanUEven', 'English', 'lmstudio.ai', 'hub.evenrealities.com', 'platform.claude.com', 'platform.openai.com', 'Work IQ', 'Even Hub', 'Scan QR', 'Click', 'Double Click'];   // names, and the words on somebody else's button
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), menu = wordsIn('zh', { ...screens.ZH, ...screens.MENU }, screens.FORMS), js = read('panel.js'), setup = read('panel/setup.js');
+  const SAME = ['CanUEven', 'English', 'lmstudio.ai', 'hub.evenrealities.com', 'Claude (platform.claude.com)', 'ChatGPT (platform.openai.com)', 'Work IQ', 'Even Hub', 'Scan QR', 'Click', 'Double Click'];   // names, and the words on somebody else's button
   const has = (x, words = t) => chinese(words(x)) || Object.hasOwn(screens.ZH, x) || SAME.includes(x);
   const nav = panel.slice(panel.indexOf('<nav'), panel.indexOf('</nav>')); assert.deepEqual(seenIn(nav).filter((x) => !has(x, menu)), []);
   const seen = [...seenIn(screen('home')), ...seenIn(screen('try'))]; assert.ok(seen.length > 60, String(seen.length)); assert.deepEqual(seen.filter((x) => !has(x)), []);
@@ -83,7 +83,7 @@ test('why there is no hearing has its Chinese words where a person can put it ri
 });
 
 /** What of these a person would read in English on a Chinese screen. */
-const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
+const stillEnglish = (said) => { const t = wordsIn('zh', screens.ZH, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
 const EXAMPLE_TITLES = [...(read('connectors/example.mjs') + read('connectors/events.mjs')).matchAll(/name: '\w+', title: '([^']+)'/g)].map((m) => m[1]);
 const NAMES_ONLY = ['GitHub', 'GitHub Copilot', 'OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
 
@@ -112,9 +112,12 @@ test('a line that has nothing in it finds its Chinese words also among those tha
 });
 
 test('what is wrong with the speech model is said in Chinese under "Hears better" and on Home', () => {
-  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
   const said = ['', ', 40% done'].flatMap((done) => [`Getting the speech model ready (a one-time download of about 243 MB${done}). Typed questions already work.`, `The speech model that hears better is being downloaded (once, about 243 MB${done}). Until it is here, the standard one is used.`]);
   for (const why of ['ENOSPC', 'Forbidden access', 'Could not locate file', 'fetch failed', 'a web page arrived']) for (const isDefault of [true, false]) said.push(speechModelProblem(why, 'onnx/some-model', { isDefault, mb: 243 }));
+  said.push(speechModelProblem('', 'm', { proxyKind: 'refused' }));
+  const glasses = wordsIn('zh', phone.ZH, phone.FORMS);
+  for (const x of said) assert.ok(chinese(glasses(x)) || !/^(?:The speech model \(|The proxy)/.test(x), `on the glasses: ${x}`);
   said.push('Getting the speech model ready (a one-time download). Typed questions already work.', `The standard speech model is used. ${said.at(-2)}`, speechPartMessage(new Error('x'), 'darwin', 'x64'), speechPartMessage(new SyntaxError('x'), 'win32', 'x64'), speechPartMessage(new Error('x'), 'win32', 'x64'));
   for (const x of said) assert.doesNotMatch(plain(x), /[A-Za-z]{2}/, `${x} -> ${t(x)}`);
 });
@@ -126,7 +129,7 @@ test('everything on Connectors has its Chinese words, also what a calendar or a 
   const answers = refusedIn(...['calendar', 'events', 'example', 'ics', 'index', 'rules', 'service', 'signin', 'store', 'web'].map((f) => `connectors/${f}.mjs`)); assert.ok(answers.length > 70, String(answers.length));
   // the page a sign-in ends on is not on this screen; the others are tried whole below
   assert.deepEqual(stillEnglish(answers).filter((x) => !/^(?:Not connected|Go back to CanUEven: it says why\.|7 wants you to sign in7|7 did not answer7|7 could not begin\. It 7\.|7 answered 7\.)/.test(x)), []);
-  for (const x of ['a.example wants you to sign in, under Connectors on the computer.', 'a.example wants you to sign in again, under Connectors on the computer.', 'a.example did not answer. Check the address and the internet connection, and try again.', 'a.example did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.', 'a.example could not begin. It answered 500.', 'Change: My calendar']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
+  for (const x of ['a.example wants you to sign in, under Connectors on the computer.', 'a.example wants you to sign in again, under Connectors on the computer.', 'a.example did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.', 'Change: My calendar', 'Close: My calendar']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
 });
 
 test('everything on My things has its Chinese words, also what the computer answers there', () => {
@@ -137,7 +140,7 @@ test('everything on My things has its Chinese words, also what the computer answ
   assert.deepEqual(stillEnglish(answers), []);
   // what is put together from several, as papers/read.mjs and the lists do it
   const t = wordsIn('zh', screens.ZH, screens.FORMS);
-  for (const x of ['Pages 2, 3 of 9 could not be read (unusual letters or pictures of text).', 'Some letters on page 4 could not be read.', 'Page 5 is damaged, and part of the text may be missing.', 'Damaged: cannot be searched, about 3 pages, added 2026/12/22', '12 cards', '1 card, 1 to practise today', '3 to practise today', '4, switched off', 'Open: Papers', 'Switch on: Notes', 'Close: Flash cards']) assert.doesNotMatch(t(x), /[a-z]{3}/, x);
+  for (const x of ['Pages 2, 3 of 9 could not be read (unusual letters or pictures of text).', 'Some letters on page 4 could not be read.', 'Page 5 is damaged, and part of the text may be missing.', 'Damaged: cannot be searched, about 3 pages, added 2026/12/22', '12 cards', '1 card, 1 to practise today', '3 to practise today', '4, switched off']) assert.doesNotMatch(t(x), /[a-z]{3}/, x);
 });
 
 test('the notices on My things say everything they said, in both languages', () => {
@@ -350,7 +353,7 @@ test('Home offers an app to build and a choice of where answers come from, in pl
   assert.doesNotMatch(screen('apps'), /id="(?:app-request|build-card)"[^>]*hidden/);
   const said = /t\('(What you wrote here before[^']+)'\)/.exec(js)?.[1]; assert.ok(said); assert.ok(chinese(inWords('zh')(said)));
   // a picture keeps its shape: the black around it is not taken from its height
-  assert.match(panel, /\.own-picture \{[^}]*box-sizing: content-box;[^}]*aspect-ratio: 2;/); assert.match(panel, /\.shot \{[^}]*aspect-ratio: 2/);
+  assert.match(panel, /\.shot \{[^}]*aspect-ratio: 2/);
   // one button that builds; the other kind has one name everywhere
   assert.equal((screen('apps').match(/<button[^>]*>Build[^<]*</g) ?? []).length, 1);
   assert.doesNotMatch(all + js + read('panel/builder.js'), /Pages on this computer|frontier/i);
@@ -382,9 +385,9 @@ test('a key on Home: whose it is, the screen before the company, one request, an
   h.type('hello'); assert.equal(els['home-key-part'].hidden, true); assert.match(said(), /^CanUEven does not recognise this key\. Check that all of it was copied, or choose the service in Settings\.$/);
   assert.equal(els['use-cloud-line'].hidden, false, 'the sentence names Settings, so the way there stands under it'); h.type('sk-'); assert.equal(els['use-cloud-line'].hidden, true); h.type('hello');
   // refused by the company: its own sentence, and the key stays to be put right
-  answer = async () => { throw new Error('OpenAI did not accept the API key. Check it in the settings.'); };
-  h.type(' sk-wrong '); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Copy all of it again and paste it here.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
-  assert.match(read('panel.js'), / : e\.message, 'bad'\);\s+\$\('home-key-use'\)\.scrollIntoView/, 'what went wrong moved the button under the chat');
+  answer = async () => { throw new Error('OpenAI did not accept the API key. Copy the whole key again and paste it.'); };
+  h.type(' sk-wrong '); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Copy the whole key again and paste it.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
+  assert.match(read('panel.js'), /note\('home-key-note', e\.message, 'bad'\);\s+\$\('home-key-use'\)\.scrollIntoView/, 'what went wrong moved the button under the chat');
   answer = async () => ({ provider: 'openai' }); h.type('sk-right'); const going = els['home-key-use'].onclick(); assert.equal(els['home-key'].readOnly, true); await els['home-key-use'].onclick(); await going;
   assert.deepEqual(sent, [['settings', { provider: 'openai', model: '', apiKey: 'sk-wrong', cloudOk: true }], ['settings', { provider: 'openai', model: '', apiKey: 'sk-right', cloudOk: true }]]);
   assert.equal(key(), ''); assert.equal(els['home-key-part'].hidden, true); assert.equal(said(), ''); assert.equal(page.drawn, 1);
@@ -394,7 +397,7 @@ test('a key on Home: whose it is, the screen before the company, one request, an
   // with Work IQ on there is no field, only the way to Settings
   h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
   assert.ok(screen('home').indexOf('id="home-key-box"') < screen('home').indexOf('id="use-cloud">More choices in Settings')); assert.match(screen('home'), /<\/div>\s*<p[^>]*><button[^>]*id="use-cloud">More choices in Settings/, 'outside the part that goes away');
-  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'Tick the box to confirm that questions may be sent to OpenAI.', 'OpenAI did not accept the API key. Copy all of it again and paste it here.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
+  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', ...['OpenAI', 'Anthropic'].map((c) => `${c} did not accept the API key. Copy the whole key again and paste it.`), 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
     'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask your question again.`)]) assert.ok(chinese(t(x)), x);
 });
 
@@ -564,9 +567,9 @@ test('a wish from before an AI was chosen waits: first the button that chooses o
 test('a company that does not answer, for want of credit: Apps says why, and not that there is no model yet', () => ownScreen(async ({ own, pc, $ }) => {
   const why = 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask your question again.';
   pc.model = { ok: false, none: false, why }; await own.refresh();
-  assert.deepEqual([$('build-none').hidden, $('build-none-yet').hidden, $('build-none-why').hidden, $('build-none-why').textContent], [false, true, false, why]);
-  pc.model = { ok: false, none: false, why: '' }; await own.refresh(); assert.deepEqual([$('build-none-yet').hidden, $('build-none-why').hidden], [false, true], 'LM Studio is not there: as before');
-  assert.match(read('panel.js'), /why: \(health\?\.llm\.cloud && health\.llm\.error\) \|\| ''/); assert.match(inWords('zh')(why), /^OpenAI 账户的余额用完了/);
+  assert.deepEqual([$('build-none').hidden, $('build-none-why').textContent], [false, why]);
+  pc.model = { ok: false, none: false, why: '' }; await own.refresh(); assert.match($('build-none-why').textContent, /^There is no model to build apps with yet/, 'LM Studio is not there: as before');
+  assert.match(read('panel.js'), /\bwhy: !health \|\| health\.llm\.ok \|\| [^\n]*? \? '' : faultOnApps\(health\.llm, lm\)\.why/); assert.match(inWords('zh')(why), /^OpenAI 账户的余额用完了/);
 }));
 
 for (const [provider, key, model] of [['anthropic', 'ANTHROPIC_API_KEY', 'claude-opus-5-6'], ['openai', 'OPENAI_API_KEY', 'gpt-5'], ['copilot', 'COPILOT_REQUESTS_KEY', 'gpt-5']]) {
@@ -661,7 +664,7 @@ test('out of an app\'s screen the keyboard stays on the card, also when the brow
 });
 
 // ---- Home: one state at a time ----
-const inZh = wordsIn('zh', { ...screens.ZH, ...screens.HEARD, ...privacy }, screens.FORMS);
+const inZh = wordsIn('zh', { ...screens.ZH, ...privacy }, screens.FORMS);
 const now = 1_800_000_000_000, wifi = [{ kind: 'wifi', label: 'Same Wi-Fi' }];
 const good = { ok: true, llm: { ok: true, at: 'here', loaded: true }, stt: { ok: true, at: 'here' } };
 const down = (code, more = {}) => ({ ok: false, llm: { ok: false, at: 'here', code, error: 'Why it does not answer.', ...more }, stt: good.stt });
@@ -689,9 +692,9 @@ const table = [
   ['the hearing is missing', { health: { ...good, ok: false, stt: { ok: false, error: 'It is missing.' } }, pc: pc() }, 'fault', /^It is missing/],
   ['the phone is not asked yet', { health: good, pc: null }, 'starting', /./],
   ['the first day', { health: good, pc: pc() }, 'first', /This computer is ready/],
-  ['... and nothing comes', { health: good, pc: pc(), openFor: 100000 }, 'first', /firewall is the usual reason: open "It does not connect"/, true],
+  ['... and nothing comes', { health: good, pc: pc(), codeFor: 245000 }, 'first', /firewall is the usual reason: open "It does not connect"/, true],
   ['the phone was here', { health: good, pc: pc({ phoneSeenAt: now - 9e5 }) }, 'away', /Scan the code again/],
-  ['a new day', { health: good, pc: pc(), before: true, openFor: 100000 }, 'away', /Scan the code again/],
+  ['a new day', { health: good, pc: pc(), before: true, codeFor: 245000 }, 'away', /Scan the code again/],
   ['an old code', { health: good, pc: pc({ phoneSeenAt: now - 9e5, phoneOldCodeAt: now - 1000 }) }, 'away', /old code/, true],
   ['only this computer', { health: good, pc: pc({ targets: [], localOnly: true }) }, 'blocked', /no connections from other devices/],
   ['no network', { health: good, pc: pc({ targets: [] }) }, 'no network', /Connect this computer to Wi-Fi/],
@@ -720,11 +723,13 @@ test('Home is in one state at a time, and each says what is so or what to do, in
 test('a phone that can be read along: Home says so under the title in every state it is connected in, with one button for the code', () => {
   const scan = (more, way = 'open') => setup.homeState({ health: good, pc: { ...here, phoneWay: way }, now, ...more }).scan;
   const connected = [{}, { setup: { glasses: 'refused' } }, { setup: { glasses: 'glasses' } }, { setup: { glasses: 'glasses', asked: 'microphone' } }, { setup: { glasses: 'glasses', asked: 'answered' } }, { setup: { glasses: 'glasses' }, before: true }];
+  const none = { health: { ...down('unreachable'), llm: { ok: false, code: 'unreachable', none: { zh: 'x' } } }, lm: { inUse: true, missing: true } };      // no AI is chosen yet: a phone comes all the same
+  connected.push(none, { ...none, setup: { glasses: 'glasses' } });
   for (const more of connected) { assert.equal(scan(more), true, JSON.stringify(more)); for (const way of ['sealed', 'encrypted', 'old', '']) assert.equal(scan(more, way), false, `${way} ${JSON.stringify(more)}`); }
   // nobody was ever connected, something else comes first, or the code stands there anyway
   for (const more of [{ pc: pc() }, { health: null }, { health: down('unreachable'), lm: { inUse: true } }, { health: { ...good, stt: { ok: false, error: 'It is missing.' } } }, { setup: { glasses: 'browser' } }]) assert.equal(scan(more), false, JSON.stringify(more));
   const home = screen('home'), line = home.match(/id="scan-again" hidden><p>([^<]+)<\/p>/)?.[1] ?? '';
-  assert.match(line, /^Scan the code again with your phone\./); assert.ok(chinese(inZh(line)), line); assert.doesNotMatch(line, /secure/i);
+  assert.match(line, /^Scan the code again with every phone you use\./); assert.ok(chinese(inZh(line)), line); assert.doesNotMatch(line, /secure/i);
   assert.ok(home.indexOf('id="scan-again"') < home.indexOf('id="home-wait"'), 'right under the title and its sentence');
 });
 
@@ -902,8 +907,8 @@ test('while the AI is on its way Home already shows the code, or says what the p
     // a page that has just opened has not said yet whether it has the glasses: the code does not go away for that moment
     const opening = at(input, { pc: here, setup: { glasses: '' } }); assert.equal(opening.code, true, name); assert.doesNotMatch(opening.lead, /work already/, name);
     // nothing comes for a while: the usual reasons are said now, in the words that stand there when all is ready, so the code does not move then
-    const long = at(input, { pc: pc(), openFor: 91000 }); assert.deepEqual([long.code, long.stuck], [true, true], name); assert.match(long.lead, /^No phone has reached this computer yet\..*firewall/, name); assert.ok(chinese(inZh(long.lead)));
-    assert.equal(long.lead, at({ health: good }, { pc: pc(), openFor: 91000 }).lead, name);
+    const long = at(input, { pc: pc(), codeFor: 245000 }); assert.deepEqual([long.code, long.stuck], [true, true], name); assert.match(long.lead, /^No phone has reached this computer yet\..*firewall/, name); assert.ok(chinese(inZh(long.lead)));
+    assert.equal(long.lead, at({ health: good }, { pc: pc(), codeFor: 245000 }).lead, name);
     // the phone's camera opened it: what to do about that is said now, not after a download of an hour
     const camera = at(input, { pc: here, setup: { glasses: 'browser' } }); assert.deepEqual([camera.code, camera.stuck], [true, true], name); assert.match(camera.lead, /tap Scan QR there/, name);
   }
@@ -916,6 +921,16 @@ test('while the AI is on its way Home already shows the code, or says what the p
     const is = at(input, { pc: pc() }); assert.deepEqual([is.state, is.code], [state, true]); assert.match(is.lead, /^(LM Studio did not start|The disk is full)\.$/);
     assert.ok(!at(input, { pc: here, setup: { glasses: 'glasses' } }).code); assert.ok(!at(input, { pc: pc({ targets: [] }) }).code);
   }
+});
+
+test('the advice about Wi-Fi and firewall waits for minutes of the code in sight, not for the page being open', () => {
+  const stood = setup.codeStood(); let at = 0, sum = 0;
+  const look = (shown, seconds) => { for (let i = 0; i < seconds; i += 3) { at += 3000; sum = stood(shown, at); } return sum / 1000; };
+  assert.equal(look(false, 600), 0, 'no network, or another screen: there is no code to scan');
+  assert.equal(look(true, 3), 0); assert.equal(look(true, 99), 99);
+  look(false, 3); assert.equal(look(false, 600), 102, 'hidden: it waits'); look(true, 3); assert.equal(look(true, 60), 162, 'shown again: it counts on');
+  at += 8 * 3600000; sum = stood(true, at); assert.equal(sum / 1000, 172, 'a computer that slept: next to nothing');
+  assert.match(read('panel.js'), /\n  codeFor = stood\(!\$\('home'\)\.hidden && !\$\('connect'\)\.hidden\);/); assert.match(read('panel.js'), /homeState\(\{ [^\n]*, codeFor \}\)/);
 });
 
 test('while no AI is chosen Home notices the glasses, and says what they can do and what questions need', () => {
@@ -946,11 +961,11 @@ test('no words of the app send anybody to Documents or Desktop, which are often 
   for (const f of ['lib.mjs', 'panel/screens.js', 'panel/settings-words.js']) assert.match(read(f), /your own user folder \(not Documents or Desktop\)/, f);
 });
 
-test('the command that accepts Work IQ’s terms is named only after reading and deciding, and in Chinese too', async () => {
+test('the button that accepts Work IQ’s terms is named only after reading and deciding, and in Chinese too', async () => {
   const { LICENCE_FIRST } = await import('../workiq.mjs');
-  assert.match(LICENCE_FIRST, /^Work IQ's [^.]*\. Read Microsoft's terms for Work IQ at https:\/\/github\.com\/microsoft\/work-iq and decide whether you accept them \(on a company computer: ask IT\)\.[\s\S]*accepts them[\s\S]*npx -y @microsoft\/workiq accept-eula$/);
+  assert.match(LICENCE_FIRST, /^Work IQ's [^.]*\. Read Microsoft's terms for Work IQ at https:\/\/github\.com\/microsoft\/work-iq and decide whether you accept them \(on a company computer: ask IT\)\.[\s\S]*If you do, open Settings on the computer and press "I accept Microsoft's terms" under Work IQ\.$/);
   const zh = wordsIn('zh', { ...screens.ZH }, screens.FORMS)(LICENCE_FIRST);
-  assert.match(zh, /github\.com\/microsoft\/work-iq[\s\S]*决定[\s\S]*IT[\s\S]*接受[\s\S]*accept-eula$/);
+  assert.match(zh, /github\.com\/microsoft\/work-iq[\s\S]*决定[\s\S]*IT[\s\S]*接受[\s\S]*按“我接受 Microsoft 的条款”。$/);
 });
 
 test('an Escape that only shuts an input method\'s characters throws no typed words away', () => {

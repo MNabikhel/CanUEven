@@ -143,7 +143,10 @@ export const send = {
     const text = el('textarea', { rows: 1, id: 'things-send-text', placeholder: 'A text to read on the glasses' }), note = noteLine(page), about = el('p', { className: 'small soft', id: 'things-send-about', textContent: 'Opens on the glasses at once. It is not saved.' });
     text.setAttribute('aria-describedby', about.id);
     // one line until more is pasted or written; then as tall as the words, up to a few
-    text.addEventListener('input', () => { if (!text.style) return; text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 200)}px`; });
-    box.append(el('h2', {}, el('label', { htmlFor: text.id, textContent: 'Send to glasses' })), el('div', { className: 'field tall' }, text, button('Send', () => sendAndWatch(page, { text: text.value }, note))), about, note.p);
+    const fit = () => { if (!text.style) return; text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 200)}px`; };
+    text.addEventListener('input', fit);
+    // the text stays, also once it was shown: whoever closes it on the glasses, or sees a slip in it, sends it again
+    const go = () => sendAndWatch(page, { text: text.value }, note);
+    box.append(el('h2', {}, el('label', { htmlFor: text.id, textContent: 'Send to glasses' })), el('div', { className: 'field tall' }, text, button('Send', go)), about, note.p);
   },
 };

@@ -7,7 +7,7 @@ import { walkTo } from './walk-to.mjs';
 import { ours, aboutUs } from './ours.mjs';
 import { NAMES } from './names.mjs';
 import { traditional } from '../glasses/traditional.js';
-import { MAP, nearest, entryAt, mayOffer } from './map.mjs';
+import { nearest, entryAt, mayOffer } from './map.mjs';
 import { paperWish } from './papers.mjs';
 import { languageOf } from './language.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
@@ -17,11 +17,10 @@ import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
 import { nothingDone, asks } from '../assistant/nothing.mjs';
 import { meantLine, above, lineAbove } from '../assistant/meant.mjs';
-import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 import { ZH as PHONE_ZH, FORMS as PHONE_FORMS } from '../glasses/phone.js';
-import { inTaiwan } from '../features/taiwan.mjs';
+import { inTaiwan, convert } from '../features/taiwan.mjs';
 import { saysNo, saysKeep } from '../features/closes-card.mjs';
 import { sizeRequest } from '../features/size.mjs';
 
@@ -29,8 +28,7 @@ const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
 // The sentences are written in simplified characters; a traditional page gets them turned, with Taiwan's words
 // (features/taiwan.mjs).
-let turn = null;
-const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(v) : v);
+const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? convert(v) : v);
 /** The sentences of design section 3, which the engine holds. */
 export const FIXED = {
   listThere: say('Nothing was changed: there is no list on this page. To make one here, type “Make a list: milk, eggs”.', '什么都没有改：这个页面上还没有清单。要在这里建一个，请输入“新建清单：牛奶、鸡蛋”。'),
@@ -75,6 +73,8 @@ export const FIXED = {
   pressKeep: say('Press the button below to keep it.', '请按下面的按钮来保存。'),
   pressIt: say('Press its button to go ahead.', '请按那个按钮继续。'),
   tapIt: say('Press Tap under the glasses to go ahead.', '请按眼镜画面下面的“轻点”继续。'),
+  notInApp: say(({ x }) => `${x} was not changed. This is only an answer:`, ({ x }) => `“${x}”没有改动。以下只是回答：`),
+  changeIt: say(({ x }) => `Change ${x}`, ({ x }) => `修改“${x}”`), changeSay: say(({ x, y }) => `change ${x}: ${y}`, ({ x, y }) => `修改${x}：${y}`),
   letters: say('The size of the letters on the glasses cannot be changed here. An app can be changed: open it, then say what should be bigger.', '这里不能改眼镜上字的大小。应用可以改：先打开它，再说哪里要大一点。'),
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
@@ -234,11 +234,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // an AI was chosen and is not there now (its server is off, a refused key, a model that is still downloaded): its own reason, not "none is chosen"
   const reason = (state, language) => (!state.notNow || language === 'en' ? here(state.notNow).text : `${state.company ? `${pick(language, FIXED.noAnswer)}\n` : ''}${asScreens(language, state.notNow)}`);
   const words = (id, state, language) => {
-    const why = reason(state, language), instead = why && (id === 'no-ai' ? 'home.trouble' : (id === 'lm-model' && !state.mayFetch) || (id === 'lm-server' && (state.starting || state.answers === 'far')) ? 'home.model' : '');
-    return instead ? { en: why, zh: why, place: instead, ...(id === 'no-ai' ? { ways: ways(state, language, ['answers.from']) } : {}) } : help.words(help.book, id, state, language);
+    const why = reason(state, language), instead = why && (id === 'no-ai' ? 'home.trouble' : (id === 'lm-model' && !state.mayFetch) || (id === 'lm-server' && (state.starting || state.refused || state.answers === 'far')) ? 'home.model' : '');
+    return instead ? { en: why, zh: why, place: instead, ...(id === 'no-ai' || state.refused ? { ways: ways(state, language, ['answers.from']) } : {}) } : help.words(help.book, id, state, language);
   };
   /** The button there is already for an AI that is not there now: '' where there is nothing to press. */
-  const wayOut = (state) => (state.lm === 'off' && !state.starting && state.answers === 'here' ? 'home.start-lm' : state.mayFetch ? 'home.get-model' : ['token', 'model gone', 'no credit'].includes(state.code) ? 'answers.from' : '');
+  const wayOut = (state) => (state.lm === 'off' && !state.starting && state.answers === 'here' ? (state.refused ? 'answers.from' : 'home.start-lm') : state.mayFetch ? 'home.get-model' : ['token', 'model gone', 'no credit'].includes(state.code) ? 'answers.from' : '');
   /** Buttons that open these places, each place and each name once. */
   const buttonsTo = (places, language) => [...new Set(places.filter(Boolean).map(choice))].map((place) => placeButton(entryAt(place), language)).filter((b, i, all) => all.findIndex((x) => x.label === b.label) === i).slice(0, 3);
   /** Under the reason: what helps with it first (a refused key has its own help), then these places. */
@@ -390,7 +390,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const wish = text.slice(0, 600);
       return perform(part.app ? { id: 'apps.change', values: { app: part.app, change: wish } } : { id: 'apps.build', values: { wish } }, { ...context, what: part.what });
     }
-    if (part) {
+    const unnamed = part?.unnamed;                                        // the app that is open elsewhere: this sentence would change it there
+    if (part && !unnamed) {
       // nobody is there to build it: said so, with the button that chooses an AI when none is chosen. The wish waits under Apps
       if (part.tool?.kind === 'builder' && part.tool.do === 'unbuilt') {
         jobs.delete(part.tool.id);                                           // it had asked what the app should do: it is told here, once
@@ -478,7 +479,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const line = free ? null : helpLine(text, id, state, language);
       if (line) {
         const said = mine ? line : unsure(line, id, text, state, language), no = !mine && said !== line && state.ai === 'none' && !state.noCredit && asks(text);
-        // the reason first, then the steps that were asked for
+        // the reason first, then the steps that were asked for; once, where the reason says them itself
+        if (no && line.text === why) return keep(newLine(line));
         if (no && why) return keep(newLine({ ...said, text: `${why}\n${said.text}`, choose: [...ways(state, language), ...(said.choose ?? [])].slice(0, 3), offer: true }));
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
       }
@@ -548,7 +550,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
     // the answer arrives whole (assistant/meant.mjs); while it may still get the line above, it is not streamed
     let got;
-    try { got = await hands.ask(text, { signal, onWords: nothingDone(text) ? undefined : onWords, language, came: came.mark }); }
+    try { got = await hands.ask(text, { signal, onWords: unnamed || nothingDone(text) ? undefined : onWords, language, came: came.mark }); }
     catch (e) {
       // no credit, the first time or still, or an answer that broke off: why, and one press to try again
       if (!retry && !e.noCredit && !/out of credit|stopped in the middle of its reply/.test(e.message)) throw e;
@@ -558,12 +560,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (got.unsent) return add({ said: text, text: got.text, ...(got.send ? { send: got.send } : {}) });
     const answered = got.raw ?? got.text, kind = got.usedWorkIq ? '' : above(text, answered);
     const order = Boolean(got.order) || kind === 'all', meant = got.meant ?? [];
-    const taps = meant.map((o) => ({ label: o.say, say: o.say }));
+    const taps = unnamed && !meant.length ? [{ label: pick(language, FIXED.changeIt, { x: unnamed }), say: pick(language, FIXED.changeSay, { x: unnamed, y: text }) }] : meant.map((o) => ({ label: o.say, say: o.say }));
     let line;
     if (order) line = newLine({ said: text, text: script(language, meantLine(text, meant)), ...(taps.length ? { choose: taps } : {}) });
     else {
       const lined = /^(?:Nothing was done\.|什么都没有做。|什麼都沒有做。)/.test(got.text);     // the bridge may have put it there
-      const words_ = kind && !lined ? `${script(language, lineAbove(text))}\n\n${got.text}` : got.text;
+      const words_ = unnamed ? `${pick(language, FIXED.notInApp, { x: unnamed })}\n\n${lined ? got.text.replace(/^[^\n]*\n+/, '') : got.text}` : kind && !lined ? `${script(language, lineAbove(text))}\n\n${got.text}` : got.text;
       // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
       const doubts = UNSURE.test(answered) && aboutUs(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim());
       const some = doubts && !under_.length ? buttonsTo(closest(4).map((e) => e.place), language) : under_;
@@ -640,7 +642,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   let refreshing = Promise.resolve();
   async function refreshNow(language) {
     const state = await see(language);
-    seen = { ai: state.ai, company: state.company, step: state.step };
+    seen = { ai: state.ai, company: state.company, step: state.step, calendar: Boolean(state.calendar) };
     const [own, pages, view, update] = await Promise.all([
       quiet(() => hands.feature('GET', 'own-apps'), {}), quiet(() => hands.pages.list(), []), quiet(() => hands.lm.view(), {}), quiet(() => hands.updateView(), {}),
     ]);
