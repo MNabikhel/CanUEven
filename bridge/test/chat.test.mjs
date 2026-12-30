@@ -16,8 +16,13 @@ import timer from '../glasses/timer.js';
 import list from '../glasses/list.js';
 import did from '../glasses/did.js';
 import { MARKS } from '../panel/chat-page.js';
+import { WORDS as START_WORDS } from '../panel/chat-words.js';
+import { rulesFor } from '../chat/understand.mjs';
+import { ours } from '../chat/ours.mjs';
+import { traditional } from '../glasses/traditional.js';
 
 // ---- stand-ins -----------------------------------------------------------------------
+const FOR_IT_NAMES = ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co'];
 const PRESS = Object.keys(ACTIONS).filter((id) => ACTIONS[id].kind === 'press');
 /** The bridge as the engine sees it, in memory. Every save, feature call and model call is noted. */
 function standIn(over = {}) {
@@ -309,6 +314,17 @@ test('what is asked about is looked at by itself: the hearing or a missing AI hi
   assert.match((await ACTIONS['look.hearing-trouble'].run({ state })).en, /^Hearing is not ready/);
   assert.match((await ACTIONS['look.phone-trouble'].run({ state })).en, /^A phone has reached this computer/, 'this one has');
   assert.match((await ACTIONS['look.model-trouble'].run({ state })).en, /^No model is ready/);
+});
+
+test('the sentences Home offers before a phone is there get the written answer, also with an AI ready', async () => {
+  for (const key of ['scan', 'leave', 'company']) for (const text of [START_WORDS.en[key], START_WORDS.zh[key], traditional(START_WORDS.zh[key])]) {
+    const s = standIn({ realHelp: true, rules: (said) => rulesFor(said, {}, {}) });
+    s.hands.phone = async () => ({ platform: 'linux' });
+    const line = await s.engine.say({ text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en' }, {});
+    assert.deepEqual([s.did.asked, s.did.written], [[], []], `${text}: ${line.text}`);
+    if (key === 'company') for (const name of FOR_IT_NAMES) assert.ok(line.text.includes(name), `${text}: ${name}`);
+  }
+  assert.equal(ours('this is a company computer scientists admire'), false);
 });
 
 // ---- the real bridge ------------------------------------------------------------------
