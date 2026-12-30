@@ -89,6 +89,16 @@ test('a change that shows them again is not warned about, and then "undo" is one
   assert.match(w.store.code(id), /'total'/);
 });
 
+test('once what it kept is deleted, nothing says any more that Undo brings it back', async () => {
+  const w = workshop(), id = await counted(w, 'count my push-ups'), listed = () => w.maker.list().find((a) => a.id === id);
+  await hide(w, id); assert.equal(listed().forgets, true);
+  w.store.forgetKept(id); assert.equal(listed().kept, 0); assert.equal(listed().forgets, undefined);
+  // used again and changed again: what is counted now is shown, and "undo that" is one step, not back past it
+  w.store.keep(id, { total: 3 }); assert.equal(listed().forgets, undefined);
+  const hidden = w.store.code(id); assert.equal((await w.change(id, 'say Done instead', reply(counter('total', 'Done')))).forgets, undefined); assert.equal(listed().forgets, undefined);
+  w.maker.putBack(id); assert.equal(w.store.code(id), hidden); assert.match(await w.shows(id), /3/);
+});
+
 test('the version that showed them outlives many further changes', async () => {
   // an app a model wrote: it does not ask for the time, so each version is really tried once and not at every change
   const w = workshop(), { id } = await w.change('', 'count the birds I see', reply(counter('birds'))), first = w.store.code(id);

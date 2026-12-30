@@ -634,6 +634,10 @@ test('a change that hides what an app had saved says so beside Undo, and under D
     act('app-end', 'details').onclick(); assert.equal(said.test(words($('app-end'))), forgets); act('app-end', 'details').onclick();
   }
   act('app-part', 'undo').onclick(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push', all: true }, 'back past every change that hides it');
+  // deleted for good: the line goes in both places, and Undo is one step
+  pc.apps = [{ ...app, updated: 9, canUndo: true, forgets: true }]; await own.refresh(); act('app-end', 'details').onclick(); assert.match(words($('app-end')), said);
+  act('app-end', 'forget').onclick(); pc.apps = [{ ...app, updated: 9, canUndo: true, kept: 0 }]; act('app-end', 'forget').onclick(); await settle(); assert.equal(pc.sent.at(-1), 'glassapp-forget');
+  assert.doesNotMatch(`${words($('app-part'))} ${words($('app-end'))}`, said); act('app-end', 'undo-last').onclick(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push' });
 }));
 
 test('a wish that may need a bigger screen: the person says where it goes, and nothing is built before', async () => {
