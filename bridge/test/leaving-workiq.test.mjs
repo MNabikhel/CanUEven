@@ -90,3 +90,16 @@ for (const [when, first] of [['while its last screen is being drawn', 'written']
       page.swipeUp(); await page.wait(500); if (here()) throw new Error('a swipe up brought it back'); }` });
     assert.doesNotMatch(drawn(r).join(), /Cannot read|undefined/);
   });
+
+test('"forget everything", and Work IQ switched off in the same moment: the timer goes too, and the glasses say that it is done', async () => {
+  assert.equal((await w.post('settings', { provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }, onPc)).status, 200);
+  await runPage({ computer: `http://127.0.0.1:${w.port}/k/${KEY}/`, from: 'localhost', pieces: true, steps: async (page) => {
+    await page.until('ready', () => /ready/.test(page.last())); await window.askText('Set a timer for 10 minutes'); await page.until('the timer', () => /^Timer/.test(page.last())); await page.wait(1500);
+    let go; const held = new Promise((r) => { go = r; }); let holds = false; page.draw = async (text) => { if (!holds && /Thinking/.test(text)) holds = true; if (holds) await held; return true; };
+    window.askText('forget everything'); await page.until('the glasses are busy', () => holds); await page.wait(900);
+    await window.reach('settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'lmstudio', workIq: false }) });
+    await page.wait(600); go(); await page.until('it is done', () => /Forgotten/.test(page.last()), 3000); await page.wait(500);
+    page.doubleTap(); await page.wait(500); if (/timer/i.test(JSON.stringify(page.screen()))) throw new Error('the timer is still there: ' + JSON.stringify(page.screen()));
+    page.draw = null; await window.askText('How long is left on my timer?'); await page.wait(500); if (!/No timer/.test(page.last())) throw new Error(page.last());
+  } });
+});

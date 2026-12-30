@@ -950,6 +950,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   questionWiped = (work = false) => {
     if (card === before) card = null;
     before = null; workLeft ||= work;
+    if (r?.tool?.wiped) return;                                             // its own answer is that everything is forgotten: that is carried out, and shown
     const unheard = problem && cameUnder === null && !work;                // it was stopped before the computer said what it had heard
     if (!again && !unheard && !(workLeft && withWork) && !(cameUnder !== null && Number(cameUnder) < Number(wipedSeen))) return;
     ended = true; liveNew = null; asking?.abort();
