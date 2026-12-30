@@ -90,6 +90,16 @@ test('"ask the doctor how long it takes and what is the dose" stays whole in the
   }
 });
 
+test('"ask the doctor about the pills and what is the dose" and 问医生要多久，还有剂量是多少 stay whole too, and a question of its own is still answered', async () => {
+  for (const [say, all] of [['add bread to my list and remind me in three hours to ask the doctor about the pills and what is the dose', /^ask the doctor about the pills and wh/], ['add bread to my list and remind me in three hours to tell Anna about the party and what is the address', /^tell Anna about the party and what is/],
+    ['把面包加到清单，三小时后提醒我问医生要多久，还有剂量是多少', /^问医生要多久，还有剂量是多少$/], ['把麵包加到清單，三小時後提醒我問醫生能不能喝酒，還有劑量是多少', /^問醫生能不能喝酒，還有劑量是多少$/], ['把面包加到清单，三小时后提醒我问房东来吗，还有房租是多少', /^问房东来吗，还有房租是多少$/], ['把面包加到清单，三小时后提醒我问医生药的事，还有剂量是多少', /^问医生药的事，还有剂量是多少$/]]) {
+    const r = await said(say); assert.ok(names().some((n) => all.test(n)), `${say}: ${names().join('|')}`); assert.equal(g.sent.length, 0, say); assert.match(did(r).join('|'), /list (?:bread|面包|麵包)/, say);
+  }
+  for (const [say, order] of [['remind me in three hours to ask Tom about the car. What is the capital of Peru?', 'ask Tom about the car'], ['把面包加到清单，三小时后提醒我吃药，还有秘鲁的首都是哪里', '吃药']]) {
+    const r = await said(say); assert.ok(did(r).includes(`timer ${order}`), `${say}: ${did(r)}`); assert.match(r.screen, /An ordinary answer/, say);
+  }
+});
+
 test('"him" in a reminder stays "him", and is never the milk just put on the list', async () => {
   for (const [say, label] of [['把牛奶加到清单，三小时后提醒我问汤姆他几点来', /问汤姆他几点来/], ['把牛奶加到清單，三小時後提醒我問湯姆他幾點來', /湯姆他幾點來/], ['add milk to my list and remind me in three hours to ask Tom when I can see him?', /ask Tom when I can see him/]]) {
     const r = await said(say); assert.match(names().join('|'), label, say); assert.match(did(r).join('|'), /list (?:milk|牛奶)/, say);

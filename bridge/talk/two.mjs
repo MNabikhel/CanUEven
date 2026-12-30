@@ -38,7 +38,7 @@ const ZH_ASKS = /为什么|为何|什么|怎么|怎样|哪|[谁]|多少|几[点�
 // "bread and, what was the other thing, tomatoes" is remembering aloud
 const ASIDE = /^what (?:(?:was|is) (?:the other (?:thing|one)|it again)|else)\b/;
 // "remind me at six to ask Tom when he comes and what he wants": all of it is what the person wants to be reminded of
-const TO_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b.*\b(?:what|when|where|how|who|which|why|whether|if)\b|提醒我.*(?:问|告诉|确认|查|打听|了解).*(?:哪|什么|几点|谁|怎么|多少|是不是|有没有)/iu;
+const TO_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b.*\b(?:what|when|where|how|who|which|why|whether|if|about)\b|提醒我.*(?:[问問]|告[诉訴]|[确確][认認]|查|打[听聽]|[了瞭]解).*(?:哪|什[么麼]|几[点个天岁歲]|[谁誰]|怎[么麼样樣]|[为為]何|多[少久大高远遠长長]|是不是|有[没沒]有|能不能|要不要|[会會]不[会會]|[吗嗎]|的事)/iu;
 const REMINDS_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b/i, OF_THEM = /^(?:what|when|where|how|who|which|why|whether|if) (?:he|she|they)\b/i;
 // but "... check if the rice is done. Who wrote Hamlet?" and "... and what is the capital of Peru" ask something of their own;
 // behind "ask the doctor how long it takes" or "find out when the train leaves", "and what is the dose" belongs to the reminder
