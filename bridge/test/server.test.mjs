@@ -1041,9 +1041,12 @@ test('refuses to start when the model server is on the internet', () => {
 });
 
 test('started a second time, it asks the copy already running to show its screen; another program on the port is named as such', async () => {
+  // Below the running copy looks ten times a second (LOOKS_OFTEN), so the two real times are compared here: a second start waits for more than three looks
+  const real = (file, what) => Number(fs.readFileSync(path.join(path.dirname(serverFile), file), 'utf8').match(what)?.[1]);
+  assert.ok(real('app/again.mjs', /AGAIN_WAIT_MS = (\d+)/) > 3 * real('server.mjs', /setInterval\(answerSecondStart, (\d+)\)/), 'the running copy has time to answer');
   // A second start asks with a file, and one that is not new is not answered. The file gets the time of the program's own clock: the same
   // with a true clock, and with one that is set for all the checks (faketime), which the time of a file does not follow.
-  const sameClock = preload("import fs from 'node:fs'; const write = fs.writeFileSync; fs.writeFileSync = (file, ...rest) => { write(file, ...rest); if (/started-again-\\d+$/.test(String(file))) fs.utimesSync(file, new Date(), new Date()); };");
+  const sameClock = preload("import fs from 'node:fs'; const write = fs.writeFileSync; fs.writeFileSync = (file, ...rest) => { write(file, ...rest); if (/started-again-\\d+$/.test(String(file))) { try { fs.utimesSync(file, new Date(), new Date()); } catch { /* the running copy has taken it already */ } } };");
   const run = (env, args = []) => new Promise((resolve) => {
     const c = spawn(process.execPath, [...sameClock, ...args, serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', ...env } });
     let out = '';

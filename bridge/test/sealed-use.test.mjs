@@ -25,7 +25,16 @@ const until = async (what, yes) => { for (let i = 0; i < 100; i++) { if (await y
 const ends = []; let one = null; after(async () => { for (const end of ends) await end(); });
 const ours = () => (one ??= watched({ after: (end) => ends.push(end) }));
 
+// The question that waits for news is open for 25 s when there is none, longer than any other: a limit on the sealed way that is shorter would cut
+// it off each time. This one wait is real; it begins with the first check and is looked at by the last one, so the others go on meanwhile.
+let news = null;
+const waitForNews = async () => {
+  const w = await watched({ after: (end) => ends.push(end) }), p = await phone(w.port, codeOf(w)), from = Date.now(), r = await p.ask('do/stage-wait');
+  return { status: r.status, said: await r.json(), took: Date.now() - from };
+};
+
 test('everything the page of the phone asks for is answered sealed as it is in plain', async (t) => {
+  news = waitForNews().catch((e) => ({ failed: String(e) }));
   // stage-wait answers after 25 s when nothing waits. Here that one wait is over after half a second: long after the head of an answer could have been sent
   const soon = `data:text/javascript,${encodeURIComponent('const wait = setTimeout; globalThis.setTimeout = (f, ms, ...args) => wait(f, ms === 25000 ? 500 : ms, ...args);')}`;
   const env = { NODE_OPTIONS: `${watchEnv('').NODE_OPTIONS} --import=${soon}` }, [one, two] = await Promise.all([watched(t, { env }), watched(t, { env })]), plain = fetchAs(one.port), sealed = (await phone(two.port, codeOf(two))).ask;
@@ -172,4 +181,9 @@ test('a file of libsodium that did not arrive is asked for again, and until then
 test('nothing in the page of the phone asks the computer past glasses/line.js', () => {
   const files = ['app.html', ...fs.readdirSync(path.join(bridge, 'glasses')).filter((f) => f.endsWith('.js') && f !== 'line.js').map((f) => `glasses/${f}`)];
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(bridge, f), 'utf8'), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/, f);
+});
+
+test('a question that is open for 25 seconds is not cut off on the sealed way', async () => {
+  const { failed, status, took } = await (news ?? waitForNews());
+  assert.equal(failed, undefined); assert.equal(status, 200); assert.ok(took > 24000, `answered after ${took} ms`);
 });

@@ -569,7 +569,7 @@ test('the settings file: UTF-16 is read and written back clean, zero bytes are s
     fs.writeFileSync(f, utf16(`${name}=from-file\r\nOPENAI_API_KEY=made-up-key-1234\r\n`));
     assert.equal(said(f), ''); assert.equal(process.env[name], 'from-file');
     saveSettings(f, { SHOW_THINKING: '1' }); assert.equal(fs.readFileSync(f, 'utf8'), `${name}=from-file\nOPENAI_API_KEY=made-up-key-1234\nSHOW_THINKING=1\n`);
-    const held1 = held(t, f), closed = said(f); held1(); assert.equal(closed, `The settings file cannot be opened, so CanUEven uses its usual settings now: ${f}`, 'once, and nothing of what is in it');
+    const held1 = held(t, f), closed = said(f); held1(); assert.ok(waited() > 0); assert.equal(closed, `The settings file cannot be opened, so CanUEven uses its usual settings now: ${f}`, 'once, and nothing of what is in it');
     const soon = held(t, f, { times: 2, code: 'EBUSY' }); assert.equal(readSettings(f).SHOW_THINKING, '1', 'busy for a moment only'); soon(); assert.ok(waited() >= 200);
     const empty = `${f}.empty`, half = `${f}.half`;
     try {
