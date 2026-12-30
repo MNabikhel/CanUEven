@@ -60,7 +60,7 @@ export function notUsed(text, result) {
   const used = claimed(result, tools);
   // every length of time as one mark, so that "one hour and twenty minutes" is not cut in two
   const lengths = [];
-  let rest = String(text ?? ''), masked = '';
+  let rest = String(text ?? '').replace(/\b([apAP])\.[mM]\b(?:\.(?!\s+\p{Lu}))?/gu, '$1m'), masked = '';      // "at 9 p.m. to call Anna": the hearing writes it so, and no sentence ends there
   for (let t = lengthOfTime(rest); t; t = lengthOfTime(rest)) { masked += `${rest.slice(0, t.from)} ~${lengths.length} `; lengths.push({ seconds: t.seconds, said: rest.slice(t.from, t.to) }); rest = rest.slice(t.to); }
   masked += rest;
   const zh = /\p{Script=Han}/u.test(masked), parts = masked.split(CUT).map((p) => p.trim().replace(SKIP, '')).filter(Boolean);

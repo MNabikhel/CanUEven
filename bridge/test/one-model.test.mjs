@@ -292,7 +292,7 @@ test('while the phone\'s code is on Home, choosing a model takes no height from 
 test('the phone comes while the list is open beside the code: it stays under the hands, then stands under the title', { skip: why }, async (t) => {
   const s = await studio(t, [OCR({ in: true }), GOOD()]), g = await bridge(t, s, { STT_URL: s.url, REMOTE_URL: 'https://pc.example.test' }), page = await home(t, g, { phone: false }), beside = () => page.locator('#connect #home-model').count();
   await page.locator('#home[data-state="first"] #model-change').click(); await until(async () => await focus(page) === 'home-model-pick'); await page.locator('#home-model-pick').selectOption('x/good');
-  await page.route(/\/pc(\/setup)?$/, async (r) => { const got = await r.fetch(), json = await got.json(); await r.fulfill({ response: got, json: r.request().url().endsWith('setup') ? { ...json, glasses: 'glasses', asked: 'answered' } : { ...json, phoneSeenAt: Date.now(), phoneWay: 'sealed' } }); });
+  await page.route(/\/pc(\/setup)?$/, async (r) => { try { const got = await r.fetch(), json = await got.json(); await r.fulfill({ response: got, json: r.request().url().endsWith('setup') ? { ...json, glasses: 'glasses', asked: 'answered' } : { ...json, phoneSeenAt: Date.now(), phoneWay: 'sealed' } }); } catch { await r.abort().catch(() => {}); } });
   await page.locator('#home[data-state="daily"]').waitFor(); assert.equal(await focus(page), 'home-model-pick'); assert.equal(await beside(), 1);
   await page.locator('#model-use').focus(); await until(async () => await beside() === 0);
   assert.equal(await focus(page), 'model-use'); assert.equal(await page.locator('#home-model-pick').inputValue(), 'x/good'); assert.equal(await page.locator('#connect').isVisible(), false);

@@ -39,7 +39,7 @@ const ZH_ASKS = /为什么|为何|什么|怎么|怎样|哪|[谁]|多少|几[点�
 const ASIDE = /^what (?:(?:was|is) (?:the other (?:thing|one)|it again)|else)\b/;
 // "remind me at six to ask Tom when he comes and what he wants": all of it is what the person wants to be reminded of
 const TO_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b.*\b(?:what|when|where|how|who|which|why|whether|if|about)\b|提醒我.*(?:[问問]|告[诉訴]|[确確][认認]|查|打[听聽]|[了瞭]解).*(?:哪|什[么麼]|几[点个天岁歲]|[谁誰]|怎[么麼样樣]|[为為]何|多[少久大高远遠长長]|是不是|有[没沒]有|能不能|要不要|[会會]不[会會]|[吗嗎]|的事)/iu;
-const REMINDS_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b/i, OF_THEM = /^(?:what|when|where|how|who|which|why|whether|if) (?:he|she|they)\b/i;
+const REMINDS_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b/i, OF_THEM = /^(?:what|when|where|how(?: (?:long|much|many|often|far|old|big))?|who|which|why|whether|if) (?:he|she|they|i|we|the|my|our|his|her|their)\b/i;
 // but "... check if the rice is done. Who wrote Hamlet?" and "... and what is the capital of Peru" ask something of their own;
 // behind "ask the doctor how long it takes" or "find out when the train leaves", "and what is the dose" belongs to the reminder
 const OWN = /^(?:what(?:'s| is| are| was| were) the|how \w+ (?:is|are|was|were|do|does|did)|why (?:is|are|was|were|do|does|did)|(?:what|when|where|who|how) (?:do|does|did)) (?!he\b|she\b|they\b)/i, CHECKS_IF = /\bremind me\b(?!.*\b(?:ask|tell)\b).*\b(?:check|see) (?:if|whether)\b/i;
@@ -90,7 +90,7 @@ export async function orderAndQuestion(text, order, claimed, both) {
       // the last order before the question, and nothing before that one: "ask Tom when he comes, set a timer, and what is ..." is still cut
       const last = asked.from > done.from && done.has.findLast((p) => !asksModel(part(p.from, p.to))), tail = last ? part(last.from, done.to) : '';
       const apart = !OF_THEM.test(question) && (/[.!?。！？]/u.test(said.slice(done.to, asked.from)) || (OWN.test(question) && CHECKS_IF.test(tail)));
-      if (!apart && (TO_ASK.test(simplified(tail)) || (REMINDS_ASK.test(tail) && OF_THEM.test(question)))) continue;
+      if (!apart && (TO_ASK.test(simplified(tail)) || (/\bremind me\b/i.test(tail) && OF_THEM.test(question)))) continue;
       // "a litre over eight hours, what's that per hour": the question is about the first half, which is then no order
       if (/^(?:so |and )?(?:what(?:'s| is| does) (?:that|it)|how (?:much|many) is (?:that|it))\b|\bper (?:hour|minute|day)\b/i.test(question)) continue;
       // nothing in the question's half may be an order itself: it would be lost

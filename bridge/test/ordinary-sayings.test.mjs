@@ -100,6 +100,19 @@ test('"ask the doctor about the pills and what is the dose" and 问医生要多�
   }
 });
 
+test('"and what I should buy" behind a reminder belongs to it: nothing of it is lost, or goes to the AI', async () => {
+  for (const [say, all] of [['ask Mum for the recipe and what I should buy', /^ask Mum for the recipe and what I sh/], ['text Anna the address and when the party starts', /^text Anna the address and when the p/], ['check the oven and what the temperature is', /^check the oven and what the temperat/]]) {
+    const r = await said(`add bread to my list and remind me in three hours to ${say}`);
+    assert.ok(names().some((n) => all.test(n)), `${say}: ${names().join('|')}`); assert.equal(g.sent.length, 0, say); assert.match(did(r).join('|'), /list bread/, say);
+  }
+});
+
+test('"p.m." with dots, as the hearing writes it, is no end of a sentence: nothing set is called not done', async () => {
+  const { notUsed } = await import('../assistant/nothing.mjs'), set = (label) => ({ reply: '', tool: { kind: 'timer', do: 'start', timers: [{ label, clock: 23 * 60 + 50, seconds: 60 }] } });
+  for (const say of ['remind me at 11:50 p.m. to call Anna', 'Remind me at 11:50 p.m. to call Anna.', 'remind me to call Anna at 11:50 p.m.']) assert.deepEqual(notUsed(say, set('call Anna')), [], say);
+  assert.deepEqual(notUsed('Remind me at 11:50 p.m. to call Anna. Add milk to my list.', set('call Anna')).length, 1);
+});
+
 test('"him" in a reminder stays "him", and is never the milk just put on the list', async () => {
   for (const [say, label] of [['把牛奶加到清单，三小时后提醒我问汤姆他几点来', /问汤姆他几点来/], ['把牛奶加到清單，三小時後提醒我問湯姆他幾點來', /湯姆他幾點來/], ['add milk to my list and remind me in three hours to ask Tom when I can see him?', /ask Tom when I can see him/]]) {
     const r = await said(say); assert.match(names().join('|'), label, say); assert.match(did(r).join('|'), /list (?:milk|牛奶)/, say);
