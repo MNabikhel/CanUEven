@@ -915,6 +915,12 @@ test('the speech model did not arrive: Home says so in every state, once, and ta
   for (const id of ['home-try', 'where-from', 'fix', 'connect']) assert.ok(home.indexOf(`id="${id}"`) < home.indexOf('id="home-hearing"'), `below ${id}`);
 });
 
+test('a downloaded update says that the start window has to be closed too: with only the page closed, the old version comes back', () => {
+  const said = read('panel.js').match(/`(Version \$\{upd\.ready\} is downloaded and checked\.[^`]*)`/)?.[1].replace('${upd.ready}', '9.9.9') ?? '';
+  assert.match(said, /start window too, not only this page/);
+  for (const [lang, words] of [['zh', /不只是这个页面[^]*启动窗口/], ['zh-Hant', /不只是這個頁面[^]*啟動視窗/]]) assert.match(wordsIn(lang, screens.ZH, screens.FORMS)(said), words);
+});
+
 test('no AI answers yet: the reason under the step does not say that typed questions work, in English and in Chinese', () => {
   const messages = ['fetch failed', 'Forbidden access to file', 'Could not locate file', 'ENOSPC', 'EACCES', 'a web page', '(503)', 'the speech model could not be opened'];
   const reasons = [...messages.flatMap((m) => [true, false].flatMap((isDefault) => [true, false].flatMap((button) => [true, false].map((proxy) => speechModelProblem(m, 'some/model', { isDefault, button, proxy }))))),
