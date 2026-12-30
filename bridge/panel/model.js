@@ -95,7 +95,9 @@ export function mountModel({ $, news, settings, save, load }) {
     if (open && list && !busy && !touched && !asking && Date.now() - listAt > LOOK_MS) look().catch(() => {});
   }
 
-  change.onclick = () => { if (busy) return; if (open) return shut(); open = true; show().then(() => { if (!open || choice.hidden) return; choice.scrollIntoView({ block: 'nearest' }); (pick.offsetParent ? pick : $('model-only')).focus?.({ preventScroll: true }); }); draw(); };
+  // The list from the last time is not shown while the new one is on its way: its answer would take the keyboard from who is in
+  // it already, and what was chosen since is not in it. Nor does the answer take the keyboard from who went on meanwhile.
+  change.onclick = () => { if (busy) return; if (open) return shut(); open = true; list = null; show().then(() => { if (!open || choice.hidden || ![change, document.body].includes(document.activeElement)) return; choice.scrollIntoView({ block: 'nearest' }); (pick.offsetParent ? pick : $('model-only')).focus?.({ preventScroll: true }); }); draw(); };
   pick.onchange = () => { touched = true; note(''); help(); };
   box.onkeydown = (e) => { if (e.key === 'Escape' && open && !busy && !modelLine(now).gone) { e.preventDefault(); shut({ focus: true }); } };
   use.onclick = async () => {

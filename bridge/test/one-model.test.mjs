@@ -236,6 +236,28 @@ test('the model is chosen on Home with the keyboard alone, and what was changed 
   assert.deepEqual(page.faults, []);
 });
 
+test('LM Studio is slow when the list opens again: the keyboard stays where the person went, and the press counts', { skip: why }, async (t) => {
+  const s = await studio(t, [OCR({ in: true }), GOOD()]), g = await bridge(t, s, { STT_URL: s.url }), page = await home(t, g); let held = null, go;
+  await page.route(/\/settings$/, async (r) => { if (r.request().method() === 'GET') await held; await r.continue().catch(() => {}); });
+  const list = async () => { await page.locator('#model-change').focus(); await page.keyboard.press('Enter'); };
+  /** The list opens, its answer comes 300 ms later, and meanwhile the person does what the screen lets them do. */
+  const slowly = async (person) => {
+    held = new Promise((r) => { go = r; }); const answer = page.waitForResponse((r) => /\/settings$/.test(r.url()) && r.request().method() === 'GET');
+    await list(); const did = person(); await new Promise((r) => setTimeout(r, 300)); go(); await did; await (await answer).finished(); await page.evaluate(() => new Promise((r) => { setTimeout(r, 100); }));
+  };
+  const pick = (id) => async () => { await page.locator('#home-model-pick').selectOption(id); await page.locator('#model-use').focus(); };
+  await page.is('A OCR answers, because it is loaded in LM Studio.', 'model-says');
+  await list(); await until(async () => await focus(page) === 'home-model-pick'); await page.keyboard.press('Escape');
+  await slowly(pick('x/good')); assert.equal(await focus(page), 'model-use', 'the late answer does not take the keyboard'); await page.keyboard.press('Enter');
+  await page.is('Your model: Good', 'model-says'); await until(async () => !await page.locator('#model-choice').isVisible());
+  // the list from before that choice does not count any more: there "Whichever is loaded" was the choice already, and the press did nothing
+  await slowly(async () => { await pick('')(); await page.keyboard.press('Enter'); });
+  await until(() => !/LLM_MODEL=x/.test(g.saved()), 15000).catch(() => assert.fail('the press on "Use this model" did nothing')); await page.is('A OCR answers, because it is loaded in LM Studio.', 'model-says');
+  // who went on to something else meanwhile stays there
+  await until(async () => !await page.locator('#model-choice').isVisible()); await slowly(() => page.locator('.rail [data-go="home"]').focus()); await page.locator('#home-model-pick').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.go), 'home'); assert.deepEqual(page.faults, []);
+});
+
 test('the chosen model is gone: the list stands open, and a model is picked and used; the loaded one is not put forward', { skip: why }, async (t) => {
   const s = await studio(t, [OCR({ in: true }), GOOD()]), g = await bridge(t, s, { STT_URL: s.url, LLM_MODEL: 'x/deleted' }), page = await home(t, g);
   await page.is('Choose another model'); assert.equal(await page.locator('#lead').innerText(), 'LM Studio no longer has deleted.');
