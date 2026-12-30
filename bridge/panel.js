@@ -253,10 +253,10 @@ function drawStatus() {
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
   tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses });
-  placeDisplay(); homeModel.draw({ health: h, lm, state: silent ? '' : state, code: Boolean(now.code) });
+  const waiting = state === 'first' || state === 'away' || Boolean(now.code), card = $('desk');      // the phone is not there yet: its code stands here
+  placeDisplay(); homeModel.draw({ health: h, lm, state: silent ? '' : state, code: waiting });
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
   // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
-  const waiting = state === 'first' || state === 'away' || now.code, card = $('desk');
   if (waiting ? card.previousElementSibling !== $('connect') : card.nextElementSibling !== $('home-glass')) { if (waiting) $('connect').after(card); else $('home-glass').before(card); }
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }

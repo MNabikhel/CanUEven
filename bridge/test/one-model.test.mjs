@@ -159,13 +159,15 @@ test('Home says which model answers where it is known, and what a list says abou
   assert.deepEqual([at({ how: 'chosen' }, 'daily').says, at({ how: 'chosen' }, 'daily').button, at({ how: 'chosen' }, 'first').hidden], ['Your model: Good', 'Change', true]);
   for (const state of ['first', 'away', 'glasses', 'question', 'daily']) assert.equal(at({ how: 'several', loaded: true }, state).says, 'Good answers, because it is loaded in LM Studio.', state);
   assert.equal(at({ how: 'several', loaded: false }, 'daily').says, 'No model is loaded. Good would answer.');
-  assert.deepEqual([['chosen', false], ['chosen', true], ['only', false], ['several', true]].map(([how, code]) => modelLine({ health: { llm: { name: 'Good', how, loading: true } }, state: 'loading', code }).button), ['Choose another model', '', '', 'Always use one model'], 'the code for the phone does not move when it is loaded');
+  for (const loaded of [true, false]) assert.equal(modelLine({ health: { llm: { name: 'Good', how: 'several', loaded } }, state: 'first', code: true }).says, 'Answers come from Good.', 'one short line beside the code');
+  assert.deepEqual(['chosen', 'only', 'several'].map((how) => modelLine({ health: { llm: { name: 'Good', how, loading: true } }, state: 'loading' }).button), ['Choose another model', '', 'Always use one model']);
   for (const llm of [{ how: 'several', cloud: true }, { name: '' }, {}]) assert.equal(at(llm, 'daily').hidden, true, 'another kind of server, or none');
   assert.deepEqual(at({ how: 'chosen' }, 'not loaded', { model: { inWay: [{ id: 'o', name: 'O' }] } }).room, [{ id: 'o', name: 'O' }]); assert.equal(at({}, 'model gone').gone, true);
   const a = { id: 'a', name: 'A', gb: 2, loaded: true }, b = { id: 'b', name: 'B', gb: 6.3 }, big = { id: 'c', name: 'C', gb: 42, tooBig: true };
   assert.deepEqual([a, b, big].map((m) => modelLabel(m, 'b')), ['A, 2 GB, loaded now', 'B, 6.3 GB, suggested', 'C, 42 GB, may be too large for this computer']);
   assert.equal(firstPick({ models: [big, { ...a, answers: true }, b], suggested: 'b' }), 'a', 'a press without a look changes nothing');
   assert.equal(firstPick({ models: [big, a, b], suggested: 'b' }), 'b'); assert.equal(firstPick({ models: [big, b] }), 'b'); assert.equal(firstPick({ models: [] }), '');
+  assert.deepEqual([firstPick({ models: [a, b], suggested: 'b' }, true), firstPick({ models: [a] }, true), firstPick({ models: [a, b] }, true)], ['b', 'a', '?'], 'the chosen one is gone: the loaded one is not put forward as the next');
   assert.equal(suggestedIn({ model: 'a', models: [{ ...a, answers: true }], suggested: 'b' }), ''); assert.equal(suggestedIn({ model: 'gone', models: [a], suggested: 'b' }), 'b');
 });
 
@@ -173,16 +175,17 @@ test('Home says which model answers where it is known, and what a list says abou
 let browser = null, why = false;
 try { browser = await createRequire(import.meta.url)('playwright').chromium.launch(); } catch (e) { why = `NOT CHECKED: no browser is here (${e.message.split('\n')[0]})`; }
 test.after(() => browser?.close());
-/** Home on a day like any other: a phone and glasses are there, which no stand-in of this file is. */
-async function home(t, g) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); t.after(() => page.close());
+/** Home on a day like any other: a phone and glasses are there, which no stand-in of this file is. phone: false for before that: the code stands there, for the Wi-Fi. */
+async function home(t, g, { phone = true, ...as } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, ...as }); t.after(() => page.close());
   page.setDefaultTimeout(15000); page.faults = []; page.on('pageerror', (e) => page.faults.push(e.message));
-  await page.route(/\/pc(\/setup)?$/, async (r) => {
+  if (phone) await page.route(/\/pc(\/setup)?$/, async (r) => {
     try {
       const got = await r.fetch(), json = await got.json();
       await r.fulfill({ response: got, json: r.request().url().endsWith('setup') ? { ...json, glasses: 'glasses', asked: 'answered' } : { ...json, localOnly: false, phoneSeenAt: Date.now(), phoneWay: 'sealed', targets: [{ kind: 'wifi', label: 'Wi-Fi: 192.0.2.1', url: 'http://192.0.2.1' }] } });
     } catch { await r.abort().catch(() => {}); }
   });
+  if (!phone) await page.route(/\/pc$/, async (r) => { try { const got = await r.fetch(), json = await got.json(); await r.fulfill({ response: got, json: { ...json, targets: json.targets.map((x) => ({ ...x, kind: 'wifi', step: 'Put the phone on the same Wi-Fi as this computer.' })) } }); } catch { await r.abort().catch(() => {}); } });
   await page.goto(`${g.base}/k/${g.key}/panel`);
   page.is = async (what, id = 'headline') => { let now; await until(async () => (now = await page.locator(`#${id}`).innerText()) === what, 15000).catch(() => assert.equal(now, what)); };
   return page;
@@ -205,11 +208,13 @@ test('the model is chosen on Home with the keyboard alone, and what was changed 
   assert.deepEqual(page.faults, []);
 });
 
-test('the chosen model is gone: the list stands open, and one press puts it right', { skip: why }, async (t) => {
+test('the chosen model is gone: the list stands open, and a model is picked and used; the loaded one is not put forward', { skip: why }, async (t) => {
   const s = await studio(t, [OCR({ in: true }), GOOD()]), g = await bridge(t, s, { STT_URL: s.url, LLM_MODEL: 'x/deleted' }), page = await home(t, g);
   await page.is('Choose another model'); assert.equal(await page.locator('#lead').innerText(), 'LM Studio no longer has deleted.');
   await page.locator('#home-model-pick').waitFor(); assert.deepEqual(await blue(page), ['Use this model']);
-  await page.locator('#model-use').click(); await page.is('Ready'); await page.is('Your model: A OCR', 'model-says'); assert.deepEqual(page.faults, []);
+  assert.equal(await page.locator('#home-model-pick option:checked').innerText(), 'Choose a model');
+  await page.locator('#model-use').click(); await page.is('Choose a model in the list first.', 'model-note'); assert.equal(await focus(page), 'home-model-pick'); assert.match(g.saved(), /^(?!.*LLM_MODEL)/s);
+  await page.locator('#home-model-pick').selectOption('x/a-ocr'); await page.locator('#model-use').click(); await page.is('Ready'); await page.is('Your model: A OCR', 'model-says'); assert.deepEqual(page.faults, []);
 });
 
 test('it did not load: the one blue button unloads the other model and loads it', { skip: why }, async (t) => {
@@ -226,5 +231,43 @@ test('with one model there is nothing to choose, and Home says how another one g
   const s = await studio(t, [OCR({ in: true })]), g = await bridge(t, s, { STT_URL: s.url }), page = await home(t, g);
   await page.is('Your model: A OCR', 'model-says'); await page.locator('#model-change').click();
   await page.locator('#model-only').waitFor(); assert.match(await page.locator('#model-only').innerText(), /^This is the only chat model in LM Studio\./); assert.equal(await page.locator('#model-use').isVisible(), false);
+});
+
+test('while the phone\'s code is on Home, choosing a model takes no height from it: the whole code is in sight, and so is the line', { skip: why }, async (t) => {
+  // the black squares, every corner and edge of them: is anything over it, the chat at the foot for example?
+  const whole = (page) => page.evaluate(() => { const r = document.querySelector('.code').getBoundingClientRect(), at = [0.02, 0.5, 0.98]; return r.height > 200 && at.every((x) => at.every((y) => document.elementFromPoint(r.left + x * r.width, r.top + y * r.height)?.closest('.code'))); });
+  const open = (page, id) => page.locator(id).evaluate((e) => { const r = e.getBoundingClientRect(); return [1, r.height / 2, r.height - 1].every((y) => e.contains(document.elementFromPoint(r.left + 8, r.top + y))); });
+  const top = (page) => page.locator('#qr').evaluate((e) => e.getBoundingClientRect().top + scrollY);
+  const s = await studio(t, [OCR({ in: true, name: 'DeepSeek OCR' }), GOOD()]), g = await bridge(t, s, { STT_URL: s.url, REMOTE_URL: 'https://pc.example.test' }), one = await studio(t, [OCR({ in: true })]), h = await bridge(t, one, { STT_URL: one.url, REMOTE_URL: 'https://pc.example.test' });
+  const plain = await home(t, h, { phone: false }); await plain.locator('#home[data-state="first"]').waitFor(); await plain.locator('#connect').waitFor(); assert.equal(await plain.locator('#home-model').isVisible(), false);
+  for (const [state, as] of [['first', {}], ['away', {}], ['first', { colorScheme: 'dark' }], ['first', { locale: 'zh-CN' }]]) {
+    const page = await home(t, g, { phone: false, ...as }), said = `${state} ${JSON.stringify(as)}`;
+    if (state === 'away') { await page.evaluate(() => localStorage.setItem('canueven-asked', '1')); await page.reload(); }
+    await page.locator(`#home[data-state="${state}"]`).waitFor(); await page.locator('#model-change').waitFor(); await until(() => page.evaluate(() => document.getElementById('qr').naturalWidth > 0));
+    await until(() => whole(page), 5000).catch(() => assert.fail(`${said}: the code is covered`));
+    if (!as.colorScheme && state === 'first') assert.equal(await top(page), await top(plain), `${said}: it stands where it stands with one model`);
+    for (const id of ['#model-says', '#model-change']) assert.ok(await open(page, id), `${said}: ${id} is in sight`);
+    const before = await top(page); await page.locator('#model-change').click(); await until(async () => await focus(page) === 'home-model-pick');
+    assert.ok(await open(page, '#model-use'), `${said}: the list opens in sight`); assert.equal(await top(page), before, `${said}: the code stays`);
+    assert.deepEqual(page.faults, []);
+  }
+  // one column: the line comes after the code
+  const small = await home(t, g, { phone: false, viewport: { width: 390, height: 800 } }); await small.locator('#model-change').waitFor();
+  assert.ok(await small.evaluate(() => { const code = document.querySelector('.code').getBoundingClientRect(), line = document.getElementById('home-model').getBoundingClientRect(); return code.bottom < line.top && Math.abs(code.left - line.left) < 2; }));
+  // chosen there: the code does not move while the model loads, nor when it is loaded
+  const page = await home(t, g, { phone: false }); let go; s.held = new Promise((r) => { go = r; });
+  await page.locator('#model-change').click(); await until(async () => await focus(page) === 'home-model-pick'); await page.locator('#home-model-pick').selectOption('x/good'); await page.locator('#model-use').click();
+  await page.locator('#home[data-state="loading"]').waitFor(); assert.equal(await top(page), await top(plain)); go();
+  await page.locator('#home[data-state="first"]').waitFor(); assert.equal(await top(page), await top(plain)); assert.deepEqual(page.faults, []);
+});
+
+test('the phone comes while the list is open beside the code: it stays under the hands, then stands under the title', { skip: why }, async (t) => {
+  const s = await studio(t, [OCR({ in: true }), GOOD()]), g = await bridge(t, s, { STT_URL: s.url, REMOTE_URL: 'https://pc.example.test' }), page = await home(t, g, { phone: false }), beside = () => page.locator('#connect #home-model').count();
+  await page.locator('#home[data-state="first"] #model-change').click(); await until(async () => await focus(page) === 'home-model-pick'); await page.locator('#home-model-pick').selectOption('x/good');
+  await page.route(/\/pc(\/setup)?$/, async (r) => { const got = await r.fetch(), json = await got.json(); await r.fulfill({ response: got, json: r.request().url().endsWith('setup') ? { ...json, glasses: 'glasses', asked: 'answered' } : { ...json, phoneSeenAt: Date.now(), phoneWay: 'sealed' } }); });
+  await page.locator('#home[data-state="daily"]').waitFor(); assert.equal(await focus(page), 'home-model-pick'); assert.equal(await beside(), 1);
+  await page.locator('#model-use').focus(); await until(async () => await beside() === 0);
+  assert.equal(await focus(page), 'model-use'); assert.equal(await page.locator('#home-model-pick').inputValue(), 'x/good'); assert.equal(await page.locator('#connect').isVisible(), false);
+  await page.keyboard.press('Enter'); await page.is('Your model: Good', 'model-says'); assert.deepEqual(page.faults, []);
 });
 });
