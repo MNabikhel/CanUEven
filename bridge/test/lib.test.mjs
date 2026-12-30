@@ -19,11 +19,10 @@ import {
 import { readToolStream } from '../workiq.mjs';
 import { held, utf16 } from './helpers.mjs';
 
-// test/all.mjs finds the check files itself (all.test.mjs tries it). Nothing else may stand in the "test" script: an "|| exit 0" at its
-// end would make every failed check count as passed.
-test('npm test is test/all.mjs and nothing else', () => {
-  const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(bridge, 'package.json'), 'utf8')).scripts.test, 'node test/all.mjs');
+// all.mjs finds the check files itself, so none can be left out; all.test.mjs tries it. Nothing else may stand in the line:
+// an "|| exit 0" at its end would make every failed check count as passed.
+test('"npm test" is the program that runs every check file, and nothing else', () => {
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.test, 'node test/all.mjs');
 });
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -185,6 +184,8 @@ test('cleanReply: the note in place of an answer says what to do, in the questio
   assert.equal(cleanReply({ content: 'Paris.' }, { question: '法国的首都是哪里？' }), 'Paris.');
 });
 
+/** The computing time since then, in ms. By the clock it would also count what else the computer does meanwhile. */
+const worked = (since) => { const { user, system } = process.cpuUsage(since); return Math.round((user + system) / 1000); };
 test('the glasses get plain text: markdown and formula markup are taken out, real text is not', () => {
   const tidied = [
     ['```python\nprint(1)\n```', 'print(1)'],
@@ -213,27 +214,27 @@ test('the glasses get plain text: markdown and formula markup are taken out, rea
   assert.equal(splitReply('See [the docs](https://exa', '', { partial: true }).answer, 'See [the docs](https://exa');
   assert.equal(splitReply('a `b`  \n\n\n\n**c**', '', { tidy: false }).answer, 'a `b`  \n\n\n\n**c**');
   // a model stuck in a loop can write very long lines; the clean-up runs on every piece as it arrives, so it must stay quick
-  const started = Date.now();
+  const started = process.cpuUsage();
   for (const text of ['|' + '-'.repeat(30000) + 'x', '$' + 'a\\b '.repeat(8000), '[['.repeat(8000)]) tidyForGlasses(text);
-  assert.ok(Date.now() - started < 1000, `the clean-up took ${Date.now() - started} ms`);
+  assert.ok(worked(started) < 1000, `the clean-up took ${worked(started)} ms`);
   // nothing but spaces or tabs, which such a model writes too: each of these took seconds with a rule that looked
   // for the spaces in front of a times sign from every one of them
-  const blank = Date.now();
+  const blank = process.cpuUsage();
   for (const text of [' '.repeat(100000), 'a' + '\t'.repeat(60000) + 'b', '3 \\times' + ' '.repeat(60000) + '4', ' \t'.repeat(30000) + '\\times 2']) tidyForGlasses(text);
-  assert.ok(Date.now() - blank < 1000, `the clean-up of long blank runs took ${Date.now() - blank} ms`);
+  assert.ok(worked(blank) < 1000, `the clean-up of long blank runs took ${worked(blank)} ms`);
   assert.equal(tidyForGlasses('3' + ' '.repeat(50) + '\\times' + ' '.repeat(50) + '4'), '3 x 4', 'and the spaces around a times sign still become one each side');
   assert.doesNotMatch(tidyForGlasses('a \\times \\times b and 2\\times\\times 3'), /times/, 'two times signs in a row are both shown as x');
   // one fraction after another, which such a model writes too: these took seconds with a rule that searched
   // everything before each fraction for a division sign
-  const fractionRun = Date.now();
+  const fractionRun = process.cpuUsage();
   for (const text of ['\\frac{1}{2}'.repeat(20000), '\\frac{1}{2} + '.repeat(20000), '3/' + ' '.repeat(50000) + '\\frac{1}{2}']) tidyForGlasses(text);
-  assert.ok(Date.now() - fractionRun < 1000, `the clean-up of long runs of fractions took ${Date.now() - fractionRun} ms`);
+  assert.ok(worked(fractionRun) < 1000, `the clean-up of long runs of fractions took ${worked(fractionRun)} ms`);
   assert.equal(tidyForGlasses('3 /      \\frac{1}{2} and 3 \\div \\frac{1}{2}'), '3 /      (1/2) and 3 \\div (1/2)', 'and a fraction after a division sign and blanks is still divided by as a whole');
   // nothing but formula marks, which such a model writes too: the reading for paths remembers where the next
   // mark stands, and without that these take seconds
-  const marks = Date.now();
+  const marks = process.cpuUsage();
   for (const text of ['\\('.repeat(50000), '\\( \n'.repeat(30000), '\\[ \\( '.repeat(25000)]) tidyForGlasses(text);
-  assert.ok(Date.now() - marks < 1000, `the clean-up of long runs of formula marks took ${Date.now() - marks} ms`);
+  assert.ok(worked(marks) < 1000, `the clean-up of long runs of formula marks took ${worked(marks)} ms`);
 });
 
 // A wrong number on the glasses is worse than markup: the wearer cannot see that anything changed.

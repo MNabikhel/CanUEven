@@ -1,7 +1,7 @@
 // Small helpers shared by the check files.
 //
-// A note on time: the 180-second limit in the "test" script of package.json (--test-timeout)
-// holds for each check file as a whole as well as for each check in it. A file that comes
+// A note on time: the limit in all.mjs, the program behind "npm test", holds for each check
+// file as a whole as well as for each check in it (on Node.js 24 a file gets twice as long). A file that comes
 // close to it fails on a slower or busier computer although nothing is wrong, and then the
 // whole file is reported as cancelled. Keep every file far below it: pages or programs that
 // do not depend on each other can be started together, and a long wait belongs only in the
@@ -61,6 +61,24 @@ export async function stopped(child) {
   const gone = new Promise((r) => { child.once('exit', r); }); child.kill(); await gone;
 }
 
+/** Does this program still run? On Linux one that has ended, but that nobody has asked about, still has its number: "Z". */
+export function runs(pid) {
+  try { process.kill(pid, 0); } catch (e) { return e.code === 'EPERM'; }
+  try { return !/^\d+ \(.*\) [ZX]/s.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch (e) { return process.platform !== 'linux' || e.code !== 'ENOENT'; }
+}
+/** Removes a folder in which programs ran. On Windows none can be removed while a program runs in it, also one that the ended program
+ *  had started. So they are waited for (programs: [{ pid, program }]). And rmSync's own maxRetries does not help there: Node.js tries
+ *  again only for a folder that said "not empty" first, and one that is in use says "busy" at once. */
+export async function cleared(dir, { programs = [], ms = 20000, rm = fs.rmSync } = {}) {
+  const pause = () => new Promise((r) => { setTimeout(r, 100); }), left = () => programs.filter((p) => runs(p.pid));
+  for (const end = Date.now() + ms; left().length && Date.now() < end;) await pause();
+  for (const end = Date.now() + ms; ; await pause()) {
+    try { rm(dir, { recursive: true, force: true }); return; } catch (e) {
+      if (!['EBUSY', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(e.code) || Date.now() >= end) throw Object.assign(e, { message: `${e.message}. Still running: ${left().map((p) => `${p.program} (${p.pid})`).join(', ') || 'none of the programs it started'}` });
+    }
+  }
+}
+
 /** Until restored, this file cannot be opened: what a virus scanner, a backup or an editor that holds it does on Windows. (Taking away
  *  the right to read it does nothing there, nor for an administrator elsewhere.) times: only so often, then it is free again. */
 export function held(t, file, { times = Infinity, code = 'EACCES' } = {}) {
@@ -83,4 +101,13 @@ export function lookAgain(read) {
   for (let again = 50; ; again--) {
     try { return read(); } catch (e) { if (e.code !== 'ENOENT' || !again) throw e; }
   }
+}
+
+/** The glasses' part sets some limits that it never takes back, such as the eight seconds a microphone may take to start.
+ *  On a phone they come and go unseen; here they would keep a file open long after its last check. So the long ones that
+ *  are still running then are ended. While the checks run, every timer runs as ever. after: the one of node:test. */
+export function endLongTimers(after) {
+  const real = globalThis.setTimeout, long = new Set();
+  globalThis.setTimeout = Object.defineProperties((f, ms, ...args) => { const t = real(f, ms, ...args); if (ms >= 5000) long.add(t); return t; }, Object.getOwnPropertyDescriptors(real));
+  after(() => { for (const t of long) clearTimeout(t); });
 }

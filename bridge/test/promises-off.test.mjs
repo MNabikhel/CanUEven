@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { watched } from './fixtures/watch.mjs';
+import { watched, shared } from './fixtures/watch.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 
@@ -46,11 +46,22 @@ const typed = async (w, text, at) => {
   return last.line;
 };
 const filled = async (dir) => { await sample(dir); note(dir, 'Priya likes Hagelzucker'); };
+const gardenLog = (dir) => makeGlassStore(path.join(dir, 'apps')).save('', { name: 'Garden Log', stays: false }, `app({ start(g) { g.show('Wolkenspecht'); } });`);
+
+/** One bridge for nearly all of it, with something in every place: a calendar and a to-do list, a note, two papers, an app
+ *  somebody made. Each check begins with every switch on again, and switches off what it is about. */
+let garden = '', pasted = null;
+const theOne = shared({ answer: 'NONE', before: async (dir) => { await filled(dir); garden = gardenLog(dir); } });
+async function ours() {
+  const w = await theOne();
+  await (pasted ??= (async () => { await paper(w, 'Priya signs the Mondfalter form.'); await paper(w, 'The Lisbon museum is called Mondfalter. It opens at nine.'); })());
+  for (const id of [...EVERYTHING, 'app:last-time', `app:${garden}`]) assert.equal((await w.post('pc/assistant-may', { id, on: true }, PC)).status, 200, id);
+  return w;
+}
 
 // ---- the brief ----------------------------------------------------------------------------------------------
-test('the brief: with the calendar, notes and papers switched off it quotes nothing of them, on the phone', { skip: brief }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: filled });
-  await paper(w, 'Priya signs the Mondfalter form.');
+test('the brief: with the calendar, notes and papers switched off it quotes nothing of them, on the phone', { skip: brief }, async () => {
+  const w = await ours();
   const before = all(await w.ask('Brief me on Priya', PHONE));
   for (const m of [/Hagelzucker/, /Mondfalter/, /Corner Caf/]) assert.match(before, m, 'with all on it is in the brief: the check looks at something');
   await use(w, ...EVERYTHING);
@@ -63,9 +74,8 @@ test('the brief: with the calendar, notes and papers switched off it quotes noth
   assert.match(all(await w.ask('Brief me', PHONE)), OFF, '"Brief me" says that the calendar is switched off');
 });
 
-test('the brief: each switch keeps its own things out, and the others stay', { skip: brief }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: filled });
-  await paper(w, 'Priya signs the Mondfalter form.');
+test('the brief: each switch keeps its own things out, and the others stay', { skip: brief }, async () => {
+  const w = await ours();
   for (const [id, gone] of [['own:notes', /Hagelzucker/], ['own:papers', /Mondfalter/], ['service:example', /Corner Caf/]]) {
     await use(w, id);
     const got = all(await w.ask('Brief me on Priya', PHONE));
@@ -75,16 +85,15 @@ test('the brief: each switch keeps its own things out, and the others stay', { s
   }
 });
 
-test('the brief: with all of it off, "Brief me on Priya" says it is switched off, not to connect something', { skip: brief }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: filled });
-  await paper(w, 'Priya signs the Mondfalter form.');
+test('the brief: with all of it off, "Brief me on Priya" says it is switched off, not to connect something', { skip: brief }, async () => {
+  const w = await ours();
   await use(w, ...EVERYTHING);
   const got = await w.ask('Brief me on Priya', PHONE);
   assert.match(got.reply, OFF, got.reply);
 });
 
-test('free times: a calendar that is switched off is not looked in, and it says so', { skip: lacks('features/connect-slots.mjs', 'search for free times') }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: (dir) => sample(dir) });
+test('free times: a calendar that is switched off is not looked in, and it says so', { skip: lacks('features/connect-slots.mjs', 'search for free times') }, async () => {
+  const w = await ours();
   await use(w, 'service:example');
   const got = await w.ask('When am I free tomorrow?', PHONE);
   assert.match(got.reply, OFF, all(got));
@@ -92,8 +101,8 @@ test('free times: a calendar that is switched off is not looked in, and it says 
 });
 
 // ---- the chat on the computer --------------------------------------------------------------------------------
-test('the chat: a calendar and to-do list that are switched off are not looked in or added to, and it says so', { skip: chat }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: (dir) => sample(dir) });
+test('the chat: a calendar and to-do list that are switched off are not looked in or added to, and it says so', { skip: chat }, async () => {
+  const w = await ours();
   await use(w, 'service:example');
   for (const q of ['What is on my calendar tomorrow?', 'What is on my to-do list?', 'add eggs to my to-do list']) {
     const line = await typed(w, q);
@@ -103,32 +112,30 @@ test('the chat: a calendar and to-do list that are switched off are not looked i
   }
 });
 
-test('the chat: "Brief me on Priya" quotes nothing that is switched off', { skip: chat || brief }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: filled });
-  await paper(w, 'Priya signs the Mondfalter form.');
+test('the chat: "Brief me on Priya" quotes nothing that is switched off', { skip: chat || brief }, async () => {
+  const w = await ours();
   await use(w, ...EVERYTHING);
   for (const q of ['Brief me', 'Brief me on Priya']) assert.doesNotMatch(all({ ...(await typed(w, q)), said: '' }).replace(/Priya/g, ''), /Hagelzucker|Mondfalter|Corner Caf|Dentist|oat milk/i, q);
 });
 
-test('the chat: notes that are switched off are not shown', { skip: chat }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: (dir) => note(dir, 'The Lisbon hotel is Hagelzucker') });
+test('the chat: notes that are switched off are not shown', { skip: chat }, async () => {
+  const w = await ours();
   await use(w, 'own:notes');
   const line = await typed(w, 'show my notes');
   assert.doesNotMatch(all(line), /Hagelzucker/);
   assert.match(line.text, OFF, line.text);
 });
 
-test('the chat: papers that are switched off are not quoted', { skip: chat }, async (t) => {
-  const w = await watched(t, { answer: 'NONE' });
-  await paper(w, 'The Lisbon museum is called Mondfalter. It opens at nine.');
+test('the chat: papers that are switched off are not quoted', { skip: chat }, async () => {
+  const w = await ours();
   await use(w, 'own:papers');
   const line = await typed(w, 'What do my papers say about the museum?');
   assert.doesNotMatch(all(line), /Mondfalter/);
   assert.match(line.text, OFF, line.text);
 });
 
-test('the chat: timers and checklists that are switched off are not started or changed', { skip: chat }, async (t) => {
-  const w = await watched(t, { answer: 'NONE' });
+test('the chat: timers and checklists that are switched off are not started or changed', { skip: chat }, async () => {
+  const w = await ours();
   await use(w, 'own:timers', 'own:lists');
   for (const [q, kind] of [['set a timer for five minutes', 'timer'], ['add milk to my shopping list', 'list']]) {
     const line = await typed(w, q);
@@ -137,18 +144,15 @@ test('the chat: timers and checklists that are switched off are not started or c
   }
 });
 
-test('the chat: an app that is switched off is not opened by typing so', { skip: chat }, async (t) => {
-  const w = await watched(t, { answer: 'NONE' });
+test('the chat: an app that is switched off is not opened by typing so', { skip: chat }, async () => {
+  const w = await ours();
   await use(w, 'app:last-time');
   const line = await typed(w, 'open Last Time');
   assert.match(line.text, OFF, all(line));
 });
 
-const gardenLog = (dir) => makeGlassStore(path.join(dir, 'apps')).save('', { name: 'Garden Log', stays: false }, `app({ start(g) { g.show('Wolkenspecht'); } });`);
-
-test('the chat: an app that is switched off is not read or changed by a typed wish', { skip: chat }, async (t) => {
-  let id;
-  const w = await watched(t, { answer: 'NONE', before: (dir) => { id = gardenLog(dir); } });
+test('the chat: an app that is switched off is not read or changed by a typed wish', { skip: chat }, async () => {
+  const w = await ours(), id = garden;
   await use(w, `app:${id}`);
   const line = await typed(w, 'make the letters bigger', { app: id });
   for (let i = 0; i < 20 && !w.model.got('Wolkenspecht'); i++) await new Promise((r) => setTimeout(r, 100));

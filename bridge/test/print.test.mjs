@@ -1,6 +1,6 @@
 // The start window (app/print.mjs): what it says once CanUEven runs, and that a window which
 // stands still (a click in it on Windows, Ctrl+S elsewhere) does not hold up the answers.
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -188,6 +188,8 @@ async function startWindow({ pty, terminal = true, more = {} } = {}) {
   return w;
 }
 
+// Each start has a folder, a port and a terminal of its own and mostly waits for its programs: side by side.
+describe('the start window, started for real', { concurrency: 4 }, () => {
 test('the start window has a helper that prints, which gets no keys and ends with the app', async () => {
   const w = await startWindow();
   try {
@@ -236,6 +238,7 @@ for (const [how, act] of [['closing the window', (w) => w.child.stdin.end()], ['
     } finally { await w.end(); }
   });
 }
+});
 
 test('nothing chosen is said plainly, and Windows\'s question is announced before it comes, once', () => {
   const none = 'No AI is chosen yet. Open Home and choose where the answers come from.';

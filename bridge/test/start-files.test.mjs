@@ -130,20 +130,27 @@ const CHECKS_FILE = [
   '  cancel-in-progress: true',
   'jobs:',
   '  checks:',
-  '    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}',
+  '    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}',
   '    runs-on: ${{ matrix.machine }}',
   '    timeout-minutes: 70',
   '    strategy:',
   '      fail-fast: false',
   '      matrix:',
   '        include:',
-  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)' }",
-  "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }",
-  "          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version' }",
-  "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }",
-  "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version' }",
-  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }",
-  "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '1/3' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '2/3' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '3/3' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '2/2' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version', part: '1/2' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
+  "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/3', start: true }",
+  "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '2/3' }",
+  "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '3/3' }",
+  "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '1/2' }",
+  "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
+  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }",
+  "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
   '    steps:',
   '      - name: Get the code',
   '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
@@ -162,6 +169,8 @@ const CHECKS_FILE = [
   '        run: npm ci',
   '      - name: Run the checks (npm test)',
   '        working-directory: bridge',
+  '        env:',
+  '          CHECKS_PART: ${{ matrix.part }}',
   '        run: npm test',
   '      - name: Use the start file (first start, cut off, twice at once, update)',
   '        if: ${{ matrix.start }}',
@@ -238,7 +247,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   assert.equal(lines.filter((l) => /permissions/i.test(l)).length, 1, 'no run gives itself other permissions');
   assert.doesNotMatch(text, /secret|token/i, 'no secret and no sign-in is named');
   // What GitHub fills in, also on a comment line inside a script: only these.
-  const filledIn = ['github.event.pull_request.number || github.run_id', 'matrix.system', 'matrix.called', 'matrix.machine', 'matrix.node', 'always()', 'needs.checks.result', 'matrix.start'];
+  const filledIn = ['github.event.pull_request.number || github.run_id', 'matrix.system', 'matrix.called', 'matrix.machine', 'matrix.node', 'always()', 'needs.checks.result', 'matrix.start', 'matrix.part'];
   for (const [, asked] of raw.matchAll(/\$\{\{([^]*?)\}\}/g)) assert.ok(filledIn.includes(asked.trim()), `"\${{ ${asked.trim()} }}" is not among the values this file may ask GitHub for`);
   assert.ok(lines.some((l) => l.trim() === 'persist-credentials: false'), 'the pass GitHub lends the run is not left in the folder');
 
@@ -271,6 +280,19 @@ test('The checks on GitHub can only read the repository, are handed none of the 
     assert.ok(tries(machine, 'lts/*'), `${machine} must try the newest long-term Node.js, which README.md tells people to install`);
   }
   for (const machine of ['ubuntu-latest', 'windows-latest', 'macos-latest']) assert.ok(lines.some((l) => l.includes(`machine: ${machine},`) && l.endsWith(', start: true }')), `the start file is used on ${machine}`);
+  // The check files are shared out between runs (CHECKS_PART in all.mjs). A part that nobody runs would leave its files out, with everything green.
+  assert.deepEqual(lines.filter((l) => l.includes('CHECKS_PART')), ['          CHECKS_PART: ${{ matrix.part }}'], 'every run is given its own part, and is given it once');
+  const shares = new Map();
+  for (const line of under('        include:')) {
+    const [, run, part] = line.match(/ (machine: [\w-]+, +node: '[^']+'), .* part: '([1-9]\/[1-9])'(?:, start: true)? \}$/) ?? assert.fail(`"${line.trim()}" names no part of the check files, such as part: '1/1'`);
+    // The Macs are the exception: the two share the files, each on its own version of Node.js, because GitHub seldom has more of them free.
+    // What that can miss: a fault that needs a Mac and the version the other one has. checks.yml says so too.
+    const what = /macos/.test(run) ? 'the Macs' : run.replace(/ +/g, ' '); shares.set(what, [...(shares.get(what) ?? []), part]);
+  }
+  for (const [what, parts] of shares) {
+    const of = Number(parts[0].slice(2));
+    assert.deepEqual(parts.sort(), Array.from({ length: of }, (_, i) => `${i + 1}/${of}`), `${what}: together its runs must have every part of the check files, each once`);
+  }
   assert.ok(tries('ubuntu-latest', oldest), `Node.js ${oldest}, the oldest that bridge/package.json accepts, must be tried`);
 });
 

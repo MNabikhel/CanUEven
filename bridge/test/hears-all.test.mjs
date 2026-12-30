@@ -1,6 +1,7 @@
 // Which sentence goes where, with every app that comes with CanUEven and every feature at once: a sentence an app
 // listens for has to get to it, and what people say to get an answer has to stay a question. A new line in the
 // about.json of an app is tried here by itself; one that belongs to a feature of today fails until it is in TAKEN.
+import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,12 +11,15 @@ import { fileURLToPath } from 'node:url';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { hearsOf, sentenceOf, whatFits } from '../glassapps/hears.mjs';
+import { SAID as WAIT } from '../glassapps/runner.mjs';
+import { LIMITS } from '../glassapps/box.mjs';
 import { spokenAgain, correction } from '../answers.mjs';
 import { wishFor, changeFor } from '../builder/wish.mjs';
 import { makeMaker } from '../builder/maker.mjs';
 import { appRequest } from '../apps.mjs';
 import { convert } from './make-traditional.mjs';
 
+WAIT.ms = 20000; LIMITS.turnMs = 10000;   // not about slowness (test/hears-slow.test.mjs is): a busy computer must not fail these
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-all-')), appsFolder = path.join(folder, 'apps'), HOUR = 3600000, DAY = 24 * HOUR;
 let maker = null;
 const ctxFor = (text, more = {}) => {
@@ -418,16 +422,20 @@ const both = (text) => (/\p{Script=Han}/u.test(text) ? [text, convert(text)] : [
 const inScript = (text, plain) => (text === plain ? {} : { lang: 'zh-Hant', script: async (t) => convert(t) });
 test('no line of an app is about what a feature of today does', async () => {
   fill();
-  const wrong = [], used = new Set(), before = FEATURES.slice(0, FEATURES.findIndex((f) => f.name === 'hears'));
+  const wrong = [], used = new Set(), tried = new Set(), before = FEATURES.slice(0, FEATURES.findIndex((f) => f.name === 'hears'));
   for (const app of listening()) for (const line of hearsOf(app)) for (const say of spelledOut(line.say)) {
     const plain = sentenceOf({ ...line, say }, GAPS[line.lang]), key = `${app.id}: ${plain}`;
     for (const text of both(plain)) {
+      // two lines of an app can come to the same sentence, and many a Chinese one is written alike in both scripts
+      const once = `${key}\n${text}`;
+      if (tried.has(once)) continue;
+      tried.add(once);
       const { who } = await goes(text, inScript(text, plain), before);
       if (who && who === TAKEN[key]?.[0]) used.add(key); else if (who) wrong.push(`${app.id}: "${text}" goes to ${who}, line "${line.say}"`);
     }
   }
   assert.deepEqual(wrong, []);
-  for (const { id } of listening()) for (const text of sentences(id)) if ((await goes(text, {}, before)).who === TAKEN[`${id}: ${text}`]?.[0]) used.add(`${id}: ${text}`);
+  for (const { id } of listening()) for (const text of sentences(id)) if (TAKEN[`${id}: ${text}`] && (await goes(text, {}, before)).who === TAKEN[`${id}: ${text}`][0]) used.add(`${id}: ${text}`);
   assert.deepEqual(Object.keys(TAKEN).filter((k) => !used.has(k)), [], 'no longer taken by another feature: leave these out of TAKEN');
 });
 test('what people say to an app gets to it, with a sentence for every one of its lines', async () => {

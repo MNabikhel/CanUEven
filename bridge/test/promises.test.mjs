@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { watched, watchEnv, readLog } from './fixtures/watch.mjs';
 import { marksIn } from './fixtures/marks.mjs';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, cleared, runs } from './helpers.mjs';
 
 test('the watching itself: it sees each way out, each way onto the disk and each program', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-')), log = path.join(dir, 'log');
@@ -35,6 +35,25 @@ await once(new Worker(new URL('thread.mjs', import.meta.url), { env: {}, execArg
   assert.deepEqual(programs.map((p) => [p.keys, p.marks]).slice(0, 1), [[['OPENAI_API_KEY'], ['Wolkenspecht']]]);
   assert.ok(programs.some((p) => p.args.includes('sync')));
   assert.deepEqual(marksIn('nichts davon', ['Wolkenspecht']), []);
+});
+
+test('the watching clears its folder only when all that ran there has ended, also what the bridge had started', async (t) => {
+  // as on Windows, where the bridge is ended without a word and its programs find out by themselves: this one takes a second more
+  const ends = [], root = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-')), slow = path.join(root, 'slow.mjs'), mark = path.join(root, 'runs'); t.after(() => cleared(root));
+  fs.writeFileSync(slow, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(mark)}, String(process.pid)); process.stdin.resume().on('close', () => setTimeout(() => process.exit(0), 1000));`);
+  const w = await watched({ after: (end) => ends.push(end) }, { env: { STT_CMD: `"${process.execPath}" "${slow}"` } });
+  w.listen().catch(() => {});
+  for (const end = Date.now() + 30000; !(fs.existsSync(mark) && fs.readFileSync(mark, 'utf8')); await new Promise((r) => { setTimeout(r, 20); })) assert.ok(Date.now() < end, w.printed());
+  const pid = Number(fs.readFileSync(mark, 'utf8')); w.child.kill('SIGKILL'); assert.ok(runs(pid));
+  for (const end of ends) await end();
+  assert.ok(!runs(pid), 'it was waited for'); assert.ok(!fs.existsSync(w.root), 'and the folder is gone');
+});
+test('a folder that is busy is tried again, and one that stays so is a failure that names what still runs', async (t) => {
+  const busy = (times) => { let n = 0; return { n: () => n, rm() { if (n++ < times) throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }); } }; };
+  const some = busy(3); await cleared('made-up', { rm: some.rm }); assert.equal(some.n(), 4);
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); t.after(() => child.kill());
+  await assert.rejects(cleared('made-up', { rm: busy(Infinity).rm, ms: 300, programs: [{ pid: child.pid, program: 'a clock' }] }), /EBUSY.*Still running: a clock \(\d+\)/);
+  await assert.rejects(cleared('made-up', { rm() { throw Object.assign(new Error('another'), { code: 'EINVAL' }); } }), /another/);
 });
 
 test('questions, answers and sound are in no file and not in the window, and go to nobody but the model', async (t) => {

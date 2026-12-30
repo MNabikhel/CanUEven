@@ -1,5 +1,6 @@
 // "Make me an app that ...": what is taken for a wish, what the model is told and what never leaves,
 // how a reply is read and tried, the corrections, the one question, versions, and the model that builds.
+import './fixtures/engine.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -92,21 +93,30 @@ test('faults are found: broken code, an endless loop, a missing value, a dead to
 });
 
 // ---- the maker ----
-function workshop(replies, { connected = [], looksUp, cloud = true, check } = {}, now = Date.now, log = () => {}) {
+/** The trial of builder/check.mjs, as the maker runs it. Most checks below let the same few apps be written again and again:
+ *  each is really run once, and the same app with the same name, words and connectors after that has the same outcome. */
+const tried = new Map();
+async function trial(what) {
+  const key = JSON.stringify(what);
+  if (!tried.has(key)) tried.set(key, checkApp(what));
+  return structuredClone(await tried.get(key));
+}
+// check: null leaves the maker its own
+function workshop(replies, { connected = [], looksUp, cloud = true, check = trial } = {}, now = Date.now, log = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-builder-')), store = makeGlassStore(dir, { included: path.join(dir, 'none') });
   const asked = [], dropped = [], faults = new Map(), left = [...replies];
   const provider = { cloud, ask: async (q) => { asked.push(structuredClone(q.history)); const r = left.shift(); if (r instanceof Error) throw r; return { model: 'made-up', usage: { in: 1e4, out: 5e3 }, message: { content: r }, ...(r === 'REFUSED' ? { refused: true } : {}) }; } };
   const runner = { open: async () => {}, close() {}, openNow: () => [], drop: (id, { keep = false } = {}) => dropped.push(keep ? [id, true] : id), fault: (id) => faults.get(id) ?? null };
   let queue = Promise.resolve();
   const w = { builder: () => ({ provider, service: 'anthropic' }) };
-  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, looksUp, check, inTurn: (fn) => (queue = queue.then(fn)) });
+  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, looksUp, ...(check && { check }), inTurn: (fn) => (queue = queue.then(fn)) });
   // these checks press for their builds; the one below on a sentence alone does not
   const begin = maker.begin; maker.begin = (request, how = {}) => begin(request, { tapped: true, ...how }); w.unpressed = begin;
   const settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; });
   return Object.assign(w, { dir, store, maker, asked, dropped, faults, settled, runner, provider });
 }
 test('a wish becomes a saved app; a fault goes back to the model and is corrected', async () => {
-  const w = workshop([reply('Water Count', COUNTER.replace("'Glasses: ' + this.n", "'Glasses: ' + this.count")), reply()]);
+  const w = workshop([reply('Water Count', COUNTER.replace("'Glasses: ' + this.n", "'Glasses: ' + this.count")), reply()], { check: null });               // with the trial the maker brings itself
   const { id } = w.maker.begin('count my water');
   assert.equal((await w.settled(id)).state, 'ready');
   assert.equal(w.asked.length, 2); assert.match(w.asked[1].at(-1).content, /undefined/);
@@ -258,7 +268,7 @@ test('the question: a tap goes to the microphone, a double tap says "you decide"
 });
 
 // ---- through the bridge ----
-const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'builder-check-key-0123456789', CLOUD_KEY = 'made-up-cloud-key';
+const here = path.dirname(fileURLToPath(import.meta.url)), ENGINE = ['--import', new URL('./fixtures/engine.mjs', import.meta.url).href], KEY = 'builder-check-key-0123456789', CLOUD_KEY = 'made-up-cloud-key';
 let bridge, port, dir, server; const seen = []; let answers = [];
 // a wish from the screen Apps says, as the page does, that its field was never open while Work IQ was on
 const asSent = (route, body) => (/^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/.test(route) && body ? { stays: false, since: Date.now() + 1, ...body } : body);
@@ -290,7 +300,7 @@ before(async () => {
   const at = `http://127.0.0.1:${server.address().port}`;
   port = await freePort();
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-builder-bridge-'));
-  bridge = spawn(process.execPath, [path.join(here, '../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, ANTHROPIC_BASE_URL: at, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0' }), stdio: ['ignore', 'pipe', 'pipe'] });
+  bridge = spawn(process.execPath, [...ENGINE, path.join(here, '../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, ANTHROPIC_BASE_URL: at, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; bridge.stdout.on('data', (d) => { out += d; }); bridge.stderr.on('data', (d) => { out += d; }); bridge.said = () => out;
   await until(async () => { if (bridge.exitCode !== null) throw new Error(`bridge did not start:\n${out}`); return fetch(`http://127.0.0.1:${port}/k/${KEY}/pc`).then((r) => r.ok, () => false); });
 });
@@ -640,7 +650,7 @@ async function twoModels(settings) {
   const lm = await model('here-model', says), cloud = await model('gpt-6.3-astra', says), key = 'try-key-0123456789abcdefgh', port = await freePort();
   const { fileURLToPath } = await import('node:url'), file = fileURLToPath(new URL('../server.mjs', import.meta.url));
   async function start(env) {
-    const child = spawn(process.execPath, [file], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', LLM_URL: lm.url, OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: cloud.url, ...env }) });
+    const child = spawn(process.execPath, [...ENGINE, file], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', LLM_URL: lm.url, OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: cloud.url, ...env }) });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     await until(async () => (await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok).catch(() => { throw new Error(out); });
     return { stop: () => stopped(child), log: () => out };

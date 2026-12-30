@@ -10,6 +10,7 @@ import { makeTools } from '../glasses/index.js';
 
 const nap = (ms) => new Promise((r) => { setTimeout(r, ms); });
 let g, page, body, was, real;
+let ahead = 0;                                                             // so many ms the clock of the glasses is ahead: moved on where a person would wait
 before(async () => {
   g = await together();
   was = { document: globalThis.document, fetch: globalThis.fetch }; real = was.fetch; page = fakePage(); body = page.createElement('body');
@@ -20,7 +21,7 @@ before(async () => {
 after(async () => { Object.assign(globalThis, was); await g.close(); });
 
 const post = (name, b) => g.call(name, b ?? {});
-const glasses = () => makeTools({ draw() {}, get: async () => ({}), post: (name, b) => g.call(`do/${name}`, b ?? {}), ask: async () => ({}) });
+const glasses = () => makeTools({ now: () => Date.now() + ahead, draw() {}, get: async () => ({}), post: (name, b) => g.call(`do/${name}`, b ?? {}), ask: async () => ({}) });
 async function spoken(tools, ...said) {
   let got;
   for (const text of said) {
@@ -28,7 +29,7 @@ async function spoken(tools, ...said) {
     got = await g.call('ask-text', { text }, { 'X-Tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') });
     for (const x of got.also ?? []) tools.behind(structuredClone(x.tool));
     if (got.tool) tools.take(structuredClone(got.tool));
-    await nap(1100);                                                       // a tool that has just opened takes no touch at once
+    ahead += 1100; await nap(20);                                          // a tool that has just opened takes no touch at once
   }
   return got;
 }
@@ -93,7 +94,7 @@ async function withOneForLater(tools) {
   await g.call('reset', {});
   await g.call('pc/kept-switch', { on: true });                        // reminders for another day are notes
   await spoken(tools, 'remind me on Friday at 9am to pay rent');
-  await nap(1600);
+  ahead += 1600; await nap(20);
   tools.tap(); await nap(500); tools.close?.();
 }
 

@@ -3,7 +3,7 @@
 // request the way LM Studio and Claude do, and writes as slowly as a check asks it to. The limits
 // are set to seconds here (ANSWER_MS, ANSWER_MOST_MS), with wide margins for a busy computer.
 import { SORT } from '../assistant/meant.mjs';
-import test, { before, after } from 'node:test';
+import test, { before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -19,10 +19,12 @@ const KEY = 'test-key-0123456789abcdefghijklmn';
 const SOFT = 3000, MOST = 6000;            // the usual time, and the longest
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const letters = (messages) => messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content : m.content.map((p) => p.text ?? '').join('')).length, 0);
 // room: how many letters of conversation the model can read (a picture does not count).
 // write: instead of the reply, an async function that writes the answer piece by piece.
+/** A stand-in for the model, one for each bridge: so what one is asked, and how slowly it writes, is no business of the others. */
+function standIn() {
 const lm = { requests: [], room: 5000, reply: 'Four.', write: null, refused: 0 };
-const letters = (messages) => messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content : m.content.map((p) => p.text ?? '').join('')).length, 0);
 const fake = http.createServer((req, res) => {
   let body = ''; req.on('data', (d) => { body += d; }); req.on('end', async () => {
     const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -51,13 +53,18 @@ const fake = http.createServer((req, res) => {
     else res.end('data: [DONE]\n\n');
   });
 });
+return { lm, fake };
+}
 
 /** Words one after another for ms (Infinity: until the bridge hangs up), a tenth of a second apart. */
 const words = async ({ piece, gone }, ms, { thinking = false, word = 'la ' } = {}) => { for (const end = Date.now() + ms; Date.now() < end && !gone();) { piece(word, thinking); await sleep(100); } };
 const never = async ({ gone }) => { while (!gone()) await sleep(100); };
 
-const dirs = [], bridges = [];
-async function startBridge(env) {
+const dirs = [], bridges = [], fakes = [];
+async function startBridge(cloud = false) {
+  const { lm, fake } = standIn(); fakes.push(fake);
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  const at = `http://127.0.0.1:${fake.address().port}`, env = cloud ? { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up', ANTHROPIC_BASE_URL: at } : { LLM_URL: `${at}/v1` };
   const port = await freePort(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-long-'));
   dirs.push(dir);
   const child = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
@@ -69,7 +76,7 @@ async function startBridge(env) {
   const post = (route, body) => fetch(url(route), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const events = async (route, body) => (await (await post(route, body)).text()).trim().split('\n').map((l) => JSON.parse(l));
   const it = {
-    post, ask: async (text) => (await events('ask-text?stream=live', { text })).at(-1),
+    lm, post, ask: async (text) => (await events('ask-text?stream=live', { text })).at(-1),
     again: async (how, turn) => (await events('ask-again?stream=live', { how, turn })).at(-1),
     fresh: async () => { await post('reset', {}); Object.assign(lm, { room: 5000, reply: 'Four.', write: null, refused: 0 }); lm.requests.length = 0; },
   };
@@ -77,16 +84,15 @@ async function startBridge(env) {
   throw new Error(`bridge did not start:\n${log}`);
 }
 
-let local, claude;
+let local, claude, others, lm;              // others: a second pair, so that the slow ones run side by side. lm: the stand-in of local
 before(async () => {
-  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
-  const at = `http://127.0.0.1:${fake.address().port}`;
-  [local, claude] = await Promise.all([startBridge({ LLM_URL: `${at}/v1` }), startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up', ANTHROPIC_BASE_URL: at })]);
+  let more; [local, claude, ...more] = await Promise.all([startBridge(), startBridge(true), startBridge(), startBridge(true)]);
+  others = more; lm = local.lm;
 });
-after(async () => { await Promise.all(bridges.map(stopped)); fake.close(); fake.closeAllConnections(); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
+after(async () => { await Promise.all(bridges.map(stopped)); for (const f of fakes) { f.close(); f.closeAllConnections(); } for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
 /** What the model was sent last, without the instruction. */
-const talk = () => lm.requests.at(-1).messages.filter((m) => m.role !== 'system').map((m) => m.content);
+const talk = (b = local) => b.lm.requests.at(-1).messages.filter((m) => m.role !== 'system').map((m) => m.content);
 const LONG = (n) => `Letter ${n}: ${'the rent is due on the first of the month. '.repeat(28)}What does it say?`;   // about 1,200 letters
 
 // ---- more than the model can read ---------------------------------------------------------
@@ -105,7 +111,7 @@ test('long questions, then short ones: each is answered, and the oldest turns ma
 
 for (const [name, bridge] of [['LM Studio', () => local], ['Claude ("prompt is too long")', () => claude]]) {
   test(`${name}: More and Shorter on a long conversation`, async () => {
-    const b = bridge(); await b.fresh(); lm.room = 9000;
+    const b = bridge(), { lm } = b; await b.fresh(); lm.room = 9000;
     for (const n of [1, 2, 3, 4]) await b.ask(LONG(n));
     lm.reply = 'The moon is a big rock that goes around the Earth.';
     const { turn } = await b.ask('what is the moon');
@@ -115,12 +121,12 @@ for (const [name, bridge] of [['LM Studio', () => local], ['Claude ("prompt is t
     const more = await b.again('more', turn);
     assert.equal(more.reply, 'It has craters.', JSON.stringify(more));
     assert.ok(lm.refused > was);
-    assert.match(talk().join(), /what is the moon/);
+    assert.match(talk(b).join(), /what is the moon/);
     lm.reply = 'A rock.';
     assert.equal((await b.again('shorter', turn)).reply, 'A rock.');
     lm.reply = 'Yes.';
     assert.equal((await b.ask('why')).reply, 'Yes.');
-    assert.deepEqual(talk().slice(-3, -1), ['what is the moon', 'A rock.']);
+    assert.deepEqual(talk(b).slice(-3, -1), ['what is the moon', 'A rock.']);
   });
 }
 
@@ -128,7 +134,7 @@ test('Claude: a long conversation, then a short question', async () => {
   await claude.fresh();
   for (const n of [1, 2, 3, 4, 5]) assert.equal((await claude.ask(LONG(n))).reply, 'Four.', `long question ${n}`);
   assert.equal((await claude.ask('Which city?')).reply, 'Four.');
-  assert.ok(lm.refused > 0);
+  assert.ok(claude.lm.refused > 0);
 });
 
 test('a question that is too long all by itself is said so, and the next one is answered', async () => {
@@ -162,39 +168,44 @@ test('questions about a picture, after long ones: the picture still goes along',
 });
 
 // ---- longer than the usual time -------------------------------------------------------------
+// Three rows side by side, and in a row one check after the other: two of them have a pair of bridges, the third its own.
+describe('longer than the usual time', { concurrency: 3 }, () => {
+describe('still writing, or silent', { concurrency: 1 }, () => {
 test('a model that is still writing, or thinking, past the usual time is allowed to finish', async () => {
-  for (const b of [local, claude]) {
+  await Promise.all(others.map(async (b) => {
     await b.fresh();
-    lm.write = async (to) => { await words(to, SOFT + 800, { thinking: true }); to.piece('Done.'); };
+    b.lm.write = async (to) => { await words(to, SOFT + 800, { thinking: true }); to.piece('Done.'); };
     assert.equal((await b.ask('think about it')).reply, 'Done.');
-    lm.write = async (to) => { await words(to, SOFT + 800); to.piece('end'); };
+    b.lm.write = async (to) => { await words(to, SOFT + 800); to.piece('end'); };
     assert.match((await b.ask('tell me a long one')).reply, /^la la .*end$/);
-  }
+  }));
 });
 
 test('a model that says nothing is stopped at the usual time, and the next question is answered', async () => {
-  for (const b of [local, claude]) {
+  await Promise.all(others.map(async (b) => {
     await b.fresh();
-    lm.write = never;
+    b.lm.write = never;
     const t0 = Date.now();
     assert.match((await b.ask('hello')).error, /took too long to answer/);
     assert.ok(Date.now() - t0 >= SOFT - 100);
-    lm.write = null;
+    b.lm.write = null;
     assert.equal((await b.ask('again')).reply, 'Four.');
-    assert.equal(talk().length, 1);
-  }
+    assert.equal(talk(b).length, 1);
+  }));
+});
 });
 
+describe('stopped in the middle', { concurrency: 1 }, () => {
 test('an answer that stops coming, or never ends, is stopped, and what was written stays, marked as unfinished', async () => {
-  for (const b of [local, claude]) {
+  await Promise.all([local, claude].map(async (b) => {
     for (const write of [async (to) => { to.piece('The moon is a rock'); await never(to); }, (to) => words(to, Infinity)]) {
-      await b.fresh(); lm.write = write;
+      await b.fresh(); b.lm.write = write;
       const r = await b.ask('what is the moon');
       assert.match(r.reply ?? '', /^(The moon is a rock|la la .*la)\.\.\.$/, JSON.stringify(r));
-      lm.write = null; await b.ask('why');
-      assert.deepEqual(talk().slice(0, 2), ['what is the moon', r.reply]);
+      b.lm.write = null; await b.ask('why');
+      assert.deepEqual(talk(b).slice(0, 2), ['what is the moon', r.reply]);
     }
-  }
+  }));
 });
 
 test('"More" that stops coming: what was written is added to the answer', async () => {
@@ -213,6 +224,7 @@ test('an answer about a picture that stops coming stays on the glasses', async (
   const r = await local.ask('What does this say?');
   assert.match(r.reply ?? '', /^A water bill for\.\.\./, JSON.stringify(r));
   await local.post('do/photo-done', {});
+});
 });
 
 test('LM Studio that quits while the model loads: it is not said that the model could not be loaded, and it is tried again once it is back', async (t) => {
@@ -233,4 +245,5 @@ test('LM Studio that quits while the model loads: it is not said that the model 
   for (const end = Date.now() + 15000; (await health()).llm.code !== 'unreachable';) { assert.ok(Date.now() < end, 'it is seen to be gone'); await new Promise((r) => setTimeout(r, 50)); }
   mode = 'ready'; lm = await listen(port);
   for (const end = Date.now() + 15000; mode !== 'loaded';) { assert.ok(Date.now() < end, 'loaded without waiting five minutes'); const h = await health(); assert.notEqual(h.llm.code, 'not loaded'); await new Promise((r) => setTimeout(r, 100)); }
+});
 });
