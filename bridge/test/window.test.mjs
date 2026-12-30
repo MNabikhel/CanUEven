@@ -143,15 +143,15 @@ test('a download that never arrives is given up on, not waited for forever', asy
   assert.ok(Date.now() - t0 < 5000, 'within moments of the patience given');
 });
 
-// The two slow ones take 4 to 5 seconds, in pieces 0.8 seconds apart, and the patience is 2 seconds:
+// The two slow ones take 8 to 10 seconds, in pieces 1.6 seconds apart, and the patience is 5 seconds:
 // longer than any pause, shorter than the whole. With 0.4 seconds of patience and pieces 0.12
-// seconds apart, one of them failed on a Windows machine of GitHub's: a slow start of the stand-in
-// program or a slow write to the disk is enough for that. If one fails again, it says how far it got.
+// seconds apart, one of them failed on a Windows machine of GitHub's; with 2 seconds, both fail when the
+// stand-in program needs 2 seconds to start, which has been seen there. If one fails again, it says how far it got.
 describe('the two slow ones, side by side', { concurrency: 2 }, () => {
 test('a slow download that keeps arriving is waited for, and its progress is reported', async () => {
   const f = folder();
   const seen = [];
-  const got = await fetchAs(f, 'slow', { stuckMs: 2000, onProgress: (bytes, stage) => { if (!stage) seen.push(bytes); } });
+  const got = await fetchAs(f, 'slow', { stuckMs: 5000, onProgress: (bytes, stage) => { if (!stage) seen.push(bytes); } });
   assert.deepEqual(got, { ok: true }, `the download does not look stuck (it got as far as: ${seen})`);
   assert.equal(programPath(f.dir), path.join(f.dir, 'dist', 'electron'));
   assert.ok(seen.length >= 2 && seen.every((bytes, i) => i === 0 || bytes > seen[i - 1]), `progress grows: ${seen}`);
@@ -160,7 +160,7 @@ test('a slow download that keeps arriving is waited for, and its progress is rep
 test('the count shown is the download alone, and a slow unpacking afterwards says so and is waited for', async () => {
   const f = folder();
   const seen = [];
-  const got = await fetchAs(f, 'slow unpacking', { stuckMs: 2000, onProgress: (bytes, stage) => seen.push(stage || bytes) });
+  const got = await fetchAs(f, 'slow unpacking', { stuckMs: 5000, onProgress: (bytes, stage) => seen.push(stage || bytes) });
   assert.deepEqual(got, { ok: true }, `the unpacking does not look stuck (it got as far as: ${seen})`);
   const first = seen.indexOf('unpacking');
   assert.ok(first > 0, `the unpacking is reported after the download: ${seen}`);

@@ -5,12 +5,12 @@ const path = require('node:path');
 
 const into = process.env.FAKE_FETCH_INTO;                                  // the "electron" folder of this test
 const how = process.env.FAKE_FETCH || 'works';
-// Between two pieces of a slow download: 0.8 seconds. The checks give 2 seconds of patience and
-// then look at the folders every half second, so some looks find nothing new (that is what
+// Between two pieces of a slow download: 1.6 seconds. The checks give 5 seconds of patience and
+// then look at the folders every 1.25 seconds, so some looks find nothing new (that is what
 // shows the waiting starts again with each piece), and no pause comes near the patience. The
 // first piece comes at once: the patience also has to cover the start of this program, and
 // how long that takes differs from one machine to the next.
-const pause = 800;
+const pause = 1600;
 if (how === 'refused') {
   console.error('HTTPError: Response code 403 (Forbidden) for https://example.invalid/electron.zip\n    at FetchDownloader.download (file:///somewhere/FetchDownloader.js:48:23)');
   process.exit(1);

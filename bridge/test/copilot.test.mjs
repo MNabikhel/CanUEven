@@ -154,7 +154,9 @@ test('nothing comes back, or the program does not start: Stop and the time limit
   if (REAL) return;
   const s = await set(t), hangs = path.join(s.local, 'stand-in-hangs');
   fs.writeFileSync(hangs, '');
-  const p = s.also(copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, startMs: 700 }));
+  const p = s.also(copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, startMs: 29999 }));
+  // the start that hangs is given up after 0.7 s; the one that works has all its time, which a slow computer needs
+  const limit = AbortSignal.timeout; t.mock.method(AbortSignal, 'timeout', (ms) => limit.call(AbortSignal, ms === 29999 && fs.existsSync(hangs) ? 700 : ms));
   await assert.rejects(p.model(), /stopped or taken away/);
   assert.ok(await until(() => s.runs().length === 0));
   fs.rmSync(hangs);

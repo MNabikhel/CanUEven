@@ -12,7 +12,9 @@ import { watched, watchEnv } from './fixtures/watch.mjs';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const hook = new URL('./fixtures/fake-transformers-hook.mjs', import.meta.url).href;
-const hurry = `data:text/javascript,${encodeURIComponent('const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...more) => real(f, ms === 60000 ? 500 : ms, ...more);')}`;
+/** The minute a speech program gets is over half a second after the program has said who it is: a slow computer needs seconds to start it. */
+const hurry = `data:text/javascript,${encodeURIComponent(`import fs from 'node:fs'; const real = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms, ...more) => { if (ms !== 60000) return real(f, ms, ...more); const look = setInterval(() => { if (fs.existsSync(process.env.STUBBORN_PID)) { clearInterval(look); real(f, 500, ...more); } }, 20); return look; };`)}`;
 /** Two seconds of a tone: loud enough to count as speech. */
 const SOUND = Buffer.alloc(64000);
 for (let i = 0; i < 32000; i++) SOUND.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
@@ -53,7 +55,7 @@ test('a speech program that will not stop is stopped all the same, and the recor
     NODE_OPTIONS: `${watchEnv('').NODE_OPTIONS} --import=${hurry}`,
   } });
   const began = Date.now();
-  const got = await Promise.race([w.post('ask-audio', SOUND, asSound), new Promise((r) => { setTimeout(r, 15000, null).unref(); })]);
+  const got = await Promise.race([w.post('ask-audio', SOUND, asSound), new Promise((r) => { setTimeout(r, 30000, null).unref(); })]);
   assert.ok(got, `no answer after ${Date.now() - began} ms: the program is still being waited for`);
   assert.match(got.text, /speech-to-text command/);
   const file = w.writes().map((x) => x.file).find((f) => /g2-[0-9a-f]{16}\.wav$/.test(f));
