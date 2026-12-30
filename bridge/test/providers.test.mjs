@@ -32,7 +32,7 @@ function reset(more = {}) {
 reset();
 const find = (id) => lm.models.find((m) => m.key === id || m.loaded_instances.some((i) => i.id === id));
 function loadNow(m, room) {
-  if (room > lm.roomFor) return false;
+  if (room > lm.roomFor || !lm.models.includes(m)) return false;     // not there any more: a request of an earlier check that was called off can still come to its end here
   for (const other of lm.models) if (other !== m) other.loaded_instances = [];      // one model loaded this way at a time
   m.loaded_instances = [{ id: m.key, config: { context_length: room } }];
   return true;

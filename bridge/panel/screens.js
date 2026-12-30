@@ -7,6 +7,7 @@ import { ZH as SHARED, FORMS as SHARED_FORMS } from './words.js';
 import { ZH as MORE, FORMS as MORE_FORMS } from './settings-words.js';
 import { ZH as PRIVACY } from '../glasses/privacy.js';
 import { wordsIn, inPlace, pageLanguage, keepLanguage } from '../glasses/language.js';
+import { withoutTyped } from './setup.js';
 
 export const MENU = { Home: '主页', 'Try it': '试一试', Apps: '应用', 'My things': '我的内容', Connectors: '连接', Settings: '设置' };
 export const ZH = {
@@ -69,7 +70,7 @@ export const ZH = {
   'Connected on the same Wi-Fi, with an old code. Not encrypted: others on this network may be able to read along. Scan the code on Home again.': '已通过同一个 Wi-Fi 连接，用的是旧二维码。没有加密：这个网络上的其他人可能看得到内容。请重新扫描主页上的二维码。',
   'Connected on the same Wi-Fi. Hidden from people who only listen, not from someone who tampers with the network.': '已通过同一个 Wi-Fi 连接。只是监听的人看不到内容，但篡改网络的人仍然可以。',
   'Connected over an encrypted connection, with an old code that will stop working. Scan the code on Home again.': '已通过加密连接连上，但用的是旧二维码，它以后会失效。请再扫一次“主页”上的码。',
-  'Connected over an encrypted connection.': '已通过加密连接连上。', 'No phone is connected now.': '现在没有手机连接。', 'Connected.': '已连接。', 'Showing CanUEven': '正在显示 CanUEven', 'Not ready': '还没有就绪',
+  'Connected over an encrypted connection.': '已通过加密连接连上。', 'No phone is connected now.': '现在没有手机连接。', 'Connected.': '已连接。', 'Showing CanUEven': '正在显示 CanUEven', 'Not ready': '还没有就绪', 'Not ready. The reason is further down.': '还没有就绪，原因在下面。',
   'Ready, on this computer': '就绪，在这台电脑上', 'Ready, by a program you set up': '就绪，由你设置的程序识别', 'by a program you set up': '由你设置的程序识别', 'Ready, on another computer in your network': '就绪，在你网络里的另一台电脑上', 'on this computer': '在这台电脑上', 'on another computer in your network': '在你网络里的另一台电脑上', "Microsoft's Work IQ program": 'Microsoft 的 Work IQ 程序',
   // Home: the code
   'Once: sign in at': '只需一次：请登录 ', 'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连接同一个 Wi-Fi。', 'In the Even app, open': '在 Even 应用里打开 ', 'Even Hub': 'Even Hub', ', tap': '，点 ', '.': '。', 'and scan this code.': '，扫描这个二维码。', 'Scan QR': 'Scan QR',
@@ -129,6 +130,8 @@ export const FORMS = {
   'On. Questions about your work are looked up in Microsoft 365, through {p}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".': '已打开。关于工作的问题会通过 {p} 在 Microsoft 365 里查找。每个回答的结尾都会注明是否来自 Work IQ。',
   'Something went wrong (code {n}). Close this page and use the one the start file opens.': '出错了（代码 {n}）。请关闭这个页面，用启动文件打开的那个页面。',
 };
+// why nothing can be heard, as Home says it while no AI answers either (homeState in setup.js)
+for (const list of [ZH, FORMS]) for (const [en, zh] of Object.entries(list)) if (withoutTyped(en) !== en) list[withoutTyped(en)] ??= withoutTyped(zh, true);
 
 // The way from the phone's camera to the Even app, and the connections of this computer
 Object.assign(ZH, {

@@ -42,8 +42,10 @@ if (process.argv[1] === me) {
       program(to, 'npm');
     },
     async npm() {
+      const wait = async () => { for (fs.writeFileSync(`${env.GO}.here`, String(process.pid)); !fs.existsSync(env.GO);) await new Promise((r) => setTimeout(r, 50)); };
       if (args[0] === 'pack') {                                           // the one part that is tried first: NPM_PACK says how it goes
-        if (!env.NPM_PACK) return 0;
+        if (env.NPM_PACK === 'waits') await wait();
+        if (!env.NPM_PACK || env.NPM_PACK === 'waits') return 0;
         console.error(`npm error code ${env.NPM_PACK}`);
         return 1;
       }
@@ -51,7 +53,7 @@ if (process.argv[1] === me) {
       const [how, more] = (env.NPM ?? 'works').split(' ');
       fs.mkdirSync('node_modules/one', { recursive: true });
       fs.writeFileSync('node_modules/one/index.js', 'half');
-      if (how === 'waits') for (fs.writeFileSync(`${env.GO}.here`, String(process.pid)); !fs.existsSync(env.GO);) await new Promise((r) => setTimeout(r, 50));
+      if (how === 'waits') await wait();
       if (how === 'code') { say(`npm warn something ${secret}`, `npm error code ${more}`, `npm error path ${secret}`, `npm error A complete log of this run can be found in: ${secret}`); return 1; }
       if (how === 'silent') {                                             // what npm 10 does without internet
         fs.writeFileSync('run.log', '12 http fetch GET https://registry.npmjs.org/one attempt 1 failed with ENOTFOUND\n');

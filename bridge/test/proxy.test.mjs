@@ -64,7 +64,7 @@ test('this computer, the home network and LM Studio never go through a proxy', a
   // these, and nothing else, ask for it (copilot.mjs hands it to GitHub's program)
   const uses = fs.readdirSync(new URL('..', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.mjs') && !/node_modules|^test/.test(f) && /from '\.\.?\/proxy\.mjs'/.test(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')));
   // (assistant/sight.mjs makes no request: it only hears what became of the one after a tap)
-  assert.deepEqual(uses.map((f) => f.replaceAll('\\', '/')).sort(), ['assistant/sight.mjs', 'copilot.mjs', 'lib.mjs', 'providers.mjs', 'server.mjs', 'update.mjs']);
+  assert.deepEqual(uses.map((f) => f.replaceAll('\\', '/')).sort(), ['assistant/sight.mjs', 'copilot.mjs', 'lib.mjs', 'providers.mjs', 'speech-get.mjs', 'update.mjs']);
 });
 
 test('the settings of Windows and macOS are read; a script and SOCKS are not run', async () => {

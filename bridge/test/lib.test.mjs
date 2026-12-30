@@ -619,8 +619,10 @@ test('speechModelProblem: a busy huggingface.co is said as that, without its lon
 
 test('speechModelProblem says in plain words why the speech model could not be downloaded, and what to do', () => {
   const say = (message, model = 'Xenova/whisper-base') => speechModelProblem(message, model, { isDefault: model === 'Xenova/whisper-base' });
-  assert.match(say('fetch failed'), /that did not work: huggingface\.co could not be reached from this computer\. Connect to the internet/);
+  assert.match(say('fetch failed'), /that did not work: huggingface\.co could not be reached from this computer\. Open any website in your browser\. If none opens, connect to the internet\./);
+  assert.match(speechModelProblem('fetch failed', 'm', { offline: true }), /this computer is not connected to any network\. Connect to the internet/);
   assert.match(say('getaddrinfo ENOTFOUND huggingface.co'), /could not be reached/);
+  assert.match(speechModelProblem('', 'm', { met: { server: 'huggingface.co', handed: false, kind: 'gone', code: 'UND_ERR_HEADERS_TIMEOUT' } }), /Open any website in your browser/, 'silent: nothing ended the connection');
   assert.match(say('Forbidden access to file: "http://x/Xenova/whisper-base/resolve/main/config.json".'), /the download was refused \(a company network may block it\)/);
   assert.match(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /the speech model named in STT_MODEL \(Xenova\/whisper-tiny\) was not found there\. Check the name in STT_MODEL/);
   assert.doesNotMatch(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /Connect to the internet/, 'a wrong name is not fixed by the internet');
@@ -758,6 +760,18 @@ test('retryLater remembers a failed download for a while, in memory only', () =>
   assert.equal(r.blocked('m'), no);
   r.clear('m');
   assert.equal(r.blocked('m'), null, 'only when somebody asks for it');
+});
+
+test('retryLater tries again by itself, each time after a longer pause, and never after a no', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tried = [], r = retryLater({ waitMs: 300000, again: (name) => tried.push(name) }), after = (minutes) => { t.mock.timers.tick(minutes * 60000 + 1000); return tried.splice(0).length; };
+  for (const minutes of [5, 10, 20, 40, 60, 60]) {
+    r.failed('m', new Error('fetch failed'));
+    t.mock.timers.tick(minutes * 60000 - 1000); assert.equal(tried.length, 0, `not before ${minutes} minutes`);
+    t.mock.timers.tick(1000); assert.equal(after(0), 1);
+  }
+  r.failed('m', new Error('fetch failed')); r.clear('m'); assert.equal(after(120), 0, 'it is here');
+  for (const why of ['refused', 'notOpened']) { r.failed('m', Object.assign(new Error('no'), { [why]: true })); assert.equal(after(120), 0, why); r.clear('m'); }
 });
 
 test('a refused download: who said no, what to do, and nothing about trying again by itself', () => {

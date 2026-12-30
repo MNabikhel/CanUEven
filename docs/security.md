@@ -288,7 +288,10 @@ cloud services, Microsoft's program and connected services.
   model and a chosen cloud service go through it, each only over an encrypted connection that
   the proxy passes on: it sees the name of the computer asked, not your question, your key or
   what comes back. A speech server you set yourself (`STT_URL`) is asked directly. A certificate that is not trusted is refused, also when a company's proxy is
-  the reason. LM Studio, addresses in your home network, the phone, Work IQ, connected services
+  the reason. What counts as trusted is Node.js's own list. For the two speech models, and nothing else, the list of
+  the computer itself counts too, as in a browser: a company that opens encrypted connections to check them can then
+  see which speech model is fetched, and nothing of yours (unless `HF_TOKEN` or `HF_ACCESS_TOKEN`, a key for huggingface.co, is
+  set on the computer: the speech library sends it along). LM Studio, addresses in your home network, the phone, Work IQ, connected services
   and apps never go through it. A proxy that says no is not gone around. Its address and
   password are not shown or logged; a name and password that you put into `HTTPS_PROXY`
   yourself are sent to that proxy, and not stored by CanUEven. One exception: if `NODE_USE_ENV_PROXY` is set on the

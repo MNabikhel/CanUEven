@@ -780,4 +780,24 @@ test('Apps with LM Studio off: a short reason above the button that starts it, a
     assert.equal(await page.locator('#build-start').isVisible(), !refused); assert.equal(await page.locator('#build-use-cloud').isVisible(), true); await page.context().close();
   }
 });
+
+test('the speech model did not arrive, and no AI is chosen yet: Home says so under the step one is at, also in Chinese, and it goes by itself', { skip: why }, async (t) => {
+  const error = 'The speech model (about 77 MB) is downloaded once from huggingface.co, and that did not work: the download was refused (a company network may block it). On a company computer, ask IT whether huggingface.co is allowed. Once it is allowed, start CanUEven again. Typed questions on Try it still work.';
+  for (const [width, height, locale] of [[1280, 800, 'en-GB'], [390, 800, 'zh-CN']]) {
+    const w = await watched(t, { env: { ...NONE.env, REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height, locale, at: '#settings' });
+    let stt = { ok: false, error }; const line = page.locator('#home-hearing'), look = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.route('**/health*', async (r) => { const real = await r.fetch(), h = await real.json(); await r.fulfill({ response: real, json: { ...h, ok: false, stt: { ...h.stt, error: undefined, ...stt } } }); });
+    await page.reload(); await page.locator('#menu [data-go="home"]').evaluate((b) => b.click()); await line.waitFor();
+    assert.match(await line.textContent(), locale === 'zh-CN' ? /huggingface\.co[^]*公司/ : /^The hearing is not readyThe speech model .*ask IT whether huggingface\.co is allowed/);
+    assert.doesNotMatch(await line.textContent(), /Typed questions|打字提问/, 'they need the AI that is not chosen yet');
+    const under = async (id) => assert.ok(await page.evaluate((above) => document.querySelector(above).getBoundingClientRect().bottom <= document.querySelector('#home-hearing').getBoundingClientRect().top, id), `${width}: below ${id}`);      // both at one moment: the page scrolls to what was opened
+    assert.equal(await page.locator('#home').getAttribute('data-state'), 'try first'); await under('#home-ways');
+    for (const [button, part] of [['#home-ai', '#way-key'], ['#home-code', '#connect']]) { await page.locator(button).click(); await page.locator(part).waitFor(); await under(part); assert.equal(await line.count(), 1); }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}: nothing sideways`);
+    stt = { ok: false, loading: true, error: 'On its way.' }; await look(); await line.waitFor({ state: 'hidden' });
+    stt = { ok: false, error }; await look(); await line.waitFor();
+    stt = { ok: true }; await look(); await line.waitFor({ state: 'hidden' });
+    assert.ok(await page.locator('#connect').isVisible(), 'the code that was opened stays'); assert.deepEqual(page.faults, []);
+  }
+});
 });

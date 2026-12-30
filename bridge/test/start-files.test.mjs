@@ -38,6 +38,18 @@ test('Windows: a Node.js that is still too old after a failed fetch stops the st
   for (const v of ['20.17.0', '20.18.1', '22.24.0', '24.0.0']) assert.equal(passes(v), true, `${v} is new enough`);
 });
 
+// Without these, curl waits without end for a server that says nothing. Its code is then 28, which has its sentence.
+// Two minutes and not one: a company network can hold a whole file back while it looks at it, and only then pass it on.
+test('Both start files give up on a download of Node.js that stands still', () => {
+  for (const [name, line] of [['mac-start.command', /\bcurl -fL .*/g], ['windows-start.bat', /^call curl .*/gm]]) {
+    const calls = read(name).match(line);
+    assert.equal(calls?.length, 1, name);
+    assert.match(calls[0], / --connect-timeout 20 --speed-limit 1000 --speed-time 120 /, name);
+  }
+  // wget goes on where it stopped at each try, so a line that often drops needs more than a few
+  assert.match(read('mac-start.command'), /^  wget -T 120 -t 10 -O "\$1" "\$2"$/m, 'and wget, which would try 20 times for 15 minutes each');
+});
+
 // Some values are written into both start files by hand. update.mjs reads DEPS from the Mac
 // file only, and the marker it writes (.local/deps-N) is trusted by the Windows file too, so
 // a value raised in one file and not the other makes one of them skip or repeat a download.
@@ -489,6 +501,21 @@ test('What Home and the glasses are quoted as saying in README and the guide is 
   assert.ok(found.home >= 2 && found.glasses >= 3, `the quoted words were found: ${JSON.stringify(found)}`);
   // and on a first set-up it is these two, not the words of a later day
   assert.ok(read('docs/guide.md').includes('**Connect your glasses**') && read('README.md').includes('**Tap and ask**'));
+});
+
+// "HEAD.zip" arrives under a name of 40 letters and digits; the branch's own ZIP is called CanUEven-main.zip, as its folder is.
+// The guide also names two earlier versions by their commit, on purpose.
+test('README and the guide: the ZIP of the main branch, the Mac way as open as the Windows one, and the way for somebody who has CanUEven already', () => {
+  const branch = read('.github/workflows/checks.yml').match(/^ {6}- (\S+)\r?$/m)[1];
+  for (const [name, links] of [['README.md', 5], ['README.zh-CN.md', 5], ['docs/guide.md', 1]]) {
+    assert.deepEqual(read(name).match(/CanUEven\/archive\/(?![0-9a-f]{40}\.)[^)"\s]+/g), Array(links).fill(`CanUEven/archive/refs/heads/${branch}.zip`), name);
+  }
+  for (const name of ['README.md', 'README.zh-CN.md']) {
+    for (const system of ['Windows', 'Mac']) assert.match(read(name), new RegExp(`<details open>\\r?\\n<summary><b>${system}</b>`), `${name}: ${system}`);
+  }
+  for (const [name, words] of [['README.md', 'Already have CanUEven?'], ['README.zh-CN.md', '已经有 CanUEven？'], ['docs/guide.md', 'Already have CanUEven?']]) assert.ok(read(name).includes(words), name);
+  // three places in the guide send people who have it to Step 1
+  assert.match(read('docs/guide.md'), /Do not download it again, unless another part of this guide sent you here:/);
 });
 
 // docs/apps.md counts the included apps and names the ones that listen while closed. An app added later changes both.

@@ -14,11 +14,11 @@
 
 **Top privacy means LM Studio. With ChatGPT, Claude or any other service on the internet, assume that nothing you say is private.**
 
-<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>Download (ZIP)</b></a> · <a href="#start">How to start</a> · <a href="docs/guide.md">Guide</a></p>
+<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip"><b>Download (ZIP)</b></a> · <a href="#start">How to start</a> · <a href="docs/guide.md">Guide</a></p>
 
 ## Try it without glasses
 
-1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack it into your own user folder. On a computer from work, ask IT first.
+1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack it into your own user folder. On a computer from work, ask IT first.
 2. Double-click `windows-start.bat`, or `mac-start.command` on a Mac. The first start takes a few minutes. If it is refused, see [Start](#start), also for Linux.
 3. Your web browser opens on Home. Press one of the three sentences or type your own. You need no glasses, no account and no AI for these.
 
@@ -43,24 +43,26 @@
 
 You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB free plus room for an AI model. **Work computer? [Read this first](docs/guide.md#on-a-company-computer).**
 
+Already have CanUEven? Do not download it again: open **Settings**, **Updates** in it to get the newest version.
+
 <details open>
 <summary><b>Windows</b></summary>
 
-1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip), then **Extract All** into your own user folder (not Documents or Desktop, which are often copied to the internet).
+1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip), then **Extract All** into your own user folder (not Documents or Desktop, which are often copied to the internet).
 2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. On a computer from work: stop here and ask IT first. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>
-<details>
-<summary><b>Mac</b> (Apple silicon, macOS 14 or newer): click to open</summary>
+<details open>
+<summary><b>Mac</b> (Apple silicon, macOS 14 or newer)</summary>
 
-1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack into your own user folder (not Documents or Desktop).
+1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack into your own user folder (not Documents or Desktop).
 2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**. On a computer from work: stop here and ask IT first.
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>
 <details>
 <summary><b>Linux</b>: click to open</summary>
 
-1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack into your own user folder.
+1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack into your own user folder.
 2. Right-click `linux-start.sh`, **Run as a Program** (or type `bash linux-start.sh`).
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>

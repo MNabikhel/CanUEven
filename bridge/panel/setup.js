@@ -81,14 +81,18 @@ export function faultOnApps(llm, lm) {
   const off = !llm.cloud && llm.code === 'unreachable' && !lm?.missing && !lm?.unopened, canStart = off && !lm?.refused;
   return { canStart, why: off && !canStart ? lm.startWhy || llm.error : canStart && (llm.at ?? 'here') === 'here' ? "LM Studio's server is off. Start it, or use another AI." : faultSaid(llm) };
 }
+/** Why nothing can be heard ends with "Typed questions on Try it still work.": not true while no AI answers. zh: the same in its Chinese words (screens.js). */
+export const withoutTyped = (why, zh = false) => (zh ? why.replace('在“试一试”里仍然可以打字提问。', '') : why.replace(/ ?Typed questions on Try it still work\./, ''));
 /** What Home shows now: { state, title, lead, stuck, scan }. stuck: the lead says what needs putting right. Answers in English.
  *  scan: a phone that is connected can be read along until it has scanned the code again (#scan-again). Not where the code stands anyway, nor over what stops everything.
  *  code: the code for the phone stands there too, because the phone can come before the AI does.
+ *  hearing: why nothing can be heard, where something else comes first: one quiet line under it (#home-hearing). '' while the speech model is on its way.
  *  health: null when CanUEven no longer answers. lm: what LM Studio is doing. getting: how far a download is, in words.
  *  codeFor: how long the code has stood there (codeStood).
  *  before: a question on the glasses was answered on an earlier day, so a morning does not begin with the first one again. */
 export function homeState({ health: h, pc, setup, lm = null, getting = '', platform = pc?.platform, shortcut = false, before = false, codeFor = 0, now = Date.now() }) {
-  const is = (state, title, lead = '', stuck = false) => ({ state, title, lead, stuck, scan: pc?.phoneWay === 'open' && ['glasses', 'question', 'daily', 'try first'].includes(state) });
+  const hearing = !h || h.stt.ok || h.stt.loading ? '' : withoutTyped(h.stt.error ?? '');
+  const is = (state, title, lead = '', stuck = false) => ({ state, title, lead, stuck, hearing: state === 'starting' ? '' : hearing, scan: pc?.phoneWay === 'open' && ['glasses', 'question', 'daily', 'try first'].includes(state) });
   if (!h) return is('stopped', 'CanUEven has stopped', startAgain(platform, shortcut));
   const { llm, stt } = h, own = !llm.cloud, tooBig = Boolean(llm.ok && own && llm.loaded === false && !llm.loading && lm?.model?.tooBig && lm.suggestion), none = !llm.ok && llm.code === 'no model' && Boolean(lm?.inUse);
   // what the phone needs, or can do, while the AI or the hearing is not there. fault: what is wrong is said alone
@@ -118,7 +122,7 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   if (!llm.ok && own && llm.code === 'unreachable') return meanwhile(is('fault', 'LM Studio is not answering', lm?.startWhy || (llm.at && llm.at !== 'here' ? llm.error : 'Its server is off. The glasses wait until it is back.')), true);
   if (!llm.ok) return is('fault', llm.code === 'token' && own ? 'LM Studio asks for a token' : 'The AI is not answering', faultSaid(llm));
   if (!stt.ok) return stt.loading ? meanwhile(is('loading', 'Almost ready', stt.error))
-    : { ...is('fault', 'The hearing is not ready', stt.error), code: Boolean(pc?.targets?.length && !pc.phoneSeenAt && !before) };   // typed questions work: the phone can still come
+    : { ...is('fault', 'The hearing is not ready', stt.error), hearing: '', code: Boolean(pc?.targets?.length && !pc.phoneSeenAt && !before) };   // typed questions work: the phone can still come
   if (!pc) return is('starting', 'Starting...', 'Checking the phone and the glasses.');
 
   const [, phone, glasses, asked] = setupSteps({ health: { ok: true }, pc, setup, codeFor, now });
@@ -146,14 +150,14 @@ const PHONE_WAY = {
 /** The same in one line for Settings. */
 export const phoneWay = (pc, now = Date.now()) => (pc?.phoneSeenAt && now - pc.phoneSeenAt < HERE_MS && PHONE_WAY[pc.phoneWay]) || 'No phone is connected now.';
 
-/** What is running, one fact a line: [[name, how it is, is it well]]. */
-export function homeFacts({ health: h, pc, setup, now = Date.now() }) {
+/** What is running, one fact a line: [[name, how it is, is it well]]. said: why nothing can be heard stands on Home already, as its last line. */
+export function homeFacts({ health: h, pc, setup, said = false, now = Date.now() }) {
   if (!h) return [];
   const { llm, stt, workIq } = h, at = (where) => (where === 'network' ? 'on another computer in your network' : `at ${where}, over the internet`);
   const here = Boolean(pc?.phoneSeenAt) && now - pc.phoneSeenAt < HERE_MS, shows = here && setup?.glasses === 'glasses';
   return [
     ['Model', !llm.ok ? 'Not ready' : `Ready, ${llm.cloud ? `at ${llm.provider}, over the internet` : llm.at && llm.at !== 'here' ? at(llm.at) : 'on this computer'}${llm.loaded === false && !llm.loading ? '. The first question will be slow while LM Studio loads it.' : ''}`, llm.ok],
-    ['Hearing', !stt.ok ? stt.error : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
+    ['Hearing', !stt.ok ? (said ? 'Not ready. The reason is further down.' : stt.error) : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
     ...(workIq?.on ? [['Work IQ', workIq.error ? `The last question could not use it. ${workIq.error}` : `On. Questions about your work are looked up in Microsoft 365, through ${workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`, !workIq.error]] : []),
     ...(here ? [['Phone', pc.phoneWay === 'open' ? 'Connected, with an old code' : PHONE_WAY[pc.phoneWay] ?? 'Connected', !['open', 'old'].includes(pc.phoneWay)], ...(shows ? [['Glasses', 'Showing CanUEven', true]] : [])] : []),
   ];
