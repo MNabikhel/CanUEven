@@ -197,6 +197,7 @@ function speechGoes(h) {
   return mode === 'command' ? 'Speech is turned into text by your own speech program.' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
     : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
+let aiMissing = false;                                         // what the chat said about that is over once one is there
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, codeWaits = false;       // codeWaits: the code was opened before the glasses came
 // Home while no AI is chosen: the choice of one is a press away, or open where LM Studio waits to be opened. needsAi: something asked for one.
@@ -243,6 +244,7 @@ function drawStatus() {
     const { top, bottom } = $('qr').getBoundingClientRect();
     if (bottom > 0 && top < innerHeight && !document.activeElement?.matches('input, select, textarea')) setTimeout(() => $('headline').scrollIntoView({ block: 'nearest' }), 60);
   }
+  if (h) { if (aiMissing && h.llm.ok) chat?.aiCame(); aiMissing = !h.llm.ok; }
   scanAgain = now.scan; $('scan-again').hidden = !scanAgain;
   const above = $(scanAgain ? 'scan-again' : 'works'); if ($('connect').previousElementSibling !== above) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));

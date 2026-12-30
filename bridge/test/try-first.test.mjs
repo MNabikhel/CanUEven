@@ -539,6 +539,19 @@ test('the first day: the code stands on Home before, during and after the downlo
   assert.deepEqual(page.faults, []);
 });
 
+test('an answer that there is no model folds away once there is one: nothing stands over the code for the phone', { skip: why }, async (t) => {
+  const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width: 1280, height: 720 });
+  const home = (state) => page.locator(`#home[data-state="${state}"]`).waitFor(), chat = page.locator('#chat'), line = page.locator('.chat-came'), field = chat.getByRole('textbox');
+  await home('no model'); await field.fill('why is the sky blue?'); await field.press('Enter');
+  await until('the answer', async () => /There is no model yet/.test(await line.textContent()));
+  assert.deepEqual(await line.locator('.chat-actions button').allTextContents(), ['Download a model']);
+  await line.getByRole('button', { name: 'Download a model' }).click(); await page.locator('#get-model.chat-here').waitFor();
+  await page.locator('#get-model').click(); await home('loading'); await field.fill('why is the sky blue?'); await field.press('Enter');
+  await until('the answer meanwhile', async () => /still being downloaded/.test(await line.textContent()));
+  lm.here(); await home('first'); await line.waitFor({ state: 'detached' });
+  assert.ok(await chat.getByRole('button', { name: 'Earlier' }).isVisible()); assert.deepEqual(page.faults, []);
+});
+
 test('a question from the glasses while the AI is downloaded: how far it is, and what works now, which does', async (t) => {
   const ears = http.createServer((req, res) => res.end()); await new Promise((r) => { ears.listen(0, '127.0.0.1', r); }); t.after(() => ears.close());
   const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', STT_URL: `http://127.0.0.1:${ears.address().port}/v1` } }), pc = { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } };

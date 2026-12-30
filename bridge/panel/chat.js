@@ -653,6 +653,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     look,
     /** A sentence was pressed on the page: the answer to the one before no longer stands here. */
     rest() { if (busy || whole || !find(current)) return; current = null; draw(); },
+    /** An AI is there now: a line that said that none was no longer stands over the code for the phone. It is under "Earlier". */
+    aiCame() { if (find(current)?.noAi) this.rest(); },
     settled(id) { settle(id); draw(); },
     /** One line for what rings or came. The page has it read out itself, but not from behind the open conversation. */
     news(now) {
