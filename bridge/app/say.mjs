@@ -14,6 +14,8 @@ export const ZH = {
   'CanUEven is running. Its screen opens in your web browser.': 'CanUEven 已启动，页面会在浏览器里打开。',
   'One part is still coming: the speech model (about {0} MB). You can already set up the rest.': '还有一部分正在下载：语音模型（约 {0} MB）。别的现在就可以先设置。',
   'Speech-to-text: NOT READY. {0}': '语音识别：还不能用。{0}',
+  'Nothing has arrived from {0} for a minute. CanUEven waits a few minutes more, and says here what comes of it.': '一分钟没有收到 {0} 发来的任何内容。CanUEven 会再等几分钟，结果会写在这里。',
+  'CanUEven is looking among the certificates this computer trusts. On a company computer that can take some minutes.': 'CanUEven 正在这台电脑信任的证书里查找。在公司电脑上可能需要几分钟。',
   'For IT or a helper: server {0}, code {1}, Node.js {2}': '给 IT 或帮忙的人看：服务器 {0}，代码 {1}，Node.js {2}',
   'The speech model is here. CanUEven is ready.': '语音模型下载好了，CanUEven 可以用了。',
   'Leave this window open: closing it stops CanUEven.': '请不要关闭这个窗口，关闭后 CanUEven 就会停止。',

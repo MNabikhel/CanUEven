@@ -2,7 +2,7 @@
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
 each part was tried, with what, and what nobody has tried. Most of it was written up for version 0.6.0, on
-December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 and 0.7.2 on December 29. Many parts were tried on their own,
+December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 on December 29, and what is new in 0.7.2 on December 29 and 30. Many parts were tried on their own,
 before the finished version was put together. The automated checks were run on the finished version.
 
 **One person has used version 0.7.0 on a Windows computer with the real LM Studio,** on December 29, 2026. Questions
@@ -13,8 +13,8 @@ something was not tried on Windows or with LM Studio, nothing more is known abou
 
 | New | Tried with | Not tried |
 | --- | --- | --- |
-| Why the speech model does not arrive, in the start window and on Home | Checks on Linux: the real server with real encrypted servers on the same computer in place of huggingface.co and of the server it hands the files on to: not found, cut off, refused, a web page, broken off half-way, with and without a proxy. Mostly with a stand-in for the speech library; the first two causes with the real one too | A real company network, a computer with no network at all |
-| Certificates the computer trusts | Checks on Linux with a made-up authority, in Node.js 22.23, 24.22 and 26.15, also with a certificate for another name and an unknown one; Node.js 20.17, which cannot do it, says so. The real speech model was fetched once from huggingface.co through a proxy that leaves the certificates as they are | The keychain of a Mac, the certificate store of Windows, a company's real certificate |
+| Why the speech model does not arrive, in the start window and on Home | Checks on Linux: the real server with real encrypted servers on the same computer in place of huggingface.co and of the server it hands the files on to: not found, cut off, refused, a web page, broken off half-way, silent, sent on to a block page of the network, with and without a proxy, and a proxy that says no, wants a sign-in, cannot get there or hangs up. Mostly with a stand-in for the speech library; many causes with the real one too, also with no network at all | A real company network |
+| Certificates the computer trusts | Checks on Linux with a made-up authority, in Node.js 22.23, 24.22 and 26.15, also with a certificate for another name and an unknown one; Node.js 20.17, which cannot do it, says so. A list that takes long to read, as on some company Macs, with a stand-in that takes three seconds: Home went on answering. The real speech model was fetched once from huggingface.co through a proxy that leaves the certificates as they are | The keychain of a Mac, the certificate store of Windows, a company's real certificate |
 
 **What is new in 0.7.1.** All of it was checked on Linux with stand-ins, and none of it on real glasses, on a person's own
 Windows PC or Mac, or in a real company network:

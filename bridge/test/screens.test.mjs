@@ -121,7 +121,9 @@ test('what is wrong with the speech model is said in Chinese under "Hears better
     const met = (kind, code = 'ECONNRESET') => ({ server: handed ? 'cdn.example' : 'huggingface.co', handed, kind, code, lookUp: button }), more = { isDefault: true, button };
     for (const kind of ['refused', 'page', 'busy', 'cut', 'invalid', 'unknown', 'gone']) said.push(speechModelProblem('', 'm', { ...more, met: met(kind) }));
     said.push(speechModelProblem('', 'm', { ...more, met: met('gone', 'ENOTFOUND') }), speechModelProblem('', 'm', { ...more, met: met('gone'), proxy: true }), speechModelProblem('', 'm', { ...more, met: met('gone'), offline: true }));
-    for (const proxyKind of ['refused', 'dead', 'unread']) said.push(speechModelProblem('', 'm', { ...more, met: met('proxy'), proxyKind }));
+    for (const kind of ['page', 'refused']) said.push(speechModelProblem('', 'm', { ...more, met: { ...met(kind), from: 'huggingface.co', server: 'cdn.example' } }));
+    said.push(speechModelProblem('', 'm', { ...more, met: { ...met('unknown'), lookUp: 'late' } }));
+    for (const proxyKind of ['refused', 'dead', 'unread', 'sign-in', 'no way']) said.push(speechModelProblem('', 'm', { ...more, met: met('proxy'), proxyKind }));
   }
   const glasses = wordsIn('zh', phone.ZH, phone.FORMS);
   for (const x of said) assert.ok(chinese(glasses(x)) || !/^(?:The speech model \(|The proxy)/.test(x), `on the glasses: ${x}`);

@@ -18,9 +18,9 @@ import { authority } from './fixtures/authority.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { speechFetch } from '../speech-get.mjs';
 import { netFetch } from '../proxy.mjs';
-import { speechModelProblem } from '../lib.mjs';
+import { speechModelProblem, isRefusal } from '../lib.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url)), HUB = 'huggingface.co', CDN = 'us.aws.cdn.hf.co', KEY = 'made-up-key-0123456789';
+const here = path.dirname(fileURLToPath(import.meta.url)), HUB = 'huggingface.co', CDN = 'us.aws.cdn.hf.co', BLOCK = 'block.example', KEY = 'made-up-key-0123456789';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-get-')), at = (name) => path.join(tmp, name);
 const company = authority(tmp), other = company && authority(tmp, 'Another authority');
 const skip = company ? false : 'openssl is not here';
@@ -30,8 +30,10 @@ const listen = (server) => { servers.push(server); return new Promise((done) => 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /** huggingface.co and the server it hands the large files on to, with a query as the real ones have. way.now: what the second does. */
-const way = { now: 'sends' };
+const way = { now: 'sends', blocked: '', block: 200 };
 const answer = (req, res) => {
+  if (req.headers.host === BLOCK) { res.writeHead(way.block, { 'content-type': 'text/html' }); return res.end('<!doctype html><html>Not allowed</html>'); }
+  if (req.headers.host === way.blocked) { res.writeHead(302, { location: `https://${BLOCK}/?user=somebody` }); return res.end(); }
   if (req.headers.host === HUB && /\.onnx$/.test(req.url)) { res.writeHead(302, { location: `https://${CDN}/xet/file?Signature=secret` }); return res.end(); }
   if (req.headers.host === CDN && way.now === 'refuses') { res.writeHead(403, { 'content-type': 'text/html' }); return res.end('<html>no</html>'); }
   if (req.headers.host === CDN && way.now === 'page') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<!doctype html><html>Not allowed</html>'); }
@@ -40,19 +42,20 @@ const answer = (req, res) => {
   return res.end('{"a":1}');
 };
 const ports = company && {
-  signed: await listen(https.createServer(company.sign([HUB, CDN]), answer)),
+  signed: await listen(https.createServer(company.sign([HUB, CDN, BLOCK]), answer)),
   wrongName: await listen(https.createServer(company.sign(['somebody.example']), answer)),
 };
 const FILE = `https://${HUB}/Xenova/whisper-base/resolve/main/onnx/x.onnx`;
+let trusted = null;                          // what "the operating system" trusts; null: this Node.js cannot ask it
 const network = (t, places, trusts) => {
   process.env.NETWORK = JSON.stringify(places);
   const real = tls.getCACertificates;
-  if (trusts === null) delete tls.getCACertificates;
-  else tls.getCACertificates = (kind) => (kind === 'system' ? trusts : [...tls.rootCertificates]);
-  t.after(() => { delete process.env.NETWORK; if (real) tls.getCACertificates = real; else delete tls.getCACertificates; way.now = 'sends'; });
+  trusted = trusts;
+  if (trusts === null) delete tls.getCACertificates; else tls.getCACertificates ??= () => [];
+  t.after(() => { delete process.env.NETWORK; if (real) tls.getCACertificates = real; else delete tls.getCACertificates; Object.assign(way, { now: 'sends', blocked: '', block: 200 }); });
 };
-const tryIt = async (init) => {
-  const get = speechFetch();
+const tryIt = async (init, more = trusted ? { look: async () => [...tls.rootCertificates, ...trusted] } : {}) => {
+  const get = speechFetch(more);
   try { const r = await get(FILE, init); return { status: r.status, text: await r.text(), met: get.met }; } catch (e) { return { error: e, met: get.met }; }
 };
 
@@ -68,7 +71,7 @@ test('a certificate is checked all the same: one nobody here knows, one for anot
   network(t, { [HUB]: ports.signed, [CDN]: ports.wrongName }, [fs.readFileSync(other.file, 'utf8')]);
   const unknown = await tryIt();
   assert.deepEqual({ ...unknown.met, code: '' }, { server: HUB, handed: false, kind: 'unknown', code: '', lookUp: true }); assert.match(unknown.met.code, /SELF_SIGNED|UNABLE_TO/);
-  tls.getCACertificates = (kind) => (kind === 'system' ? [fs.readFileSync(company.file, 'utf8')] : [...tls.rootCertificates]);
+  trusted = [fs.readFileSync(company.file, 'utf8')];
   const wrong = await tryIt();
   assert.deepEqual(wrong.met, { server: CDN, handed: true, kind: 'invalid', code: 'ERR_TLS_CERT_ALTNAME_INVALID', lookUp: true });
 });
@@ -119,25 +122,73 @@ test('through a proxy: the same certificates, no way around it, and the server i
   process.env.HTTPS_PROXY = `http://somebody:word@127.0.0.1:${port}`;
   assert.equal((await tryIt()).status, 200);
   assert.ok(asked.includes(`${HUB}:443`) && asked.includes(`${CDN}:443`));
-  refuse(CDN); asked.length = 0;
+  refuse(CDN, 403); asked.length = 0;
   const { met } = await tryIt();
-  assert.deepEqual([met.server, met.kind, met.code, met.proxyKind], [CDN, 'proxy', 'PROXY_REFUSED', 'refused']);
+  assert.deepEqual([met.server, met.kind, met.code, met.proxyKind], [CDN, 'proxy', 'PROXY_REFUSED, HTTP 403', 'refused']);
   assert.equal(asked.filter((x) => x === `${CDN}:443`).length, 1, 'asked once');
   assert.match(speechModelProblem('fetch failed', 'm', { met, proxyKind: met.proxyKind }), /did not let CanUEven reach us\.aws\.cdn\.hf\.co, .*IT decides\. Once it is allowed/);
 });
-/** A proxy on this computer that leads to the servers above, but not to the one in refuse(). */
+test('what a proxy did is said exactly: no, a sign-in, no way there, and only one that is not there is "did not answer"', { skip }, async (t) => {
+  const { port, refuse } = await standInProxy(), trusts = [fs.readFileSync(company.file, 'utf8')];
+  t.after(() => { delete process.env.HTTPS_PROXY; });
+  network(t, { [HUB]: 'ENOTFOUND', [CDN]: 'ENOTFOUND' }, trusts);
+  process.env.HTTPS_PROXY = `http://somebody:word@127.0.0.1:${port}`;
+  const noWay = /^The proxy on this network answered, but no connection to us\.aws\.cdn\.hf\.co came about through it\. .* tries again/;
+  for (const [how, kind, code, words] of [
+    [407, 'sign-in', 'PROXY_REFUSED, HTTP 407', /asks for a name and a password before it lets CanUEven reach us\.aws\.cdn\.hf\.co, .* Once it is allowed/],
+    [502, 'no way', 'PROXY_REFUSED, HTTP 502', noWay], [503, 'no way', 'PROXY_REFUSED, HTTP 503', noWay], [504, 'no way', 'PROXY_REFUSED, HTTP 504', noWay],
+    ['hangs up', 'no way', 'PROXY_NO_ANSWER, ECONNRESET', noWay],
+    ['says yes and hangs up', 'no way', 'PROXY_CONNECTED, ECONNRESET', noWay],
+  ]) {
+    refuse(CDN, how);
+    const { met } = await tryIt(), said = speechModelProblem('fetch failed', 'm', { met, proxyKind: met.proxyKind });
+    assert.deepEqual([met.server, met.kind, met.proxyKind, met.code.replace(/EPIPE|ECONNABORTED/, 'ECONNRESET')], [CDN, 'proxy', kind, code]);
+    assert.match(said, words); assert.doesNotMatch(said, /somebody|word@|127\.0/);
+    assert.equal(isRefusal('fetch failed', met.proxyKind), how === 407, 'only a no is final');
+  }
+  process.env.HTTPS_PROXY = 'http://127.0.0.1:1';
+  const { met } = await tryIt();
+  assert.deepEqual([met.server, met.proxyKind, met.code], [HUB, 'dead', 'PROXY_UNREACHABLE, ECONNREFUSED']);
+});
+
+test("a network that sends the download to a page of its own: the server to allow is Hugging Face's, not that page's", { skip }, async (t) => {
+  for (const from of [HUB, CDN]) for (const [block, code, final] of [[200, 'HTTP 200, text/html', false], [403, 'HTTP 403', true], [0, 'ENOTFOUND', false]]) {
+    network(t, { [HUB]: ports.signed, [CDN]: ports.signed, [BLOCK]: block ? ports.signed : 'ENOTFOUND' }, [fs.readFileSync(company.file, 'utf8')]);
+    Object.assign(way, { blocked: from, block });
+    const { met } = await tryIt(), said = speechModelProblem('x', 'm', { met });
+    assert.deepEqual([met.server, met.from, met.code], [BLOCK, from, code]);
+    assert.ok(said.includes(`${from} sent the download on to ${BLOCK}, a server that CanUEven does not know`) && said.includes(`ask IT whether ${from} is allowed`), said);
+    assert.equal(/Once it is allowed/.test(said), final); assert.doesNotMatch(said, /somebody|\?/);
+  }
+});
+
+test('certificates that take long to read: that is said, not that the certificate is not among them', { skip }, async (t) => {
+  network(t, { [HUB]: ports.signed, [CDN]: ports.signed }, []);
+  const { met } = await tryIt({ signal: AbortSignal.any([AbortSignal.abort(new Error('fetch failed: the download stopped'))]) });
+  assert.equal(met.code, 'ETIMEDOUT');                                    // given up before it began
+  const stop = new AbortController(), look = () => { stop.abort(new Error('fetch failed: the download stopped')); return new Promise(() => {}); };
+  const late = (await tryIt({ signal: stop.signal }, { look })).met;
+  assert.deepEqual([late.kind, late.lookUp], ['unknown', 'late']);
+  assert.match(speechModelProblem('x', 'm', { met: late }), /still looking among the certificates this computer trusts.* tries again/);
+});
+/** A proxy on this computer that leads to the servers above; for the one in refuse(name, how) it answers with that status, or hangs up. */
 async function standInProxy() {
   const asked = [], proxy = http.createServer();
   proxy.on('connect', (req, client, head) => {
     asked.push(req.url);
     client.on('error', () => {});
-    if (req.url === `${no}:443`) return client.end('HTTP/1.1 403 No\r\nContent-Length: 0\r\n\r\n');
+    if (req.url === `${no}:443`) {
+      if (typeof way === 'number') return client.end(`HTTP/1.1 ${way} No\r\nContent-Length: 0\r\n\r\n`);
+      if (way === 'hangs up') return client.destroy();
+      client.write('HTTP/1.1 200 OK\r\n\r\n');
+      return client.once('data', () => client.destroy());
+    }
     const out = net.connect(ports.signed, '127.0.0.1', () => { client.write('HTTP/1.1 200 OK\r\n\r\n'); out.write(head); client.pipe(out); out.pipe(client); });
     out.on('error', () => client.destroy()); client.on('close', () => out.destroy());
     return undefined;
   });
-  let no = '';
-  return { asked, port: await listen(proxy), refuse: (name) => { no = name; } };
+  let no = '', way = 403;
+  return { asked, port: await listen(proxy), refuse: (name, how = 403) => { no = name; way = how; } };
 }
 
 // ---- what a person reads: the start window and Home --------------------------------------------------------------------
@@ -202,7 +253,7 @@ test('where Node.js itself goes through the proxy, the certificates change nothi
   await b.until(/Speech-to-text: ready\.|NOT READY/); assert.doesNotMatch(b.log, /NOT READY/); assert.ok(asked.includes(`${CDN}:443`));
   refuse(HUB);                                                            // its no is final there too
   const no = await bridge(blocked, env);
-  await no.until(/server huggingface\.co, code PROXY_REFUSED/); assert.match(no.log, /The proxy on this network did not let CanUEven reach huggingface\.co/);
+  await no.until(/server huggingface\.co, code PROXY_REFUSED, HTTP 403/); assert.match(no.log, /The proxy on this network did not let CanUEven reach huggingface\.co/);
 });
 
 test('the window speaks Chinese on a computer in Chinese', { skip: skip || (process.platform !== 'linux' && 'the language of the computer can only be set for a check on Linux') }, async () => {
@@ -219,4 +270,30 @@ test('a refusal by the second server is final and named', { skip }, async () => 
   await b.speak();
   assert.match((await b.home()).error, /hands the file on to us\.aws\.cdn\.hf\.co, and there the download was refused .* Once it is allowed, start CanUEven again/);
   assert.doesNotMatch(b.log, /Speech-to-text: ready/, 'not asked again');
+});
+
+test('while the certificates are read, which can take minutes on a company Mac, Home and the questions go on', { skip }, async () => {
+  const b = await bridge({ [HUB]: ports.signed, [CDN]: ports.signed }, { SYSTEM_CA: company.file, SYSTEM_CA_MS: '3000', SOONER: '40' });
+  await b.until(/CanUEven is running|Downloading the speech model/);
+  let worst = 0;
+  for (const end = Date.now() + 30000; Date.now() < end && !/Speech-to-text: ready\./.test(b.log);) { const from = Date.now(); await b.home().catch(() => {}); worst = Math.max(worst, Date.now() - from); await wait(50); }
+  assert.match(b.log, /Speech-to-text: ready\./); assert.ok(worst < 2500, `Home waited ${worst} ms`);
+  assert.match(b.log, /CanUEven is looking among the certificates this computer trusts\. On a company computer that can take some minutes\./);
+  assert.doesNotMatch(b.log, /NOT READY|Nothing has arrived/);
+});
+
+test('it is tried again by itself, with no screen open and no question; a proxy that could not get there once is no refusal', { skip }, async () => {
+  const { port, refuse, asked } = await standInProxy();
+  refuse(CDN, 502);
+  const b = await bridge({}, { SYSTEM_CA: company.file, HTTPS_PROXY: `http://127.0.0.1:${port}`, SOONER: '40' });
+  await b.until(/server us\.aws\.cdn\.hf\.co, code PROXY_REFUSED, HTTP 502/);
+  refuse(''); asked.length = 0;
+  await b.until(/Speech-to-text: ready\./);
+  assert.ok(asked.length); assert.equal(lines(b, 'NOT READY'), 1);
+});
+
+test('a server that takes the connection and sends nothing: the window says so after a minute', { skip }, async () => {
+  const mute = await listen(net.createServer((s) => { s.on('error', () => {}); servers.push({ close: () => s.destroy() }); }));
+  const b = await bridge({ [HUB]: mute }, { SYSTEM_CA: company.file, SOONER: '60' });
+  await b.until(/Nothing has arrived from huggingface\.co for a minute\. .*\n  For IT or a helper: server huggingface\.co, code NOTHING_YET/);
 });

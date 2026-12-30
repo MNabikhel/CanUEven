@@ -43,7 +43,12 @@ back, say or type the change again.
 ## Dead ends
 
 - A network that takes the connection for the speech model and then sends nothing: it can take five minutes until the
-  start window and Home say that it did not work. Until then they say it is being downloaded.
+  start window and Home say that it did not work. After one minute the start window says that nothing has arrived yet; Home
+  goes on saying that it is being downloaded.
+- A company's Mac can need minutes to say which certificates it trusts (others measured 5 seconds to two and a half minutes). The speech
+  model waits for that; everything else goes on. After five minutes that try counts as failed, and the next one uses the answer.
+- Where a company's own certificate depends on another one, and only the first is on the computer's list, Node.js refuses it. CanUEven then
+  says that it is not among the certificates this computer trusts. IT has to add the other one too.
 - "Set two timers ten minutes rice twenty minutes pasta", heard without a comma: both run, but without their
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there

@@ -1221,7 +1221,8 @@ const speechModels = new Map();            // model name -> promise of { hear, l
 // seconds, and a blocked download on a company network can be recorded each time. Memory only.
 // A network that said no is not asked again at all, not for a spoken question either: only after the
 // next start, or when "Hears better" is chosen anew or "Try again" is pressed.
-const speechRetry = retryLater({ waitMs: 5 * 60 * 1000 });
+// It is tried again also when nobody looks at a screen or asks: the start window says so. Each time after twice the pause, an hour at most.
+const speechRetry = retryLater({ waitMs: 5 * 60 * 1000, again: (name) => { if (cfg.sttMode === 'built-in' && cfg.sttModel === name) builtInAsr(name).catch(() => {}); } });
 const heldBack = (name, force) => { const e = speechRetry.blocked(name); return e && (!force || e.refused) ? e : null; };
 const downloadStarts = new Map();          // model name -> promise that resolves if its download begins
 const downloading = new Map();             // models being downloaded right now -> how much is here, 0 to 1 (null: not known)
@@ -1250,7 +1251,8 @@ const connections = new Map();             // model name -> its fetch, which kno
 /** The download of a speech model goes through the computer's proxy, where one is set (proxy.mjs), and trusts what the
  *  operating system trusts (speech-get.mjs). */
 function speechGet(name) {
-  const get = speechFetch();
+  // (the one that hears better gives a silent connection up after a minute by itself)
+  const get = speechFetch({ onQuiet: name === MODEL.name ? null : (quiet) => { if (downloading.has(name)) sayQuiet(name, quiet); } });
   connections.set(name, get);
   return async (input, init) => {
     const r = await get(input, init);
@@ -1261,16 +1263,27 @@ function speechGet(name) {
 /** In the start window: a line for a person, in the computer's language, and one that can be sent to IT. The same cause
  *  is said once, however often it is tried again; "ready" is said in any case (sayHeard). */
 const causesSaid = new Map();              // model name -> the causes that stand in the window already
+function saidBefore(name, cause) {
+  const said = causesSaid.get(name) ?? new Set(), before = said.has(cause);
+  causesSaid.set(name, said.add(cause));
+  return before;
+}
+const forIt = (server, code, lang) => console.log(`  ${say('For IT or a helper: server {0}, code {1}, Node.js {2}', lang).replace('{0}', server).replace('{1}', code).replace('{2}', process.versions.node)}`);
+/** Nothing arrived for a minute, and it can take four more until that counts as failed. */
+function sayQuiet(name, { server, looking }) {
+  if (saidBefore(name, `quiet ${looking || server}`)) return;
+  const lang = startLanguage();
+  if (looking) return console.log('\n' + say('CanUEven is looking among the certificates this computer trusts. On a company computer that can take some minutes.', lang));
+  console.log('\n' + say('Nothing has arrived from {0} for a minute. CanUEven waits a few minutes more, and says here what comes of it.', lang).replace('{0}', server));
+  return forIt(server, 'NOTHING_YET', lang);
+}
 function sayWhyNot(name, plain, met, raw) {
-  const said = causesSaid.get(name) ?? new Set(), cause = met ? `${met.kind} ${met.server} ${met.code}` : plain.message;
-  causesSaid.set(name, said);
-  if (said.has(cause)) return;
-  said.add(cause);
+  if (saidBefore(name, met ? [met.kind, met.server, met.from, met.code, met.lookUp].join(' ') : plain.message)) return;
   // the library's own words ("fetch failed") say nothing to a person: they go to this window only
   if (!met && raw) console.log(`The speech model download failed: ${raw}`);
   const lang = startLanguage();
   console.log('\n' + say('Speech-to-text: NOT READY. {0}', lang).replace('{0}', () => wordsIn(lang, SCREEN_ZH, SCREEN_FORMS)(plain.message)));
-  if (met) console.log(`  ${say('For IT or a helper: server {0}, code {1}, Node.js {2}', lang).replace('{0}', met.server).replace('{1}', met.code).replace('{2}', process.versions.node)}`);
+  if (met) forIt(met.from ? `${met.from} > ${met.server}` : met.server, met.code, lang);
 }
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {

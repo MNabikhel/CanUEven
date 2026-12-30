@@ -4,6 +4,8 @@
 // the certificate are Node.js's own. A name that is not in it goes nowhere: nothing leaves this computer.
 // NETWORK_FILE: the same in a file, read anew at each connection, for a network that changes.
 // SYSTEM_CA: a file with the certificates "the operating system trusts"; "none": a Node.js that cannot say which.
+// SYSTEM_CA_MS: reading them takes this long, and holds whoever asks, as on a company's Mac.
+// SOONER: waits of a minute and more are this many times shorter, and the clock runs as much faster.
 import fs from 'node:fs';
 import net from 'node:net';
 import tls from 'node:tls';
@@ -18,6 +20,13 @@ net.Socket.prototype.connect = function (...args) {
   process.nextTick(() => this.destroy(Object.assign(new Error(`${place} ${options.host}`), { code: place })));
   return this;
 };
+const hold = () => { if (process.env.SYSTEM_CA_MS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.SYSTEM_CA_MS)); return true; };
 const system = process.env.SYSTEM_CA, real = tls.getCACertificates;
 if (system === 'none') delete tls.getCACertificates;
-else if (system) tls.getCACertificates = (kind = 'default') => (kind === 'system' ? [fs.readFileSync(system, 'utf8')] : real ? real(kind) : [...tls.rootCertificates]);
+else if (system) tls.getCACertificates = (kind = 'default') => (kind === 'system' ? hold() && [fs.readFileSync(system, 'utf8')] : real ? real(kind) : [...tls.rootCertificates]);
+const sooner = Number(process.env.SOONER);
+if (sooner) {
+  const clock = Date.now, from = clock(), later = globalThis.setTimeout, soon = (fn, ms, ...more) => later(fn, ms >= 60000 ? ms / sooner : ms, ...more);
+  for (const key of Object.getOwnPropertySymbols(later)) soon[key] = later[key];
+  globalThis.setTimeout = soon; Date.now = () => from + (clock() - from) * sooner;
+}

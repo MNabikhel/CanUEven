@@ -12,8 +12,11 @@ tell why. If you have 0.7.0 or 0.7.1, you need not scan the code again.
 - **The start window says exactly why the speech model did not arrive,** and Home says it too. Before, both said that
   huggingface.co could not be reached, whatever the reason was. Now they tell apart: no network at all, huggingface.co not
   reached, the server it hands the file on to not reached (with its name, so that IT can allow it), a certificate
-  that is not known, a refusal, and a web page in place of the file. Under it, the start window has one short line for IT or
-  for somebody who helps you, with the name of the server and a code. The same reason is not said twice.
+  that is not known, a refusal, a proxy that says no or cannot get there, and a web page in place of the file. Under it, the start window has one short line for IT or
+  for somebody who helps you, with the name of the server and a code. The same reason is not said twice. When nothing
+  arrives for a minute, it says that too.
+- **It is tried again by itself,** also when no page of CanUEven is open: after five minutes, then less and less often, at
+  least once an hour. A network that said no is not asked again.
 - **The speech model can arrive in networks that check encrypted connections.** Such a company signs them with a
   certificate of its own, which your browser knows and CanUEven did not. For the two speech models, and nothing else,
   CanUEven now also trusts the certificates your computer trusts. They are always checked, and a network that says no

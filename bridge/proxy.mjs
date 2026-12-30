@@ -161,21 +161,27 @@ function tunnel(proxy, host, port, signal, ca) {
       if (error) { req?.destroy(); socket?.destroy(); fail(error); } else done(value);
     };
     const stop = () => end(signal.reason);
-    const quiet = setTimeout(() => end(failed('PROXY_UNREACHABLE', 'dead')), CONNECT_MS);
+    // how far it came, for who wants to say it exactly (speech-get.mjs): "none", "asked" (the proxy was reached and has
+    // not answered) or "connected" (it said yes). A code and a number only: the error itself names the proxy.
+    let at = 'none';
+    const dead = (code, why) => Object.assign(failed(code, 'dead'), { proxyDid: { at, code: /^[A-Z][A-Z0-9_]+$/.test(why) ? why : 'CONNECTION_LOST' } });
+    const quiet = setTimeout(() => end(dead('PROXY_UNREACHABLE', 'ETIMEDOUT')), CONNECT_MS);
     if (signal?.aborted) return stop();
     signal?.addEventListener('abort', stop);
     try {
       req = (proxy.tls ? https : http).request({ host: proxy.host, port: proxy.port, method: 'CONNECT', path: to, agent: false, headers: { Host: to, ...(proxy.auth ? { 'Proxy-Authorization': proxy.auth } : {}) },
         // an https proxy's certificate is checked against the proxy's own name, not the one in the Host line
         ...(proxy.tls ? { servername: net.isIP(proxy.host) ? '' : proxy.host, ...(ca ? { ca } : {}) } : {}) });
-    } catch { return end(failed('PROXY_UNREACHABLE', 'dead')); }
-    req.on('error', () => end(failed('PROXY_UNREACHABLE', 'dead')));       // the error itself names the proxy
+    } catch (e) { return end(dead('PROXY_UNREACHABLE', e.code)); }
+    req.on('error', (e) => end(dead('PROXY_UNREACHABLE', e.code)));
+    req.on('socket', (s) => s.once(proxy.tls ? 'secureConnect' : 'connect', () => { at = 'asked'; }));
     req.on('connect', (res, raw) => {
       socket = raw;
-      raw.on('error', () => end(failed('ECONNRESET', 'dead')));
-      if (res.statusCode !== 200) return end(failed('PROXY_REFUSED', 'refused'));
+      raw.on('error', (e) => end(dead('ECONNRESET', e.code)));
+      if (res.statusCode !== 200) return end(Object.assign(failed('PROXY_REFUSED', 'refused'), { proxyStatus: res.statusCode }));
+      at = 'connected';
       const secure = tls.connect({ socket: raw, servername: /^[\d.]+$|:/.test(host) ? undefined : host, host, ...(ca ? { ca } : {}) }, () => end(null, secure));
-      secure.on('error', (e) => end(failed(e.code || 'ERR_TLS', /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(e.code ?? '') ? undefined : 'dead')));
+      secure.on('error', (e) => end(/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(e.code ?? '') ? failed(e.code) : dead(e.code || 'ERR_TLS', e.code)));
     });
     req.end();
     return undefined;
