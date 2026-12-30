@@ -397,6 +397,14 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         jobs.delete(part.tool.id);                                           // it had asked what the app should do: it is told here, once
         return keep(newLine({ said: text, text: script(language, here(part.text).text), ...(part.tool.none ? { choose: chooseAi([], language), needsAi: true } : {}) }));
       }
+      // "make me a push-up counter": the glasses ask with a tap whether an app is meant. Here one that needs no AI is made at
+      // once, as with a cloud service, and for another the question has its button
+      if (part.tool?.kind === 'builder' && part.tool.do === 'offer' && !part.tool.to && !part.parts?.length) {
+        const { of, wish } = part.tool, c = of ? checked('apps.change', { app: of, change: wish }) : checked('apps.build', { wish });
+        const now_ = c && !of && await quiet(() => ACTIONS[c.id].free({ ...hands, language, state, at }, c.values), null);
+        if (now_) return add({ said: text, text: pick(language, now_), show: { place: now_.place } });
+        if (c) return add({ said: text, text: script(language, part.text), choose: [{ label: pick(language, ACTIONS[c.id].label), do: { action: c.id, values: c.values } }] });
+      }
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
       // what the rules wrote for the phone or the glasses is read here, at the computer: the screen it names opens
