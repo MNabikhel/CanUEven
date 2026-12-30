@@ -8,7 +8,7 @@ import { PLACES } from '../panel/chat-places.js';
 import { MARKS } from '../panel/chat-page.js';
 
 // controls that need no entry, each with why
-const SKIP = {};
+const SKIP = { '#hearing-why': 'only leads down to the reason on the same screen; there is nothing to set or to press for' };
 
 const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
 const attr = (tag, name) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
