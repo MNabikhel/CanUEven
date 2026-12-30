@@ -213,7 +213,7 @@ const lines = (b, words) => b.log.match(new RegExp(words, 'g'))?.length ?? 0;
 test('the start window says why it did not arrive, once for each cause, and when it is here', { skip }, async () => {
   const b = await bridge({ [HUB]: ports.signed, [CDN]: 'ENOTFOUND' }, { SYSTEM_CA: company.file });
   await b.until(/For IT or a helper/);
-  const why = 'huggingface.co answered, but it hands the file on to us.aws.cdn.hf.co, and that server could not be reached. The internet works here, so a company network or a security program probably blocks that server: ask IT to allow us.aws.cdn.hf.co as well.';
+  const why = 'huggingface.co answered, but it hands the file on to us.aws.cdn.hf.co, and that server could not be reached. The internet works here, so a company network or a security program probably blocks that server: ask IT to allow *.hf.co as well.';
   assert.ok(b.log.includes(why), b.log); assert.ok((await b.home()).error.includes(why));
   assert.ok(b.log.includes(`For IT or a helper: server us.aws.cdn.hf.co, code ENOTFOUND, Node.js ${process.versions.node}\n`), b.log);
   assert.doesNotMatch(b.log, /Signature|secret|fetch failed/);
@@ -259,7 +259,7 @@ test('where Node.js itself goes through the proxy, the certificates change nothi
 test('the window speaks Chinese on a computer in Chinese', { skip: skip || (process.platform !== 'linux' && 'the language of the computer can only be set for a check on Linux') }, async () => {
   const b = await bridge({ [HUB]: ports.signed, [CDN]: 'ENOTFOUND' }, { SYSTEM_CA: company.file, LC_ALL: 'zh_CN.UTF-8' });
   await b.until(/给 IT 或帮忙的人看：服务器 us\.aws\.cdn\.hf\.co，代码 ENOTFOUND/);
-  assert.match(b.log, /语音识别：还不能用。语音识别模型（约 77 MB）.*请让 IT 部门也允许访问 us\.aws\.cdn\.hf\.co/);
+  assert.match(b.log, /语音识别：还不能用。语音识别模型（约 77 MB）.*请让 IT 部门也允许访问 \*\.hf\.co/);
 });
 
 test('a refusal by the second server is final and named', { skip }, async () => {

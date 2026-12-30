@@ -206,8 +206,8 @@ is allowed.
   parts from the npm registry, and the speech model. No other program is fetched or
   started unless you ask for it in the app.
 - **Where the downloads come from**, for IT: the npm registry (the app's parts),
-  huggingface.co (the speech model; it hands the large files on to another server, on December 29, 2026 to
-  `us.aws.cdn.hf.co`, and both have to be allowed) and nodejs.org (only if the computer has no
+  huggingface.co (the speech model; it hands the large files on to other servers under `hf.co`, on December 29, 2026 to
+  `us.aws.cdn.hf.co` and an hour later to `us.gcp.cdn.hf.co`, so `*.hf.co` has to be allowed as well) and nodejs.org (only if the computer has no
   Node.js). Only when you ask for them in the app: GitHub (the window of its own, and
   updates), LM Studio's own catalogue (a first model) and the npm registry again
   (Microsoft's Work IQ program, if you switch Work IQ on, and GitHub's program for Copilot, about 110 MB, if you

@@ -303,7 +303,8 @@ const AGAIN = 'CanUEven tries again in a few minutes or when you ask a spoken qu
 const NEVER = 'CanUEven never goes on without this check.';
 /** What stopped the download, and what to do next. met: from speech-get.mjs. at: the server to name. */
 function connectionProblem(met, { at, proxy, button, offline }) {
-  const { kind, code, handed, from } = met, ask = `On a company computer, ask IT whether ${at} is allowed.`;
+  // the large files come from more than one server under hf.co (two were seen within an hour), so one name would not do for long
+  const { kind, code, handed, from } = met, allow = at.endsWith('.hf.co') ? '*.hf.co' : at, ask = `On a company computer, ask IT whether ${allow} is allowed.`;
   // sent on to a server that is not one of Hugging Face's: the one to allow is the one that sent it there
   if (from) return [`${from} sent the download on to ${at}, a server that CanUEven does not know, and the file did not come from there`, 'Probably this network put its own sign-in page or block page there. '
     + (isRefusal('', met.proxyKind) || kind === 'refused' ? `On a company computer, ask IT whether ${from} is allowed. ${onceAllowed(button)}`
@@ -320,7 +321,7 @@ function connectionProblem(met, { at, proxy, button, offline }) {
   if (offline && !handed) return ['this computer is not connected to any network', `Connect to the internet, and ${AGAIN}`];
   const reason = handed ? `huggingface.co answered, but it hands the file on to ${at}, and that server could not be reached` : 'huggingface.co could not be reached from this computer';
   if (proxy) return [reason, `${PROXY} On a company computer, ask IT whether this computer may reach ${at} without the proxy. ${AGAIN}`];
-  if (handed) return [reason, `The internet works here, so a company network or a security program probably blocks that server: ask IT to allow ${at} as well. ${AGAIN}`];
+  if (handed) return [reason, `The internet works here, so a company network or a security program probably blocks that server: ask IT to allow ${allow} as well. ${AGAIN}`];
   // these say nothing about whether there is any internet; with the others somebody did answer, and hung up
   return [reason, /^(?:ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN|ETIMEDOUT|UND_ERR_(?:CONNECT|HEADERS)_TIMEOUT)$/.test(code)
     ? `Open any website in your browser. If none opens, connect to the internet. If others open, this network probably blocks huggingface.co: on a company computer, ask IT to allow it. ${AGAIN}`
