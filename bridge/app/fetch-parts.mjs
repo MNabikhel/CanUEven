@@ -45,7 +45,7 @@ const SIGN_IN = ['What arrived was not the app parts, so it was not used. A hote
 const REASONS = {
   EINTEGRITY: SIGN_IN,
   ENOSPC: FULL, EDQUOT: FULL, ENOTFOUND: OFFLINE, EAI_AGAIN: OFFLINE,
-  ECONNREFUSED: NOT_REACHED, ECONNRESET: NOT_REACHED, ETIMEDOUT: NOT_REACHED, ERR_SOCKET_TIMEOUT: NOT_REACHED, ENETUNREACH: NOT_REACHED, EHOSTUNREACH: NOT_REACHED,
+  ECONNREFUSED: NOT_REACHED, ECONNRESET: NOT_REACHED, ETIMEDOUT: NOT_REACHED, EIDLETIMEOUT: NOT_REACHED, ERR_SOCKET_TIMEOUT: NOT_REACHED, ENETUNREACH: NOT_REACHED, EHOSTUNREACH: NOT_REACHED,
   E401: REFUSED, E403: REFUSED, E407: REFUSED, E451: REFUSED, EACCES: NOT_SAVED, EROFS: NOT_SAVED, EPERM: HELD, EBUSY: HELD,
 };
 /** npm's short code for a failure, as two sentences: what happened, and what to do. */
@@ -55,12 +55,14 @@ export function reason(code) {
 }
 /** The code in what npm printed. A full disk is only a warning to npm, and without internet npm
  *  can stop without naming a code: its own record of the run has it. Nothing else of npm's text
- *  is ever shown, because it holds names of folders. */
+ *  is ever shown, because it holds names of folders. FETCH_ERROR is npm's code for two things: no answer in
+ *  time, and an answer that is a web page. Only its text says which. */
 export function codeFrom(text) {
   if (/\bENOSPC\b/.test(text)) return 'ENOSPC';
   const named = (t, form) => [...t.matchAll(form)].at(-1)?.[1] ?? '';
-  return named(text, /^npm (?:error|ERR!) code ([A-Z][A-Z0-9_]{2,40})\s*$/gm)
-    || named(read(text.match(/log of this run can be found in: (.+?)\s*$/m)?.[1] ?? ''), /\bfailed with ([A-Z][A-Z0-9_]{2,40})\b/g);
+  const code = named(text, /^npm (?:error|ERR!) code ([A-Z][A-Z0-9_]{2,40})\s*$/gm);
+  if (code === 'FETCH_ERROR') return /network timeout at|Response timeout while/.test(text) ? 'ETIMEDOUT' : text.includes('invalid json response body') ? 'EINTEGRITY' : code;
+  return code || named(read(text.match(/log of this run can be found in: (.+?)\s*$/m)?.[1] ?? ''), /\bfailed with ([A-Z][A-Z0-9_]{2,40})\b/g);
 }
 
 /** A folder of CanUEven's own. When it cannot be made, the place is to blame: Windows says EPERM
@@ -175,12 +177,14 @@ export function endAll(child, platform = process.platform, run = spawnSync) {
   if (platform === 'win32' && child.pid) run('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
   child.kill('SIGKILL');                                                  // outright: a busy npm does not hear the polite way
 }
-// npm tries again only so often and so soon: enough for a line that drops, and a refusal ends in seconds
-const patient = (retries) => [`--fetch-retries=${retries}`, '--fetch-retry-mintimeout=1000', '--fetch-retry-maxtimeout=8000', '--no-update-notifier'];
+// npm tries again only so often and so soon: enough for a line that drops, and a refusal ends in seconds.
+// The time limit counts silence, not the whole download; npm's own is five minutes.
+const patient = (retries) => [`--fetch-retries=${retries}`, '--fetch-timeout=120000', '--fetch-retry-mintimeout=1000', '--fetch-retry-maxtimeout=8000', '--no-update-notifier'];
 /** More connections than there are parts (86 in the list, at most 60 fetched on one computer; a check
  *  counts them). With fewer, npm (seen with 10.9) never ends when a proxy refuses: the downloads that
  *  wait for a connection are tried without end, thousands a second. */
 export const AT_ONCE = '--maxsockets=100';
+const QUIET_MS = 60000;                                                   // nothing new for so long: the line with the MB says so
 const TRY_MS = 120000;                                                    // one small part that takes longer is not coming
 function startNpm(args, place, env) {
   return windows ? spawn(`npm ${args.join(' ')}`, { cwd: place, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -192,9 +196,28 @@ function whenDone(child) {
   const end = new Promise((r) => { child.once('error', (e) => r(e.code)); child.once('close', (code) => r(code === 0 ? '' : '?')); });
   return { end, text: () => text };
 }
+/** In a terminal: one line that says how much has arrived, until the answer is called, which wipes it.
+ *  had: bytes that were in the folder before, and so are not counted. */
+function showCount(place, had) {
+  if (!process.stdout.isTTY) return () => {};
+  let ended = false, most = 0, rose = Date.now(), blank = 40;             // blank: how much of the line there is to wipe
+  (async () => {
+    // npm's copies of downloads count too, when they are kept in this folder (the start files see to that)
+    const cache = /[\\/]\.local[\\/]npm-cache$/.test(process.env.npm_config_cache ?? '') ? process.env.npm_config_cache : path.join(place, 'none'), before = await sizeOf(cache);
+    while (!ended) {
+      const here = await sizeOf(place) - had + await sizeOf(cache) - before;
+      if (here > most) { most = here; rose = Date.now(); }
+      const quiet = Date.now() - rose > QUIET_MS, line = words(quiet ? '{0} MB so far, nothing has arrived for a minute, still trying' : '{0} MB so far');
+      if (!ended) process.stdout.write(`${!quiet && blank > 40 ? `\r${' '.repeat(blank)}` : ''}\r${words(LINE)}${line.replace('{0}', Math.round(most / 1e6))} `);
+      blank = quiet ? 79 : 40;
+      await sleep(2500);
+    }
+  })();
+  return () => { ended = true; process.stdout.write(`\r${' '.repeat(blank)}\r`); };
+}
 /** Before all the parts, one small one of them is asked for. When the network says no, that is
  *  known after a few requests, and not after one for every part. Answers like runNpm. */
-async function tryOne(place) {
+async function tryOne(place, had) {
   let spec = '';
   try {
     const list = Object.entries(JSON.parse(read(path.join(place, 'package-lock.json'))).packages);
@@ -203,36 +226,26 @@ async function tryOne(place) {
   } catch { /* no list: npm says what it makes of that */ }
   if (!/^(@[\w.-]+\/)?[\w.-]+@\d[\w.+-]*$/.test(spec)) return '';
   npm = startNpm(['pack', spec, '--dry-run', '--prefer-online', AT_ONCE, ...patient(3)], place, { ...process.env });
-  const run = whenDone(npm);
+  const run = whenDone(npm), wipe = showCount(place, had);
   let slow = false;
   const limit = setTimeout(() => { slow = true; endAll(npm); }, TRY_MS);
   const failed = await run.end;
   clearTimeout(limit);
+  wipe();
   npm = null;
   return slow ? 'ETIMEDOUT' : failed && (codeFrom(run.text()) || failed);
 }
-/** Runs npm in that folder. Answers with '' when all went well, else with a code ('?' for none).
- *  had: bytes that were in the folder before, and so are not counted as fetched. */
+/** Runs npm in that folder. Answers with '' when all went well, else with a code ('?' for none). */
 async function runNpm(place, window, had = 0) {
   const args = ['install', '--no-audit', '--no-fund', ...(window ? [] : ['--omit=dev']), AT_ONCE, ...patient(5)];
   const env = { ...process.env };
   // Linux: without 270 MB for graphics cards, which are not used and come from yet another site
   if (process.platform === 'linux') env.ONNXRUNTIME_NODE_INSTALL ??= 'skip';
   npm = startNpm(args, place, env);
-  let ended = false, most = 0;
-  const run = whenDone(npm), end = run.end.finally(() => { ended = true; });
-  if (process.stdout.isTTY) (async () => {
-    // npm's copies of downloads count too, when they are kept in this folder (the start files see to that)
-    const cache = /[\\/]\.local[\\/]npm-cache$/.test(env.npm_config_cache ?? '') ? env.npm_config_cache : path.join(place, 'none'), before = await sizeOf(cache);
-    while (!ended) {
-      most = Math.max(most, await sizeOf(place) - had + await sizeOf(cache) - before);
-      if (!ended) process.stdout.write(`\r${LINE}${Math.round(most / 1e6)} MB so far `);
-      await Promise.race([sleep(2500), end]);
-    }
-  })();
-  const failed = await end;
+  const run = whenDone(npm), wipe = showCount(place, had);
+  const failed = await run.end;
+  wipe();
   npm = null;
-  if (process.stdout.isTTY) process.stdout.write(`\r${' '.repeat(40)}\r`);
   const code = codeFrom(run.text());
   return failed || code === 'ENOSPC' ? code || failed : '';               // with a full disk npm can say that all went well
 }
@@ -312,7 +325,7 @@ async function fetchParts(base, window, meanwhile = () => false) {
   try {
     await prepare();
     const had = whole(modules) ? useAgain(modules, fresh, path.join(local, 'parts.json')) : 0;
-    let failed = await tryOne(place);
+    let failed = await tryOne(place, had);
     if (failed) return failed;
     failed = await runNpm(place, window, had);
     // With what was here, npm can stumble where an empty folder works: then once more from nothing.

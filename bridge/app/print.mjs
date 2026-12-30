@@ -5,6 +5,7 @@
 // small helper process (this same file) does the printing: the app writes to its input,
 // which does not wait. Not a worker thread: with one, the app hung when it was closed while held.
 import fs from 'node:fs';
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { say } from './say.mjs';
@@ -93,12 +94,22 @@ if (process.argv[2] === HELPER && process.send) {
 }
 
 // ---- the text ---------------------------------------------------------------------------
+/** How to start it tomorrow: whoever began with a typed command never saw the folder. On a Mac and on Linux the home
+ *  folder is "~". The folder is put in last, so nothing in its name is taken for a word or a sign of ours. */
+export function nextTime(folder, { platform = process.platform, home = os.homedir(), lang } = {}) {
+  const mine = `${home.replace(/\/+$/, '')}/`, shown = platform !== 'win32' && mine !== '/' && folder.startsWith(mine) ? `~/${folder.slice(mine.length)}` : folder;
+  const file = { darwin: 'mac-start.command', win32: 'windows-start.bat' }[platform];
+  return say(file ? 'Next time: open the folder {0} and double-click {1}.' : 'Next time: open the folder {0} and start {1}.', lang)
+    .replace('{1}', file ?? 'linux-start.sh').replace('{0}', () => shown);
+}
+
 /** What the window says as soon as CanUEven runs. `opened`: the browser was asked to show the screen, which
  *  shows the rest (the phone's code and addresses too), so a few lines do. Otherwise everything is said here. */
-export function runningText({ opened, screen, ways = [], localOnly, workIq, coming, lang }) {
+export function runningText({ opened, screen, ways = [], localOnly, workIq, coming, folder, lang }) {
+  const next = folder ? [nextTime(folder, { lang })] : [];
   // said in one breath with "running": the window must not look finished while a part is still on its way
   const still = coming ? [say('One part is still coming: the speech model (about {0} MB). You can already set up the rest.', lang).replace('{0}', coming)] : [];
-  if (opened) return ['', say('CanUEven is running. Its screen opens in your web browser.', lang), ...still, say('Leave this window open: closing it stops CanUEven.', lang),
+  if (opened) return ['', say('CanUEven is running. Its screen opens in your web browser.', lang), ...still, say('Leave this window open: closing it stops CanUEven.', lang), ...next,
     say('No screen? Copy this address into a browser on this computer:', lang), `  ${screen}`,
     say('Keep that address to yourself: it holds the key to CanUEven.', lang), ''].join('\n');
   return ['', 'CanUEven is running.', ...still, '',
@@ -106,7 +117,7 @@ export function runningText({ opened, screen, ways = [], localOnly, workIq, comi
     '                  (on this computer only; it shows the QR code for the phone and the settings)',
     ...ways.map((w, i) => `  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`),
     ...(ways.length ? [] : [localOnly ? '  For the phone:  none. CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it.'
-      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this computer'])].join('\n');
+      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this computer']), ...(next.length ? ['', ...next] : [])].join('\n');
 }
 
 /** Said before Windows asks, on the first start only: a person who did not expect that window presses Cancel, and

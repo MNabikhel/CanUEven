@@ -1188,7 +1188,7 @@ test('a request to show the screen that a stopped second start left behind is cl
   } finally { b2.kill(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
-test('started again just after a new version was installed: it says to close the running copy only when that is still the old version', async () => {
+test('started again after a new version was installed, by an update or by unpacking the ZIP over it: it says to close the running copy only when that is still the old version', async () => {
   const run = async (more) => {
     const c = spawn(process.execPath, [serverFile], { env: {
       ...cleanEnv, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`,
@@ -1199,21 +1199,31 @@ test('started again just after a new version was installed: it says to close the
     return { code: await new Promise((resolve) => c.on('close', resolve)), out };
   };
   // the start file was opened twice at once: the other start runs the new version already
-  const same = await run({ PORT: String(port) });
-  assert.equal(same.code, 0, same.out);
-  assert.match(same.out, /CanUEven is already running/);
-  assert.doesNotMatch(same.out, /still the old one/);
+  for (const CANUEVEN_UPDATED of ['1', '']) {
+    const same = await run({ PORT: String(port), CANUEVEN_UPDATED });
+    assert.equal(same.code, 0, same.out);
+    assert.match(same.out, /CanUEven is already running/);
+    assert.doesNotMatch(same.out, /still the old one/);
+  }
 
   // a stand-in for the version before: it takes the note, and says its version
-  const old = http.createServer((req, res) => res.end(req.url === `/k/${KEY}/update` ? '{"version":"0.0.1"}' : ''));
+  let answer = '{"version":"0.0.1"}';
+  const old = http.createServer((req, res) => res.end(req.url === `/k/${KEY}/update` ? answer : ''));
   await new Promise((r) => old.listen(0, '127.0.0.1', r));
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-old-copy-')), note = path.join(folder, '.local', `started-again-${old.address().port}`);
   const takes = setInterval(() => fs.rmSync(note, { force: true }), 100);
   try {
-    const { code, out } = await run({ PORT: String(old.address().port), DATA_DIR: folder });
-    assert.equal(code, 1, out);
-    assert.match(out, /The new version is installed, but the copy that is running is still the old one\. Close CanUEven \(its start window too\), then start it again\./);
-    assert.doesNotMatch(out, /To see its screen/);
+    for (const CANUEVEN_UPDATED of ['1', '']) {
+      const { code, out } = await run({ PORT: String(old.address().port), DATA_DIR: folder, CANUEVEN_UPDATED });
+      assert.equal(code, 1, out);
+      assert.match(out, /The new version is installed, but the copy that is running is still the old one\. Close CanUEven \(its start window too\), then start it again\./);
+      assert.doesNotMatch(out, /To see its screen/);
+    }
+    // no version in the answer, and no update at this start: nothing is known, so nothing is claimed
+    answer = '';
+    const { code, out } = await run({ PORT: String(old.address().port), DATA_DIR: folder, CANUEVEN_UPDATED: '' });
+    assert.equal(code, 0, out);
+    assert.match(out, /CanUEven is already running/);
   } finally {
     clearInterval(takes);
     await new Promise((r) => { old.close(r); old.closeAllConnections(); });
