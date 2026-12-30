@@ -1,6 +1,6 @@
 // "take it off" takes back only minutes just added to the timer that is meant; and reminders typed in the computer's
 // chat: "Do this" removes what the card names, and a page that runs none offers nothing of another day.
-import test, { after, before } from 'node:test';
+import test, { after, before, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { together } from './fixtures/together.mjs';
 import { fakePage } from './fixtures/dom.mjs';
@@ -9,18 +9,29 @@ import { makeConfirm } from '../panel/chat-page.js';
 import { makeTools } from '../glasses/index.js';
 
 const nap = (ms) => new Promise((r) => { setTimeout(r, ms); });
-let g, page, body, was, real;
+let g, page, body, was, real, open = 0;                                   // open: requests to the computer that are not answered to the end
+/** Until everything asked of the computer is answered, and the page has drawn it. */
+async function quiet() { for (let still = 0, i = 0; still < 3; i++) { assert.ok(i < 6000, 'the computer answers'); await nap(5); still = open ? 0 : still + 1; } }
+let clock, later = 0;                                                      // later: so many ms the clock of this page is ahead
+let ahead = 0;                                                             // so many ms the clock of the glasses is ahead: moved on where a person would wait
 before(async () => {
   g = await together();
   was = { document: globalThis.document, fetch: globalThis.fetch }; real = was.fetch; page = fakePage(); body = page.createElement('body');
   Object.assign(page, { body, head: page.createElement('head'), querySelector: (s) => body.querySelector(s), addEventListener() {}, removeEventListener() {} });
   globalThis.document = page;
-  globalThis.fetch = (route, init = {}) => real(new URL(route, `${g.base}/k/${g.key}/`), { ...init, headers: { ...init.headers, Origin: g.base } });
+  globalThis.fetch = async (route, init = {}) => {
+    open++;
+    try {
+      const res = await real(new URL(route, `${g.base}/k/${g.key}/`), { ...init, headers: { ...init.headers, Origin: g.base } }), over = () => { open--; };
+      res.clone().arrayBuffer().then(over, over); return res;
+    } catch (e) { open--; throw e; }
+  };
+  const now = Date.now.bind(Date); clock = mock.method(Date, 'now', () => now() + later);
 });
-after(async () => { Object.assign(globalThis, was); await g.close(); });
+after(async () => { clock.mock.restore(); Object.assign(globalThis, was); await g.close(); });
 
 const post = (name, b) => g.call(name, b ?? {});
-const glasses = () => makeTools({ draw() {}, get: async () => ({}), post: (name, b) => g.call(`do/${name}`, b ?? {}), ask: async () => ({}) });
+const glasses = () => makeTools({ now: () => Date.now() + ahead, draw() {}, get: async () => ({}), post: (name, b) => g.call(`do/${name}`, b ?? {}), ask: async () => ({}) });
 async function spoken(tools, ...said) {
   let got;
   for (const text of said) {
@@ -28,7 +39,7 @@ async function spoken(tools, ...said) {
     got = await g.call('ask-text', { text }, { 'X-Tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') });
     for (const x of got.also ?? []) tools.behind(structuredClone(x.tool));
     if (got.tool) tools.take(structuredClone(got.tool));
-    await nap(1100);                                                       // a tool that has just opened takes no touch at once
+    ahead += 1100; await nap(20);                                          // a tool that has just opened takes no touch at once
   }
   return got;
 }
@@ -70,11 +81,11 @@ function window_(tools, lang = 'en') {
   return {
     chat, shown,
     async say(text) {
-      await nap(50);
+      await quiet();
       const before = (await lines()).at(-1)?.id, field = host.querySelector('input');
       field.value = text; field.say('input'); field.say('keydown', { key: 'Enter' });
       for (let i = 0; i < 1000; i++) {
-        if ((await lines()).at(-1)?.id !== before) { await nap(150); return shown(); }
+        if ((await lines()).at(-1)?.id !== before) { await quiet(); return shown(); }
         await nap(10);
       }
       return assert.fail(`no answer to ${text}`);
@@ -83,7 +94,7 @@ function window_(tools, lang = 'en') {
       const b = [...host.querySelectorAll('button')].find((x) => x.textContent === label);
       assert.ok(b, `no button ${label}: ${shown()}`);
       b.say('click');
-      await nap(600);
+      await quiet(); later += 600;                                       // an Enter right after a button is taken for a second press of it
       return shown();
     },
   };
@@ -93,8 +104,8 @@ async function withOneForLater(tools) {
   await g.call('reset', {});
   await g.call('pc/kept-switch', { on: true });                        // reminders for another day are notes
   await spoken(tools, 'remind me on Friday at 9am to pay rent');
-  await nap(1600);
-  tools.tap(); await nap(500); tools.close?.();
+  ahead += 1600; await nap(20);
+  tools.tap(); await quiet(); tools.close?.();
 }
 
 test('"cancel all reminders" typed, then "Do this": the one that runs on the page goes too, and its question closes', async () => {

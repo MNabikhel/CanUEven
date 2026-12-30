@@ -1,11 +1,11 @@
-# Known faults of version 0.7.2
+# Known faults of version 0.7.3
 
 These are things we know go wrong. They were found by trying sentences on the app's own code and on the
 screens of the glasses as the code draws them (a few on the computer's page in a web browser), with a
 stand-in for the AI and made-up data. A "stand-in" is a small program that answers in place of the real
 thing. No real glasses were used. Only what is said below about sentences in your own words comes from a
 real AI, one small model; what others do is not known. The list was made for version 0.6.0 and gone through
-again for 0.7.0. For 0.7.1 and 0.7.2 only what those versions changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
+again for 0.7.0. For 0.7.1, 0.7.2 and 0.7.3 only what those versions changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
 
 **What helps most:** look at the screen after you ask for a change. Where "undo" does not bring something
 back, say or type the change again.
@@ -26,6 +26,12 @@ back, say or type the change again.
 
 ## The screen says something that is not so
 
+- With two phones connected, "forget everything" said on one of them leaves the last answer on the other one's glasses for up to
+  half a minute. Deleted on the computer, it goes from both at once.
+- On a slow connection, the sentence that confirms "forget everything" can be missing: the first screen comes instead. It was
+  forgotten all the same.
+- A timer or a list that you ask for in the same moment in which Work IQ is switched off or "This conversation" is deleted on
+  the computer is not set, and nothing says so.
 - The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
   chose ChatGPT or Claude. What you ask in that time goes to that company.
 - After you set a timer, "That is not what I said" takes the timer away but does not say so.

@@ -311,8 +311,10 @@ test('the longest words in all three languages stay on the drawn screen and in n
     const has = { calendar: [event(x, at('11', '10:59'), 30, x)], todos: [1, 2, 3].map((n) => todo(`${x} ${n}`, '2025-12-28')), notes: [1, 2, 3].map((n) => note(`${many[l]} ${n}`, ms('2025-12-28T12:00Z'))), papers: [{ name: x, page: 128, text: many[l] }] };
     for (const [text, h] of [[q[0], has], [q[1], has], [q[2], has], [q[0], { calendar: has.calendar }], [q[1], { calendar: has.calendar }], [q[0], { calendar: [event(x, at('28', '14:00'))] }], [q[1], { ...has, calendar: new Error('no'), todos: 'hidden' }], [q[2], { calendar: new Error('no'), todos: new Error('no'), notes: 'hidden' }], [q[0], {}]]) {
       const { tool } = await ask(text, h), w = worn({ ...tool, lang });
-      for (let i = 0; i < 60; i++, w.it.down()) {
-        const { shapes, bottom, words: say } = w.it.picture(), flat = shapes.map((s) => [s, edges(s)]); assert.ok(bottom && widthOf(bottom) <= LINE_WIDTH, bottom);
+      for (let i = 0, last = '', again = 0; i < 60; i++, w.it.down()) {
+        const { shapes, bottom, words: say } = w.it.picture(), same = JSON.stringify([shapes, bottom, say]);
+        again = same === last ? again + 1 : 0; last = same; if (again === 5) break;      // five swipes past the end, and nothing moves any more
+        const flat = shapes.map((s) => [s, edges(s)]); assert.ok(bottom && widthOf(bottom) <= LINE_WIDTH, bottom);
         for (const [s, [a, b, c, d]] of flat) { assert.ok(a >= 11 && c <= 561 && b >= 0 && d <= 250, `${JSON.stringify(s)}: ${[a, b, c, d].map(Math.round)}`); if (s.text) assert.ok([60, 36, 24, 20].includes(s.size)); }
         for (const [n, [s, p]] of flat.entries()) for (const [z, r] of flat.slice(n + 1)) if (s.text && z.text) assert.ok(p[2] <= r[0] || r[2] <= p[0] || p[3] <= r[1] || r[3] <= p[1], `one over the other: ${s.text} / ${z.text}`);
         assert.ok(say.split('\n').length <= LINES, say); for (const line of say.split('\n')) assert.ok(widthOf(line) <= LINE_WIDTH + 14, `${widthOf(line)}: ${line}`);

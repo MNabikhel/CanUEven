@@ -1,5 +1,6 @@
 // When the model is asked, what it is asked and what is made of its reply. Ordinary questions never get that far;
 // what the model writes, in whatever shape, ends in the right step or in none.
+import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

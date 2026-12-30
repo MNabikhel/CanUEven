@@ -1,7 +1,7 @@
 // The first minutes, in a real browser: an empty folder, no AI, no glasses. From opening the page to a painted timer with
 // one press, then to an app of one's own that counts. Nothing leaves the computer meanwhile. Where no browser is (GitHub's
 // computers have none), this file says so and checks nothing.
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -29,12 +29,19 @@ async function opened(t, w, { width = 1200, height = 800, locale = 'en-GB', at =
   await page.goto(`http://localhost:${w.port}/k/${KEY}/panel${at}`);
   return page;
 }
+/** The page gets this answer of the bridge changed. At the end of a check the bridge goes before the page: a question still on its way then
+ *  gets no answer, as in life, instead of an error that belongs to no check and fails the whole file. */
+const changed = (page, url, how) => page.route(url, async (r) => {
+  try { const got = await r.fetch(), json = await got.json(); await r.fulfill({ response: got, json: how(json) }); } catch { await r.abort().catch(() => {}); }
+});
 const words = (page) => page.locator('#lens').textContent();
 /** How much light the painted display has: a picture is there, not only its words. */
 const light = (page) => page.evaluate(() => { const c = document.querySelector('#glasses .lens canvas'); if (!c?.getClientRects().length) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 1; i < d.length; i += 4) if (d[i] > 60) n++; return n; });
 const until = async (what, is) => { for (const end = Date.now() + 15000; ;) { if (await is()) return; assert.ok(Date.now() < end, `not so: ${what}`); await new Promise((r) => setTimeout(r, 50)); } };
 const blue = (page) => page.locator('.btn.next:visible, .chat-next:visible').allTextContents();
 
+// each with a program and a page of its own, and most of the time they wait
+describe('the first minutes', { concurrency: 3 }, () => {
 test('an empty folder and no AI: one press paints a running timer, the next makes an app that counts', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w);
   const sentence = page.locator('#home-sentences button');
@@ -129,6 +136,10 @@ test('on Apps the field is there without an AI: a simple app is made, and anothe
 /** Is it on the screen, above the line at the foot? */
 const seen = (page, selector) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(), foot = document.querySelector('#chat').getBoundingClientRect().top; return r.height > 0 && r.top >= 0 && r.bottom <= foot + 1; }, selector);
 const type = async (page, text) => { const line = page.locator('#chat').locator('textarea, input').first(); await line.fill(text); await line.press('Enter'); };
+/** Sums on the line at the foot, each once the one before is answered: an Enter meanwhile would stop that one. */
+const sums = async (page, ...these) => { for (const [a, b] of these) { await type(page, `${a} times ${b}`); await until(`${a} times ${b}`, async () => `${await words(page)} ${await page.locator('#chat').textContent()}`.includes(String(a * b)) && !(await page.locator('#chat').getByText('Stop', { exact: true }).count())); } };
+/** Holds back what is asked from now on. on: it was sent and waits; go: let it through. */
+const holds = async (page) => { let go, on = false; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { on = true; await held; await r.continue(); }); return { go: () => go(), on: () => on }; };
 const open_ = (page) => page.evaluate(() => document.querySelector('.screen:not([hidden])').id);
 
 test('a free question on the line at the foot stays on Home and brings the choice of an AI; a sum stands on the display', { skip: why }, async (t) => {
@@ -148,6 +159,8 @@ test('a free question on the line at the foot stays on Home and brings the choic
 test('the sentences are in view on a low window; a double click starts one timer of ten minutes; the keyboard keeps its place', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w, { width: 1366, height: 650 });
   await page.locator('#home-sentences button').first().waitFor(); await until('the foot is there', () => page.locator('#chat').isVisible());
+  // (while the page builds itself the foot is one line taller for a moment, half a second on a slow computer)
+  await until('sentence 1 in view', () => seen(page, '#home-sentences li:nth-child(1) button')); await page.waitForTimeout(700);
   for (const nth of [1, 2, 3]) assert.ok(await seen(page, `#home-sentences li:nth-child(${nth}) button`), `sentence ${nth}`);
   const box = await page.locator('#home-sentences button').first().boundingBox();
   await page.mouse.dblclick(box.x + 30, box.y + 20, { delay: 40 });
@@ -158,8 +171,9 @@ test('the sentences are in view on a low window; a double click starts one timer
 });
 
 test('from Try it, Home opens at the choice, without the note that sent one there; the same wish makes one app', { skip: why }, async (t) => {
-  const w = await watched(t, NONE), page = await opened(t, w, { at: '#try' });
+  const w = await watched(t, NONE), page = await opened(t, w, { at: '#try', height: 700 });      // lower than the others: without the way there the choice is below the foot
   await until('Try it', async () => await open_(page) === 'try'); await page.locator('#said-first button').first().waitFor();
+  await page.locator('#home[data-state="try first"]').waitFor({ state: 'attached' });      // the page has heard that no AI is chosen: until then it cannot say what is missing
   await page.evaluate(() => { document.querySelector('#q').value = 'why is the sky blue?'; document.querySelector('#ask').click(); });
   await page.locator('#try-home button').click();
   await until('the choice is in view', async () => await open_(page) === 'home' && await page.locator('#home-why').isVisible() && seen(page, '#home-why'));
@@ -211,9 +225,9 @@ test('pressed quickly, all three sentences are done; whoever goes to Settings me
   await page.evaluate(() => { for (const b of document.querySelectorAll('#home-sentences button')) b.click(); });
   for (const [what, want] of [['the timer', /^Timer\s+(?:10:00|9:5\d)/], ['the list', /milk[\s\S]*eggs/], ['the app', /Push-Ups\s+0 today/]]) await until(what, async () => (await page.evaluate(() => window.seenOnLens)).some((s) => want.test(s)));
   assert.deepEqual((await w.get('pc/own-apps', { from: 'computer' })).json.apps.filter((a) => !a.included).map((a) => a.name), ['Push-Ups']);
-  let go; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { await held; await r.continue(); });
+  const late = await holds(page);
   await page.evaluate(() => { const all = document.querySelectorAll('#home-sentences button'); all[0].click(); all[2].click(); });
-  await page.locator('#menu [data-go="settings"]').click(); go(); await page.waitForTimeout(1500); assert.equal(await open_(page), 'settings');
+  await until('on its way', late.on); await page.locator('#menu [data-go="settings"]').click(); late.go(); await page.waitForTimeout(1500); assert.equal(await open_(page), 'settings');
 });
 
 test('three sentences pressed quickly are done in that order, also when the first look at the apps comes back late', { skip: why }, async (t) => {
@@ -228,16 +242,16 @@ test('three sentences pressed quickly are done in that order, also when the firs
 
 test('forgetting the conversation: a late answer is thrown away, and a timer or an app that is open stays', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
-  const forget = async () => { for (const sum of ['12 times 12', '12 times 13']) { await type(page, sum); await page.waitForTimeout(400); } await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
-  await forget(); let go; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { await held; await r.continue(); });
-  await page.evaluate(() => document.querySelectorAll('#home-sentences button')[2].click());                       // on its way
+  const forget = async () => { await sums(page, [12, 12], [12, 13]); await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
+  await forget(); const late = await holds(page);
+  await page.evaluate(() => document.querySelectorAll('#home-sentences button')[2].click()); await until('on its way', late.on);
   await page.locator('#chat').getByText('Forget it now', { exact: true }).click(); await until('empty', async () => !/156/.test(await words(page)));
   await type(page, 'set a timer for nine minutes'); await until('the timer', async () => /Timer\s+(?:9:00|8:5\d)/.test(await words(page)));
-  go(); await page.waitForTimeout(1500); assert.match(await words(page), /Timer\s+(?:9:00|8:5\d)/, 'the old answer changes nothing');
+  late.go(); await page.waitForTimeout(1500); assert.match(await words(page), /Timer\s+(?:9:00|8:5\d)/, 'the old answer changes nothing');
   await page.unroute('**/ask-text*'); await page.locator('#home-sentences button').nth(1).click(); await until('the app', async () => /0 today/.test(await words(page)));
   const id = (await w.get('pc/own-apps', { from: 'computer' })).json.apps.find((a) => a.name === 'Push-Ups').id;
   await page.goto(`${page.url().split('#')[0]}#app-${id}`); await page.reload(); await until('its own screen', async () => /0 today/.test(await words(page)));
-  for (const sum of ['12 times 14', '12 times 15']) { await type(page, sum); await page.waitForTimeout(500); } const at = page.url();
+  await sums(page, [12, 14], [12, 15]); const at = page.url();
   await page.evaluate(() => { const b = [...document.querySelectorAll('#chat button')].find((x) => x.textContent === 'Earlier'); b?.click(); }); await page.waitForTimeout(300);
   const had = await page.evaluate(() => { const b = [...document.querySelectorAll('#chat button')].find((x) => x.textContent === 'Forget it now'); b?.click(); return Boolean(b); });
   await page.waitForTimeout(700); assert.ok(had, 'it was forgotten'); assert.equal(page.url(), at, 'the app stays on its screen');
@@ -262,14 +276,14 @@ test('Apps without an AI: its first line in Chinese, a game for the computer is 
 test('an AI came and went again: Home begins closed, without a sentence about an old question', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
   await type(page, 'tell me a joke'); await until('the choice', () => page.locator('#home-why').isVisible());
-  await page.route('**/health*', async (r) => { const got = await r.fetch(), all = await got.json(); await r.fulfill({ response: got, json: { ...all, llm: { ok: true, model: 'made-up', loaded: true } } }); });
+  await changed(page, '**/health*', (all) => ({ ...all, llm: { ok: true, model: 'made-up', loaded: true } }));
   await until('an AI answers', async () => !await page.locator('#home-try').isVisible());
   await page.unroute('**/health*'); await until('it is gone', () => page.locator('#home-try').isVisible());
   assert.equal(await page.locator('#home-why').isVisible(), false); assert.equal(await page.locator('#where-from').isVisible(), false);
 });
 
 test('a typed "no" to "Delete this app?" closes the question, so that no tap after it deletes; at both widths and in Chinese', { skip: why }, async (t) => {
-  for (const [width, locale, wish, order, no, asks, kept] of [[1200, 'en-GB', 'Make me an app that counts my push-ups', 'delete push-ups', 'no', /Delete this app\?/, /Push-Ups/], [390, 'zh-CN', '给我做一个数俯卧撑的应用', '删除俯卧撑', '不要', /要删除这个应用吗/, /俯卧撑/]]) {
+  await Promise.all([[1200, 'en-GB', 'Make me an app that counts my push-ups', 'delete push-ups', 'no', /Delete this app\?/, /Push-Ups/], [390, 'zh-CN', '给我做一个数俯卧撑的应用', '删除俯卧撑', '不要', /要删除这个应用吗/, /俯卧撑/]].map(async ([width, locale, wish, order, no, asks, kept]) => {
     const w = await watched(t, NONE), page = await opened(t, w, { width, locale }), field = page.locator('#chat').getByRole('textbox');
     await page.locator('#home-sentences button').first().waitFor();
     const say = async (text) => { await field.fill(text); await field.press('Enter'); };
@@ -286,11 +300,11 @@ test('a typed "no" to "Delete this app?" closes the question, so that no tap aft
     await new Promise((r) => setTimeout(r, 1500)); await page.locator('#t-tap').click();
     await until('deleted', async () => /is deleted|已删除/.test(await words(page)));
     assert.deepEqual(page.faults, []);
-  }
+  }));
 });
 
 test('on Home: once a sentence worked, nothing says any more that an AI is needed; own words leave the display in view', { skip: why }, async (t) => {
-  for (const width of [1200, 390]) {
+  await Promise.all([1200, 390].map(async (width) => {
     const w = await watched(t, NONE), page = await opened(t, w, { width }), field = page.locator('#chat').getByRole('textbox');
     const say = async (text) => { await field.fill(text); await field.press('Enter'); };
     await page.locator('#home-sentences button').first().waitFor();
@@ -305,15 +319,15 @@ test('on Home: once a sentence worked, nothing says any more that an AI is neede
     await until('the list', async () => /milk/.test(await words(page)));
     await until('both are in view', () => page.evaluate(() => { const d = document.querySelector('#glasses .lens canvas').getBoundingClientRect(), c = document.querySelector('#chat').getBoundingClientRect(); return d.top >= 0 && d.bottom <= c.top + 1; }));
     assert.equal(await page.locator('#home-sentences .btn').nth(1).evaluate((b) => getComputedStyle(b).textAlign), 'center');
-  }
+  }));
 });
 
 test('a typed "no" also leaves a list that was to be deleted, and an offer: no tap after it does them', { skip: why }, async (t) => {
-  for (const [locale, first, order, asks, no, still] of [
+  await Promise.all([
     ['en-GB', 'shopping list with milk and eggs', 'delete the whole list', /Delete Shopping list\?/, 'no thanks', /milk[\s\S]*eggs/],
     ['zh-CN', '购物清单：牛奶和鸡蛋', '删除整个清单', /要(?:删除|清空)|删除.*？/, '不要', /牛奶[\s\S]*鸡蛋/],
     ['en-GB', 'set an oven timer for ten minutes', 'Can I add 5 minutes to the oven timer?', /Did you mean/, 'no', /10:00|9:\d\d/],
-  ]) {
+  ].map(async ([locale, first, order, asks, no, still]) => {
     const w = await watched(t, NONE), page = await opened(t, w, { locale }), field = page.locator('#chat').getByRole('textbox');
     await page.locator('#home-sentences button').first().waitFor();
     const say = async (text) => { await field.fill(text); await field.press('Enter'); };
@@ -326,11 +340,11 @@ test('a typed "no" also leaves a list that was to be deleted, and an offer: no t
     // what was there is there, and as it was
     await say(/oven/.test(first) ? 'show my timers' : locale === 'zh-CN' ? '打开购物清单' : 'show my shopping list');
     await until(`still there: ${first}`, async () => still.test(await words(page)));
-  }
+  }));
 });
 
 test('after an update a phone with its old code: Home says so in sight, opens the code there, and both go once it was scanned', { skip: why }, async (t) => {
-  for (const [width, height] of [[1200, 850], [1366, 650], [390, 800]]) {
+  await Promise.all([[1200, 850], [1366, 650], [390, 800]].map(async ([width, height]) => {
     const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } });                            // an address, so that there is a code to show
     const seen = (glasses, asked) => w.post('do/seen', { page: 'abcd1234', glasses, asked }, { headers: { 'Content-Type': 'application/json' } });      // as an old phone does it: in the open
     await seen('refused', '');
@@ -351,7 +365,7 @@ test('after an update a phone with its old code: Home says so in sight, opens th
       assert.equal(await page.locator('#works-code').isVisible(), true, 'and is a press away, as before');
     }
     assert.deepEqual(page.faults, []);
-  }
+  }));
 });
 
 test('what rings or arrives is seen on every screen, once: a timer and a text from the glasses', { skip: why }, async (t) => {
@@ -459,7 +473,7 @@ test('the code closes by itself also after a choice in its list or its help, and
   const focus = (page) => page.evaluate(() => document.activeElement.id);
   for (const last of ['#way', '#no-connect summary']) {
     const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w), code = page.locator('#connect'), title = page.locator('#headline');
-    await page.route('**/pc', async (r) => { const got = await r.fetch(), pc = await got.json(); if (pc.targets?.length === 1) pc.targets.push({ ...pc.targets[0], label: 'Another way: 192.0.2.2' }); await r.fulfill({ response: got, json: pc }); });      // two ways in, on every computer
+    await changed(page, '**/pc', (pc) => { if (pc.targets?.length === 1) pc.targets.push({ ...pc.targets[0], label: 'Another way: 192.0.2.2' }); return pc; });      // two ways in, on every computer
     await page.locator('#home-code').click(); await code.waitFor();
     if (last === '#way') { await page.locator(last).waitFor(); await page.locator(last).focus(); await page.locator(last).selectOption({ index: 1 }); assert.equal(await focus(page), 'way'); } else await page.locator(last).click();
     await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('do/seen', { page: 'evenapp1', glasses: 'glasses', asked: '' });
@@ -571,7 +585,7 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
   for (const [width, height, locale] of [[1280, 660, 'en-GB'], [390, 800, 'zh-CN']]) {
     const w = await watched(t, { env: { ...NONE.env, REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height, locale, at: '#settings' });
     let stt = { ok: false, error }; const line = page.locator('#home-hearing'), look = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await page.route('**/health*', async (r) => { const real = await r.fetch(), h = await real.json(); await r.fulfill({ response: real, json: { ...h, ok: false, stt: { ...h.stt, error: undefined, ...stt } } }); });
+    await changed(page, '**/health*', (h) => ({ ...h, ok: false, stt: { ...h.stt, error: undefined, ...stt } }));
     await page.reload(); await page.locator('#menu [data-go="home"]').evaluate((b) => b.click()); await line.waitFor();
     assert.match(await line.textContent(), locale === 'zh-CN' ? /huggingface\.co[^]*公司/ : /^The hearing is not readyThe speech model .*ask IT whether huggingface\.co is allowed/);
     // the reason is below what a laptop shows: a line at the top says it, and leads there, clear of the box at the foot
@@ -579,7 +593,8 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
     assert.ok(await seen('#hearing-why'), `${width} x ${height}: seen on opening Home`); assert.match(await why.textContent(), locale === 'zh-CN' ? /[一-龥]/ : /^The hearing is not ready\. Why\?$/);
     await why.click(); await page.waitForTimeout(700); assert.ok(await seen('#home-hearing p'), `${width} x ${height}: the reason is seen after a press`);
     assert.doesNotMatch(await line.textContent(), /Typed questions|打字提问/, 'they need the AI that is not chosen yet');
-    const top = (id) => page.locator(id).evaluate((e) => e.getBoundingClientRect().top), under = async (id) => assert.ok(await top(id) < await top('#home-hearing'), `${width}: below ${id}`);
+    // both places in one look: a press makes the page scroll, and between two looks it would have moved on
+    const under = async (id) => assert.ok(await page.locator(id).evaluate((e) => e.getBoundingClientRect().top < document.getElementById('home-hearing').getBoundingClientRect().top), `${width}: below ${id}`);
     assert.equal(await page.locator('#home').getAttribute('data-state'), 'try first'); await under('#home-ways');
     for (const [button, part] of [['#home-ai', '#way-key'], ['#home-code', '#connect']]) { await page.locator(button).click(); await page.locator(part).waitFor(); await under(part); assert.equal(await line.count(), 1); }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}: nothing sideways`);
@@ -588,4 +603,5 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
     stt = { ok: true }; await look(); await line.waitFor({ state: 'hidden' }); assert.equal(await why.isVisible(), false);
     assert.ok(await page.locator('#connect').isVisible(), 'the code that was opened stays'); assert.deepEqual(page.faults, []);
   }
+});
 });

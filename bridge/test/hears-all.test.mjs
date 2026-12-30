@@ -1,6 +1,7 @@
 // Which sentence goes where, with every app that comes with CanUEven and every feature at once: a sentence an app
 // listens for has to get to it, and what people say to get an answer has to stay a question. A new line in the
 // about.json of an app is tried here by itself; one that belongs to a feature of today fails until it is in TAKEN.
+import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,12 +11,15 @@ import { fileURLToPath } from 'node:url';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { hearsOf, sentenceOf, whatFits } from '../glassapps/hears.mjs';
+import { SAID as WAIT } from '../glassapps/runner.mjs';
+import { LIMITS } from '../glassapps/box.mjs';
 import { spokenAgain, correction } from '../answers.mjs';
 import { wishFor, changeFor } from '../builder/wish.mjs';
 import { makeMaker } from '../builder/maker.mjs';
 import { appRequest } from '../apps.mjs';
 import { convert } from './make-traditional.mjs';
 
+WAIT.ms = 20000; LIMITS.turnMs = LIMITS.loadMs = 10000;   // not about slowness (test/hears-slow.test.mjs is): a busy computer must not fail these
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-all-')), appsFolder = path.join(folder, 'apps'), HOUR = 3600000, DAY = 24 * HOUR;
 let maker = null;
 const ctxFor = (text, more = {}) => {
@@ -28,9 +32,21 @@ const { store, runner } = glassApps(ctxFor(''));
 { const all = store.list(); store.list = () => [...all]; }                     // no app comes or goes here, and reading them all each time takes long
 after(() => { runner.end(); fs.rmSync(folder, { recursive: true, force: true }); });
 maker = makeMaker({ store, runner, builder: () => null, inTurn: async () => { throw new Error('Nothing is built here.'); } });
-/** How often an app was asked: each time costs a box. */
-let boxes = 0;
-{ const say = runner.say.bind(runner); runner.say = (...a) => { boxes += 1; return say(...a); }; }
+/** boxes: how often an app was asked. Each time costs a box, 50 ms of computing or more: so the very same words are asked once for the same
+ *  things kept. keeps: the name of what the apps have kept (fill, empty), '' when a check keeps something of its own: then nothing is remembered. */
+let boxes = 0, keeps = '';
+const heard = new Map(), MOST_ASKS = 3, tooSlow = new Set();
+{ const say = runner.say.bind(runner);
+  // On a busy computer a box can take too long to start all the same: then it is not known what the app says, and it is asked again. One that is too slow every time is a fault.
+  const asked = async (app, words, found, how) => { for (let n = 1; ; n += 1) { let late = false; const it = await say(app, words, found, { ...how, slow: () => { late = true; } }); if (!late || n === MOST_ASKS) return { it, late }; } };
+  runner.say = async (app, words, found, how) => {
+    boxes += 1;
+    const key = JSON.stringify([keeps, app, words, found, how.lang, how.hour12, how.named === true]), got = (keeps && heard.get(key)) || asked(app, words, found, how);
+    if (keeps) heard.set(key, got);
+    const { it, late } = await got;
+    if (late) { tooSlow.add(`${app}: "${words}"`); how.slow?.(); }
+    return it;
+  }; }
 
 /** Who gets this sentence, in the order of server.mjs: '' for an ordinary question. apps: those that take it, when it is hears. */
 async function goes(text, more, features = FEATURES) {
@@ -41,6 +57,7 @@ async function goes(text, more, features = FEATURES) {
   const wish = wishFor(text);
   if (wish?.where !== 'glasses' && (wish?.wish || appRequest(text))) return no('a new app');
   const got = await featureFor(text, ctxFor(text, more), features);
+  assert.deepEqual([...tooSlow], [], `these took too long, ${MOST_ASKS} times: it is not known what the app says`);
   // with Home By closed, "I need ... for ..." is offered to be tapped: a timer, or Home By (test/home-or-timer.test.mjs)
   return got ? { who: got.feature.name, apps: got.feature.name !== 'hears' ? [] : got.asked.two?.tool?.which ? ['home-by'] : got.asked.waits?.map((w) => w.app) ?? [] } : no('');
 }
@@ -76,8 +93,8 @@ const KEPT = {
   'ready-together': () => ({ plan: { eat: Date.now() + 90 * 60000, going: true, dishes: [{ name: 'Rice', min: 20 }, { name: '土豆', min: 15 }] } }),
   'look-up': () => ({ city: 'London' }),
 };
-const fill = () => { for (const [id, data] of Object.entries(KEPT)) store.keep(id, data()); };
-const empty = () => { for (const id of Object.keys(KEPT)) store.keepNothing(id); };
+const fill = () => { keeps = 'full'; for (const [id, data] of Object.entries(KEPT)) store.keep(id, data()); };
+const empty = () => { keeps = 'empty'; for (const id of Object.keys(KEPT)) store.keepNothing(id); };
 
 // ---- every line of every app --------------------------------------------------------------------------------------
 const listening = () => store.list().filter((a) => a.included && hearsOf(a).length);
@@ -418,16 +435,20 @@ const both = (text) => (/\p{Script=Han}/u.test(text) ? [text, convert(text)] : [
 const inScript = (text, plain) => (text === plain ? {} : { lang: 'zh-Hant', script: async (t) => convert(t) });
 test('no line of an app is about what a feature of today does', async () => {
   fill();
-  const wrong = [], used = new Set(), before = FEATURES.slice(0, FEATURES.findIndex((f) => f.name === 'hears'));
+  const wrong = [], used = new Set(), tried = new Set(), before = FEATURES.slice(0, FEATURES.findIndex((f) => f.name === 'hears'));
   for (const app of listening()) for (const line of hearsOf(app)) for (const say of spelledOut(line.say)) {
     const plain = sentenceOf({ ...line, say }, GAPS[line.lang]), key = `${app.id}: ${plain}`;
     for (const text of both(plain)) {
+      // two lines of an app can come to the same sentence, and many a Chinese one is written alike in both scripts
+      const once = `${key}\n${text}`;
+      if (tried.has(once)) continue;
+      tried.add(once);
       const { who } = await goes(text, inScript(text, plain), before);
       if (who && who === TAKEN[key]?.[0]) used.add(key); else if (who) wrong.push(`${app.id}: "${text}" goes to ${who}, line "${line.say}"`);
     }
   }
   assert.deepEqual(wrong, []);
-  for (const { id } of listening()) for (const text of sentences(id)) if ((await goes(text, {}, before)).who === TAKEN[`${id}: ${text}`]?.[0]) used.add(`${id}: ${text}`);
+  for (const { id } of listening()) for (const text of sentences(id)) if (TAKEN[`${id}: ${text}`] && (await goes(text, {}, before)).who === TAKEN[`${id}: ${text}`][0]) used.add(`${id}: ${text}`);
   assert.deepEqual(Object.keys(TAKEN).filter((k) => !used.has(k)), [], 'no longer taken by another feature: leave these out of TAKEN');
 });
 test('what people say to an app gets to it, with a sentence for every one of its lines', async () => {
@@ -437,8 +458,7 @@ test('what people say to an app gets to it, with a sentence for every one of its
     const lines = new Set(hearsOf(app).map((l) => l.say));
     await each(sentences(app.id), async (text) => {
       const key = `${app.id}: ${text}`, fits = await whatFits(text, app);
-      let { who, apps } = await goes(text);
-      if (!who || (who === 'hears' && !apps.length)) ({ who, apps } = await goes(text));      // a busy computer can be too slow for an app once
+      const { who, apps } = await goes(text);
       if (who && who === TAKEN[key]?.[0]) { /* it keeps it */ } else if (who === 'hears' && apps.includes(YIELDS[key])) { /* meant so */ } else if (who !== 'hears' || !apps.includes(app.id)) wrong.push(`${app.id}: "${text}" goes to ${who || 'the model'}${apps.length ? ` (${apps})` : ''}`);
       lines.delete(fits?.found.say);
       if (/\p{Script=Han}/u.test(text) && (await whatFits(convert(text), app))?.found.say !== fits?.found.say) wrong.push(`${app.id}: "${convert(text)}" does not fit "${fits?.found.say}"`);
@@ -448,12 +468,12 @@ test('what people say to an app gets to it, with a sentence for every one of its
   assert.deepEqual(wrong, []);
 });
 test('with everything written in traditional characters it is the same', async () => {
+  keeps = '';
   for (const [id, data] of Object.entries(KEPT)) store.keep(id, JSON.parse(convert(JSON.stringify(data()))));
   for (const { id } of listening()) {
     const plain = sentences(id).find((t) => /\p{Script=Han}/u.test(t)), text = convert(plain ?? '');
     if (!plain || TAKEN[`${id}: ${plain}`]) continue;
-    let { apps } = await goes(text, inScript(text, plain));
-    if (!apps.includes(id)) ({ apps } = await goes(text, inScript(text, plain)));       // a busy computer can be too slow for an app once
+    const { apps } = await goes(text, inScript(text, plain));
     assert.ok(apps.includes(id), `${id}: ${text}`);
   }
 });
@@ -687,8 +707,7 @@ for (const full of [false, true]) test(`what a person says to get an answer stay
   const wrong = [];
   await each([...MISSES, ...ASKED], async (said) => {
     const text = full && !/\?$/.test(said) ? `${said}.` : said, want = full && ASKED.includes(said) ? 'hears' : '';
-    let got = await goes(text);
-    if (want && !got.who) got = await goes(text);
+    const got = await goes(text);
     if (got.who !== want) wrong.push(`"${said}" goes to ${got.who || 'the model'}${got.apps.length ? ` (${got.apps})` : ''}`);
   });
   assert.ok(MISSES.length >= 60);
@@ -717,7 +736,7 @@ test('none of the ordinary questions of fixtures/talk.jsonl gets to an app', { s
 });
 
 test('a sentence that two apps know is asked about, never guessed', async () => {
-  fill();
+  fill(); keeps = '';
   store.keep('last-time', { things: [{ name: 'Put milk in the fridge', times: [Date.now() - DAY] }] });
   store.keep('habits', { habits: [{ n: 'Grade essays', i: 'book', d: [today - 1] }], away: [] });
   for (const [said, two] of [['I put milk in the fridge', ['fridge-shelf', 'last-time']], ['I spent $12.50 on lunch', ['money-tank', 'fair-split']]]) {

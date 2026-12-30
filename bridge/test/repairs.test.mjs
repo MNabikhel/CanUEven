@@ -4,6 +4,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
+import './fixtures/stays-open.mjs';
 import { runPage } from './page.mjs';
 import { makeProvider, anthropic } from '../providers.mjs';
 import { readToolStream } from '../workiq.mjs';

@@ -89,7 +89,7 @@ function started({ file, args = [], envPairs, env }) {
   const pairs = envPairs ?? Object.entries(env ?? process.env).map(([k, v]) => `${k}=${v}`);
   note({ did: 'start', program: String(file), args: args.map(String), keys: pairs.map((p) => p.split('=')).filter(([k, ...v]) => KEYS.test(k) && v.join('=')).map(([k]) => k), marks: MARKS.length ? marksIn(JSON.stringify([args, pairs.filter((p) => !p.startsWith('WATCH_'))]), MARKS) : [] });
 }
-around(child.ChildProcess.prototype, 'spawn', (real) => function spawn(o) { started(o); return real.call(this, o); });
+around(child.ChildProcess.prototype, 'spawn', (real) => function spawn(o) { started(o); const got = real.call(this, o); if (this.pid) note({ did: 'runs', program: String(o.file), child: this.pid }); return got; });
 for (const f of ['spawnSync', 'execFileSync']) around(child, f, (real) => function run(file, args, o, ...rest) { started({ file, args: Array.isArray(args) ? args : [], env: (Array.isArray(args) ? o : args)?.env }); return real.call(this, file, args, o, ...rest); });
 around(child, 'execSync', (real) => function run(line, o) { started({ file: line, env: o?.env }); return real.call(this, line, o); });
 const self = new URL(import.meta.url); self.searchParams.set('log', LOG); self.searchParams.set('marks', JSON.stringify(MARKS));

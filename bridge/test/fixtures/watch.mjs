@@ -41,6 +41,13 @@
 //   files(mark)             the files in which the word stands now, from the data folder
 //   stop()                  ends it, waits until it is gone; the folder stays until the check is over
 //
+// SEVERAL CHECKS, ONE BRIDGE. A start costs more than most checks do. Checks of one file that need the very same bridge share it:
+//   const ours = shared({ answer: 'NONE' });  test('...', async () => { const w = await ours(); ... });
+// Each begins with a new conversation, as after "Start over", and with nothing asked of the model yet. What was printed, written,
+// started and connected to is never emptied: stays() then looks at all of it, also at what an earlier check left. So a check
+// that something WAS written or printed needs a word of its own. What a check switches off or puts away it puts back, or the
+// file does so before each. A check about a start, about files a start finds, or with settings of its own starts its own.
+//
 // WHAT IT CANNOT SEE: programs that are not Node.js (their start is seen, not what they do), parts written in another
 // language (the speech model), what stays in memory, and anything inside the page on the phone. What was compressed or
 // encrypted before it was written is not recognised.
@@ -49,9 +56,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { after } from 'node:test';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv, stopped } from '../helpers.mjs';
+import { cleanEnv, cleared, stopped } from '../helpers.mjs';
 import { freePort } from './port.mjs';
 import { marksIn } from './marks.mjs';
 
@@ -60,6 +68,8 @@ export const KEY = 'watched-key-0123456789abcdefghij';
 /** The environment that has a Node.js program, and all it starts, watched. */
 export const watchEnv = (log, marks = []) => ({ NODE_OPTIONS: `--import=${new URL('./watch-hook.mjs', import.meta.url).href}`, WATCH_LOG: log, WATCH_MARKS: JSON.stringify(marks) });
 export const readLog = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+/** Every program that ran there, with its number: the bridge, what it started, and what that started. */
+const startedIn = (log) => [...new Map(readLog(log).flatMap((e) => (e.did === 'runs' ? [[e.child, e.program]] : e.did === 'begin' ? [[e.pid, e.argv.join(' ')]] : [])).map(([pid, program]) => [pid, { pid, program }])).values()];
 export const filesUnder = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name)) : d.isFile() ? [path.join(dir, d.name)] : [])) : []);
 
 /** A stand-in for LM Studio, which also answers as OpenAI does: give its address as OPENAI_BASE_URL. */
@@ -84,6 +94,7 @@ export async function fakeModel(answer = 'Four.', { names = ['made-up/model'], k
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
   });
+  server.keepAliveTimeout = 120000;                   // as the real services: after Node's own 5 s, a bridge that a busy machine held up asks on a connection just closed
   await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
   m.port = server.address().port; m.address = `http://127.0.0.1:${m.port}`; m.url = `${m.address}/v1`;
   m.close = () => { server.closeAllConnections(); server.close(); };
@@ -103,7 +114,7 @@ export async function watched(t, { marks = [], env = {}, answer, forms, heard = 
   let out = '', child;
   // two of them can share a folder (a restart): on Windows it cannot be cleared while the other one still runs in it
   const both = running.get(t) ?? []; running.set(t, both);
-  t.after(async () => { await Promise.all(both.map((c) => stopped(c))); model.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  t.after(async () => { await Promise.all(both.map((c) => stopped(c))); model.close(); await cleared(root, { programs: startedIn(log) }); });
   await before?.(dir);
   child = spawn(process.execPath, [path.join(bridge, program)], { cwd: dir, env: cleanEnv({
     HOME: at('home'), USERPROFILE: at('home'), APPDATA: at('home'), LOCALAPPDATA: at('home'), XDG_CONFIG_HOME: undefined, XDG_DATA_HOME: undefined, TMPDIR: at('tmp'), TEMP: at('tmp'), TMP: at('tmp'),
@@ -112,8 +123,9 @@ export async function watched(t, { marks = [], env = {}, answer, forms, heard = 
   }) });
   both.push(child);
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; });
+  // agent: false gives each request a connection of its own: one kept from before may just have been closed by the bridge, after a pause
   const send = (method, route, body, { from = 'phone', headers = {} } = {}) => new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: `${from === 'phone' ? '192.168.1.20' : 'localhost'}:${port}`, ...headers } }, (res) => {
+    const r = http.request({ agent: false, host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: `${from === 'phone' ? '192.168.1.20' : 'localhost'}:${port}`, ...headers } }, (res) => {
       const parts = [];
       res.on('data', (c) => parts.push(c)).on('end', () => { const text = Buffer.concat(parts).toString(); let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ } resolve({ status: res.statusCode, headers: res.headers, text, json }); });
     });
@@ -156,4 +168,18 @@ export async function watched(t, { marks = [], env = {}, answer, forms, heard = 
     await new Promise((r) => setTimeout(r, 50));
   }
   return w;
+}
+/** One bridge for several checks of a file: see above. Gives the function that hands it out; the first check that asks starts it.
+ *  Call it above the first check, and let no await stand between the checks of the file: Node.js takes the file for done as soon as no
+ *  check it knows of is left, ends what is shared, and a bridge started after that would run on for ever. */
+export function shared(how = {}) {
+  const ends = []; let one = null, over = false;
+  after(async () => { over = true; for (const end of ends) await end(); });
+  return async () => {
+    assert.ok(!over, 'The checks of this file were taken for done: an await stands between them. Put it above the first check.');
+    const w = await (one ??= watched({ after: (end) => ends.push(end) }, how));
+    assert.equal((await w.post('reset')).status, 200, 'a new conversation');
+    w.model.asked.length = 0; w.model.refused.length = 0; w.model.answer = how.answer ?? 'Four.'; w.model.forms = how.forms ?? null;
+    return w;
+  };
 }

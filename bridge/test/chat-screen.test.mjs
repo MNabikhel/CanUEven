@@ -58,9 +58,10 @@ function answer(req, res) {
 const until = async (what, why = String(what)) => { for (let i = 0; i < 600; i++) { if (what()) return; await new Promise((r) => { setTimeout(r, 5); }); } assert.fail(`never came: ${why}`); };
 const rest = () => new Promise((r) => { setTimeout(r, 60); });
 
-/** A page with a menu, a screen and the chat at its foot. */
-async function screen(t, { lang = 'en', on = 'home', places = [] } = {}) {
-  const was = { document: globalThis.document, fetch: globalThis.fetch }, page = fakePage(), real = was.fetch;
+/** A page with a menu, a screen and the chat at its foot. quick: its own waits, 30 times 50 ms for a place that is still being
+ *  drawn and two seconds between two looks at what is at work, are 5 and 100 ms; s.tries counts the first ones. */
+async function screen(t, { lang = 'en', on = 'home', places = [], quick = false } = {}) {
+  const was = { document: globalThis.document, fetch: globalThis.fetch, setTimeout: globalThis.setTimeout }, page = fakePage(), real = was.fetch;
   const body = page.createElement('body'), menu = page.createElement('nav'), main = page.createElement('main'), host = page.createElement('div'), heard = {};
   body.append(menu, main, host);
   Object.assign(page, { body, head: page.createElement('head'), querySelector: (s) => body.querySelector(s), addEventListener: (type, run) => { (heard[type] ??= []).push(run); }, removeEventListener: (type, run) => { heard[type] = (heard[type] ?? []).filter((x) => x !== run); } });
@@ -69,7 +70,8 @@ async function screen(t, { lang = 'en', on = 'home', places = [] } = {}) {
   computer = fresh();
   const marks = {};
   for (const name of places) { marks[name] = page.createElement('div'); marks[name].dataset.place = name; main.append(marks[name]); }
-  const s = { page, body, main, menu, host, marks, at: { screen: on }, went: [], tools: [], confirmed: [], changed: 0, yes: true, lang, computer, answers: [] };
+  const s = { page, body, main, menu, host, marks, at: { screen: on }, went: [], tools: [], confirmed: [], changed: 0, yes: true, lang, computer, answers: [], tries: 0 };
+  if (quick) globalThis.setTimeout = (f, ms, ...more) => { if (ms === 50) s.tries++; return was.setTimeout(f, { 50: 5, 2000: 100 }[ms] ?? ms, ...more); };
   const shown = () => host.querySelectorAll('button, p, span, h1').filter((e) => page.seen(e, host));
   Object.assign(s, {
     start: async () => {
@@ -119,9 +121,9 @@ test('one field and one button: grey while empty, blue with words, and three sen
 });
 
 test('what was done stays said when the place it names does not come', async (t) => {
-  const s = await screen(t); await s.start();
+  const s = await screen(t, { quick: true }); await s.start();
   computer.says['stop using Claude'] = { line: { id: 'l1', text: 'Questions stay on this computer now.', show: { place: 'home.choose' }, ran: true } };
-  await s.say('stop using Claude'); await new Promise((r) => { setTimeout(r, 1900); });
+  await s.say('stop using Claude'); await until(() => s.tries >= 30, 'the place, looked for as long as it does'); await rest();
   assert.match(s.text(), /Questions stay on this computer now/); assert.doesNotMatch(s.host.querySelector('.chat-read').textContent, /not on the screen/);
 });
 
@@ -205,7 +207,7 @@ test('what needs a press is only opened; a choice goes to chat/do; did() writes 
 });
 
 test('news offers Open and leaves the screen; a change of screen by hand sends the line to Earlier', async (t) => {
-  const s = await screen(t, { places: ['apps.list'] }); await s.start();
+  const s = await screen(t, { places: ['apps.list'], quick: true }); await s.start();
   computer.says.build = { line: { id: 'j', text: 'It is being built.', work: { id: 'j1' } } }; computer.work = [{ id: 'j1', kind: 'app', name: 'Push-Up Counter', part: null }];
   await s.say('build'); await until(() => s.big() === 'It is being built.');
   await rest(); computer.work = []; computer.lines.push({ id: 'n', said: '', text: 'Push-Up Counter is ready.', open: { place: 'apps.list' } });
@@ -289,7 +291,7 @@ test('Chinese, both kinds; every sentence of its own in both languages', async (
 test('every place on the list is known, marked where it is on the page, and only its screen opens where it is not', async (t) => {
   const listed = fs.readFileSync(at('test/fixtures/chat-places.txt'), 'utf8').trim().split(' ');
   assert.deepEqual(Object.keys(PLACES).sort(), [...listed].sort());
-  const s = await screen(t, { places: listed }), went = [], go = (to) => went.push(to);
+  const s = await screen(t, { places: listed, quick: true }), went = [], go = (to) => went.push(to);
   for (const name of listed) assert.equal(await show(name, undefined, go), s.marks[name], name);
   assert.equal(s.main.querySelectorAll('.chat-here').length, 1, 'one mark at a time');
   const details = s.page.createElement('details'), inside = s.page.createElement('div'); inside.dataset.place = 'work.iq'; details.append(inside); s.marks['work.iq'].remove(); s.main.append(details);

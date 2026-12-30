@@ -3,13 +3,14 @@
 // but text. The limits are kept here, where the app cannot change them:
 //   - working time: the engine stops the app's code when a turn takes too long. Some of the
 //     engine's own functions cannot be stopped that way; for those box.mjs ends this thread;
-//   - memory: the engine gives the app 16 MB and no more;
+//   - memory: an app is told that it has 16 MB. The engine with everything in it has 32: when it needs more, the app's
+//     code is stopped as it is for time, and the box ends. In the middle of something it can reach 48 MB, and no more;
 //   - calls: so many at once, and so many in ten minutes. Refusals are made here, without a
 //     message to the rest of CanUEven, so an app that keeps asking keeps only itself busy;
 //   - only the newest screen of a turn is passed on, and what was kept only once a turn.
 import { parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
-import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
+import { newQuickJSWASMModuleFromVariant, newVariant } from 'quickjs-emscripten-core';
 import { checkShapes, wordsIn, fewWords } from './picture.mjs';
 import { parts, find } from './spoken.mjs';
 import { timeText } from '../glasses/text.js';
@@ -143,12 +144,18 @@ function problem(error) {
 }
 
 // ---- the engine ----------------------------------------------------------------------------
-const quick = await newQuickJSWASMModuleFromVariant(engine);
+// The engine's own limit (setMemoryLimit) counts how many pieces there are, not how big they are: this build does not see
+// their size. It only refuses a single piece that is too big. What holds is the memory it is given here. The engine itself
+// takes 5 MB of it, the apps that come with CanUEven up to 1.5 MB more, and what an app has let go of can stay for a while:
+// up to 21 MB in all were seen in an app that keeps to every other limit.
+const PAGE = 65536, room = 2 * L.memory, memory = new WebAssembly.Memory({ initial: room / PAGE, maximum: 3 * L.memory / PAGE });
+const tooFull = () => memory.buffer.byteLength > room;                     // it only grows when the room is used up
+const quick = await newQuickJSWASMModuleFromVariant(newVariant(engine, { wasmMemory: memory }));
 const runtime = quick.newRuntime();
 runtime.setMemoryLimit(L.memory);
 runtime.setMaxStackSize(L.stack);
 let until = 0, late = false;
-runtime.setInterruptHandler(() => { if (clock() < until) return false; late = true; return true; });
+runtime.setInterruptHandler(() => { if (clock() < until && !tooFull()) return false; late = true; return true; });
 const vm = runtime.newContext();
 
 const MOST_TEXT = 1 << 20;
@@ -174,21 +181,25 @@ function turn(budget, fn) {
   until = t + budget; late = false;
   try {
     const r = fn();
+    if (tooFull()) late = true;                                            // the app may have caught it: it is over all the same
     if (r?.error) { const e = late ? null : vm.dump(r.error); r.error.dispose(); if (!late) asked.push({ t: 'failed', what: 'code', ...problem(typeof e === 'object' && e ? { ...e, message: `${e.name && e.name !== 'Error' ? `${e.name}: ` : ''}${e.message}` } : { message: String(e) }) }); } else r?.value?.dispose();
     while (!late && runtime.hasPendingJob()) {
       const jobs = runtime.executePendingJobs(200);
       if (jobs.error) { jobs.error.dispose(); if (!late) continue; }
-      if (clock() > until) late = true;
+      if (clock() > until || tooFull()) late = true;
     }
-  } catch (e) { tell({ t: 'broken', message: String(e?.message ?? e).slice(0, 200) }); process.exit(1); }   // the engine itself gave up: nothing in it can be trusted to go on
+  } catch (e) { if (!tooFull()) { tell({ t: 'broken', message: String(e?.message ?? e).slice(0, 200) }); process.exit(1); } }   // the engine itself gave up: nothing in it can be trusted to go on
   turnMs = clock() - t;
+  const full = tooFull();
+  if (full) asked = asked.filter((m) => m.t !== 'failed');                 // what then failed in the app is not its own mistake: the end says why
   if (closing) { asked = asked.filter((m) => m.t === 'remind' || m.t === 'home' || m.t === 'log'); }
-  if (screen !== undefined) { tell({ t: 'show', screen }); screen = undefined; }
-  if (changed) { tell({ t: 'save', changed }); changed = null; }
-  for (const m of asked) tell(m);
-  asked = [];
-  if (late) tell({ t: 'late' });
-  if (closing) tell({ t: 'close' });
+  // All of a turn goes out as one message, and what is kept is first in it: whoever sees the new screen and closes the app at once
+  // loses nothing of what it stands for, a reminder or the line on the first screen neither.
+  const all = [...(changed ? [{ t: 'save', changed }] : []), ...(screen !== undefined ? [{ t: 'show', screen }] : []), ...asked,
+    ...(full ? [{ t: 'memory' }] : [...(late ? [{ t: 'late' }] : []), ...(closing ? [{ t: 'close' }] : [])])];
+  changed = null; screen = undefined; asked = [];
+  if (all.length) tell({ t: 'turn', all });
+  if (full) process.exit(1);                                               // memory once taken is not given back: only a new box has room again
   return !late;
 }
 let inside;

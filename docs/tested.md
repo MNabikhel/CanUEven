@@ -2,12 +2,20 @@
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
 each part was tried, with what, and what nobody has tried. Most of it was written up for version 0.6.0, on
-December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 on December 29, and what is new in 0.7.2 on December 29 and 30. Many parts were tried on their own,
+December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 on December 29, what is new in 0.7.2 on December 29 and 30, and what is new in 0.7.3 on December 30. Many parts were tried on their own,
 before the finished version was put together. The automated checks were run on the finished version.
 
 **One person has used version 0.7.0 on a Windows computer with the real LM Studio,** on December 29, 2026. Questions
 were answered. LM Studio's own window did not open; with a test version of 0.7.1 it did, the same day. That was ordinary use, not a test of every part: where this page says that
 something was not tried on Windows or with LM Studio, nothing more is known about it than before.
+
+**What is new in 0.7.3.** None of it was tried on real glasses:
+
+| New | Tried with | Not tried |
+| --- | --- | --- |
+| Work IQ switched off, or "This conversation" deleted: the answers go from the glasses at that moment | Checks: the real server and the phone's real page with made-up glasses, slow connections and glasses that take long for a screen, with stand-ins for LM Studio and for Microsoft's program. In a real browser only the first form of it, before the last repair | The real Work IQ, a real phone |
+| An app that is closed at once loses nothing it kept | Checks: the real box an app runs in, closed in the same moment as its new screen came | Real glasses |
+| An app cannot fill the memory | Checks on Linux: apps written to take more and more, over many turns and within one. The 28 apps that come with CanUEven, in English and Chinese, used at most about 6.5 MB of the 32 | A person's own computer with little memory |
 
 **What is new in 0.7.2.** The speech model does not arrive on every computer; which of the reasons below is the usual one is not known:
 

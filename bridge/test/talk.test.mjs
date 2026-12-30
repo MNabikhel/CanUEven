@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeTools } from '../glasses/index.js';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { shared } from './fixtures/watch.mjs';
 
 test('"at three", said in the evening, is the next three that is not at night, and the answer says which', () => {
   const now = (iso) => Date.parse(iso), next = (h, iso, half = '') => nextTime({ h, m: 0, half }, { zone: 'UTC', now: now(iso) });
@@ -379,7 +380,7 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
   // a morning, on a clock the check sets: "at five" is then this afternoon, at whatever hour the checks run
   const MORNING = new Date(2026, 11, 22, 8, 0).getTime(), clockFile = path.join(dataDir, 'clock');
   fs.writeFileSync(clockFile, String(MORNING));
-  const bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'clock.mjs')).href, path.join(here, '..', 'server.mjs')], { env: cleanEnv({ FAKE_CLOCK_FILE: clockFile, SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
+  const bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'clock.mjs')).href, path.join(here, '..', 'server.mjs')], { env: cleanEnv({ FAKE_CLOCK_FILE: clockFile, SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, STT_URL: 'http://127.0.0.1:1/v1', LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
   let log = '';
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
   t.after(async () => { await stopped(bridge); model.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
@@ -819,9 +820,10 @@ test('retest again: a word beside "put it back" takes nothing, the sentence the 
   assert.equal((await featureFor(ctx.text, ctx))?.asked?.unread, true);
 });
 
-test('"undo" takes back only what the sentence just before did, whoever answered in between', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
-  const w = await watched(t, { answer: 'A squid is an animal.' });
+// one bridge for the checks that talk to it, each with a new conversation; no answer of the model counts in them
+const theBridge = shared({ answer: 'MODEL' });
+test('"undo" takes back only what the sentence just before did, whoever answered in between', async () => {
+  const w = await theBridge();
   const about = { kind: 'timer', timers: [{ seconds: 600, label: 'soap', left: 500 }], last: { kind: 'timer', did: 'start', at: 1 } };
   const headers = { 'x-tools': Buffer.from(JSON.stringify({ about, has: ['timer'], timers: about.timers })).toString('base64') };
   for (const between of ['tell me about squid', 'what time is it', 'take the squid off the list']) {
@@ -905,9 +907,8 @@ test('round four: "start another one … for tea" is a new timer, and a list spe
   assert.deepEqual(meaning('make a to do list: call dentist, pay rent', washing)?.tool?.items, ['call dentist', 'pay rent']);
 });
 
-test('through the bridge: "put it back" undoes a stopped timer, and after a note it takes nothing from a list', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
-  const w = await watched(t, { answer: 'Fine.' });
+test('through the bridge: "put it back" undoes a stopped timer, and after a note it takes nothing from a list', async () => {
+  const w = await theBridge();
   const timers = [{ seconds: 600, label: 'soap', left: 500 }];
   const headers = (about) => ({ 'x-tools': Buffer.from(JSON.stringify({ about, has: ['timer', 'list'], timers })).toString('base64') });
   const list = headers({ kind: 'list', title: 'Shopping', items: [{ text: 'bread' }, { text: 'milk' }], last: { kind: 'list', did: 'add', at: 1 } });
@@ -947,9 +948,8 @@ test('"tomorrow morning at eight" answers "When?"', () => {
   assert.equal(meaning('tomorrow morning at eight', { about: null, has: ['timer'], apps: [], last: { text: 'remind me the bins' } })?.say, 'remind me the bins tomorrow morning at eight');
 });
 
-test('through the bridge: "put it back" undoes a timer stopped by a plain order', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
-  const w = await watched(t, { answer: 'Fine.' });
+test('through the bridge: "put it back" undoes a timer stopped by a plain order', async () => {
+  const w = await theBridge();
   const timers = [{ seconds: 600, label: 'soap', left: 500 }];
   const headers = { 'x-tools': Buffer.from(JSON.stringify({ about: { kind: 'timer', timers, last: { kind: 'timer', did: 'stop', at: 2 } }, has: ['timer', 'list'], timers })).toString('base64') };
   await w.ask('stop the timer', { headers });
@@ -976,11 +976,10 @@ test('a list that is not there, asked to be emptied: nothing is emptied and ther
   assert.deepEqual(tool.about().items.map((i) => i.text), ['passport']);
 });
 
-test('the table, with the glasses\' own tools: after an order that changed nothing, and after two things in one sentence', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
+test('the table, with the glasses\' own tools: after an order that changed nothing, and after two things in one sentence', async () => {
   const { makeTools } = await import('../glasses/index.js');
   const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
-  const w = await watched(t, { answer: 'MODEL' });
+  const w = await theBridge();
   for (const word of ['undo', 'take that back', 'put it back', '撤回']) {
     const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
     const say = async (text) => {
@@ -1011,11 +1010,10 @@ test('"Fish is up, kill the fish timer" names the fish timer, so no other one is
   assert.equal(meaning('Fish is up, kill the fish timer', lamb)?.say, 'kill the fish timer');
 });
 
-test('round five, with the glasses\' own tools: "make that two" is not done unasked; "no, keep them" and "take that back" bring a cancelled timer back', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
+test('round five, with the glasses\' own tools: "make that two" is not done unasked; "no, keep them" and "take that back" bring a cancelled timer back', async () => {
   const { makeTools } = await import('../glasses/index.js');
   const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
-  const w = await watched(t, { answer: 'MODEL' });
+  const w = await theBridge();
   for (const words of [['no, keep them'], ['no, keep it'], ["don't cancel"], ['what time is it', 'take that back'], ['what time is it', 'undo']]) {
     const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
     const say = async (text) => {
@@ -1036,11 +1034,10 @@ test('round five, with the glasses\' own tools: "make that two" is not done unas
   }
 });
 
-test('third readers, with the glasses\' own tools: "keep that" after a question, other names, "make it two" after a list, a fish timer', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
+test('third readers, with the glasses\' own tools: "keep that" after a question, other names, "make it two" after a list, a fish timer', async () => {
   const { makeTools } = await import('../glasses/index.js');
   const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
-  const w = await watched(t, { answer: 'MODEL' });
+  const w = await theBridge();
   const after = async (...texts) => {
     const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
     let got;
@@ -1058,11 +1055,10 @@ test('third readers, with the glasses\' own tools: "keep that" after a question,
   assert.deepEqual((await after('set a fish timer for eight')).timers, ['fish']);
 });
 
-test('round six, with the glasses\' own tools: words at "Delete the list?" answer it, and "scratch that" says nothing about a timer', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
+test('round six, with the glasses\' own tools: words at "Delete the list?" answer it, and "scratch that" says nothing about a timer', async () => {
   const { makeTools } = await import('../glasses/index.js');
   const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
-  const w = await watched(t, { answer: 'MODEL' });
+  const w = await theBridge();
   for (const [said, left] of [[['clear the list', 'put it back'], 'milk,rice,butter'], [['clear the list', 'no'], 'milk,rice,butter'], [['clear the list', 'yes'], ''], [['scratch that'], 'milk,rice,butter']]) {
     const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
     for (const text of ['thanks', 'set a timer for 10 minutes', 'make a shopping list: milk, rice', 'add butter to my list', ...said]) {
@@ -1075,11 +1071,10 @@ test('round six, with the glasses\' own tools: words at "Delete the list?" answe
   }
 });
 
-test('round six recheck, with the glasses\' own tools: a refusal between keeps "take that back", and a fish timer that is not there stops nothing', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
+test('round six recheck, with the glasses\' own tools: a refusal between keeps "take that back", and a fish timer that is not there stops nothing', async () => {
   const { makeTools } = await import('../glasses/index.js');
   const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
-  const w = await watched(t, { answer: 'MODEL' });
+  const w = await theBridge();
   const after = async (...texts) => {
     const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
     let got;

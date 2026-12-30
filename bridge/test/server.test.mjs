@@ -89,17 +89,29 @@ function request(port, method, urlPath, { headers = {}, body } = {}) {
   });
 }
 
+// Loaded into a bridge before its own code: a line of code as something --import takes.
+const preload = (code) => ['--import', `data:text/javascript,${encodeURIComponent(code)}`];
+// a copy that runs looks every second whether it was started again; here ten times a second
+const LOOKS_OFTEN = preload('const every = setInterval; globalThis.setInterval = (f, ms, ...args) => every(f, ms === 1000 ? 100 : ms, ...args);');
+
 let bridge, port, bridgeLog = '';
 const k = (route) => `/k/${KEY}/${route}`;
 const asPhone = (p) => ({ Host: `192.168.1.20:${p}` });     // how a request from another device looks
 const onPc = (p) => ({ Host: `localhost:${p}` });           // how a browser on the PC itself looks
 const lines = (text) => text.trim().split('\n').map((l) => JSON.parse(l));
 
+/** Waits until the shared bridge has said this, after the first `since` letters of what it said. What it prints comes through a pipe:
+ *  it can be here later than the answer to a request, or than the end of another program. */
+async function bridgeSays(words, since = 0, why = undefined) {
+  for (let i = 0; i < 800 && !words.test(bridgeLog.slice(since)); i++) await new Promise((r) => setTimeout(r, 25));
+  assert.match(bridgeLog.slice(since), words, why);
+}
+
 before(async () => {
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   port = await freePort();
   // --import takes a URL: a bare Windows path (C:\...) would be read as a URL scheme
-  bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'no-internet.mjs')).href, serverFile], {
+  bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'no-internet.mjs')).href, ...LOOKS_OFTEN, serverFile], {
     env: {
       ...cleanEnv, NO_INTERNET_LOG: internetLog, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '', ALLOW_REMOTE: '',
       LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: '', LLM_API_KEY: '', STT_URL: '',
@@ -335,7 +347,7 @@ test("the app's own screen, the QR code and the settings are only for a browser 
   // this bridge listens to 127.0.0.1 only: no Wi-Fi code that could never work, and the start window says why
   assert.equal(info.json.localOnly, true);
   assert.deepEqual(info.json.targets.filter((t) => t.kind === 'wifi' || t.kind === 'vpn'), []);
-  assert.match(bridgeLog, /For the phone: {2}none\. CanUEven listens only to this computer/);
+  await bridgeSays(/For the phone: {2}none\. CanUEven listens only to this computer/);
   assert.doesNotMatch(bridgeLog, /Same Wi-Fi/);
   const qr = await request(port, 'GET', k('qr.svg'), { headers: onPc(port) });
   if (info.json.targets.length) { assert.equal(qr.status, 200); assert.match(qr.headers['content-type'], /svg/); assert.match(qr.text, /^<svg /); }
@@ -562,7 +574,8 @@ test("a reasoning model's thinking is not shown", async () => {
 
 test('show thinking: the reply arrives live, thinking first, and the final answer has no thinking in it', async () => {
   lm.requests.length = 0;
-  lm.stream = [[{ role: 'assistant', reasoning_content: 'The user asks about France.' }, 350], [{ content: 'Par' }, 350], [{ content: 'is.' }, 0]];
+  // well over the 300 ms in which one line at most goes to the page: a busy computer brings the pieces closer together
+  lm.stream = [[{ role: 'assistant', reasoning_content: 'The user asks about France.' }, 1000], [{ content: 'Par' }, 350], [{ content: 'is.' }, 0]];
   const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'capital of France?' }) });
   lm.stream = null;
   assert.equal(r.status, 200);
@@ -680,12 +693,12 @@ test("speech: the speech command is started without CanUEven's keys or the bridg
 });
 
 // A bridge of its own, with its own data folder, for the checks that the recording never stays on disk.
-async function ownBridge(sttCmd, before = () => {}, extraEnv = {}) {
+async function ownBridge(sttCmd, before = () => {}, extraEnv = {}, args = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-speech-'));
   const temp = path.join(dir, '.local', 'tmp');
   before(temp);
   const p = await freePort();
-  const child = spawn(process.execPath, [serverFile], { env: {
+  const child = spawn(process.execPath, [...args, serverFile], { env: {
     ...cleanEnv, ...extraEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(p), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
     LOG_TEXT: '', ALLOW_REMOTE: '', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: '', LLM_API_KEY: '', STT_URL: '', STT_CMD: sttCmd,
   } });
@@ -742,21 +755,25 @@ test('speech: when the bridge is stopped while the command is still listening, t
 });
 
 test('speech: a recording whose question was given up while it waited is not listened to', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-given-up-')), ran = path.join(dir, 'ran'), stt = path.join(dir, 'stt.mjs');
-  fs.writeFileSync(stt, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(ran)}, 'x'); await new Promise((r) => setTimeout(r, 1500)); console.log('what is two and two');`);
-  const b = await ownBridge(`"${process.execPath}" "${stt}"`);
-  const runs = () => { try { return fs.readFileSync(ran, 'utf8').length; } catch { return 0; } };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-given-up-')), [ran, went, go] = ['ran', 'went', 'go'].map((n) => path.join(dir, n)), stt = path.join(dir, 'stt.mjs');
+  fs.writeFileSync(stt, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(ran)}, 'x'); while (!fs.existsSync(${JSON.stringify(go)})) await new Promise((r) => setTimeout(r, 20)); console.log('what is two and two');`);
+  // the bridge notes each recording that has come whole (+), and each question that was given up (-)
+  const b = await ownBridge(`"${process.execPath}" "${stt}"`, undefined, {}, preload(`import fs from 'node:fs'; import http from 'node:http';
+    const on = (kind, what, note, is) => { const emit = kind.prototype.emit; kind.prototype.emit = function (name, ...args) { const got = emit.call(this, name, ...args); if (name === what && is(this)) fs.appendFileSync(${JSON.stringify(went)}, note); return got; }; };
+    on(http.IncomingMessage, 'end', '+', (req) => req.url?.endsWith('/ask-audio')); on(http.ServerResponse, 'close', '-', (res) => res.req.url.endsWith('/ask-audio') && !res.writableEnded);`));
+  const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
+  const until = async (file, what) => { for (let i = 0; i < 400 && read(file) !== what; i++) await new Promise((r) => setTimeout(r, 25)); assert.equal(read(file), what); };
   const give = () => { const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: k('ask-audio'), headers: asPhone(b.port) }); r.on('error', () => {}); r.end(testTone()); return r; };
   try {
-    const first = give();
-    for (let i = 0; i < 100 && !runs(); i++) await new Promise((r) => setTimeout(r, 50));
-    const second = give();                                              // waits for the first
-    await new Promise((r) => setTimeout(r, 300));
-    second.destroy(); first.destroy();
-    const third = await request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() });
-    assert.equal(third.status, 200);
-    assert.equal(runs(), 2, 'the one that was under way, and the one still wanted');
-  } finally { await b.done(); fs.rmSync(dir, { recursive: true, force: true }); }
+    const first = give(); await until(ran, 'x');
+    const second = give(); await until(went, '++');                     // waits for the first
+    second.destroy(); first.destroy(); await until(went, '++--');
+    const third = request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() }); await until(went, '++--+');
+    assert.equal(read(ran), 'x', 'the first is still under way');
+    fs.writeFileSync(go, '');
+    assert.equal((await third).status, 200);
+    assert.equal(read(ran), 'xx', 'the one that was under way, and the one still wanted');
+  } finally { fs.writeFileSync(go, ''); await b.done(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('speech: a command that cannot even be started gives a message, and the recording is removed', async () => {
@@ -835,7 +852,7 @@ test("the model's Chinese answer is written in the characters chosen in Settings
     assert.equal((await choose('traditional')).status, 200);
     lm.reply = { content: '今天天气很好。' };
     assert.equal((await ask('今天天气怎么样？')).json.reply, '今天天氣很好。');
-    lm.stream = [[{ content: '今天天气' }, 350], [{ content: '很好。' }, 0]];
+    lm.stream = [[{ content: '今天天气' }, 1000], [{ content: '很好。' }, 0]];
     const streamed = lines((await ask('今天天气怎么样？', '?stream=1')).text);
     lm.stream = null;
     assert.deepEqual(streamed.filter((e) => e.answer).map((e) => e.answer), ['今天天氣', '今天天氣很好。']);
@@ -966,13 +983,12 @@ test('practice on the glasses: the computer answers in the role, and neither wor
 });
 
 test('when a question fails, the asker gets the reason and the log does not get the question', async () => {
-  lm.refuse = true;
+  lm.refuse = true; const seen = bridgeLog.length;
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `${SECRET_QUESTION} about the merger` }) });
   lm.refuse = false;
   assert.equal(r.status, 500);
   assert.match(r.json.error, /400/);
-  await new Promise((res) => setTimeout(res, 100));
-  assert.match(bridgeLog, /error: a question could not be answered/);
+  await bridgeSays(/error: a question could not be answered[^\n]*\n/, seen);
   assert.doesNotMatch(bridgeLog, /about the merger/);
 });
 
@@ -1025,36 +1041,19 @@ test('refuses to start when the model server is on the internet', () => {
 });
 
 test('started a second time, it asks the copy already running to show its screen; another program on the port is named as such', async () => {
-  const run = (env) => new Promise((resolve) => {
-    const c = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', ...env } });
+  // Below the running copy looks ten times a second (LOOKS_OFTEN), so the two real times are compared here: a second start waits for more than three looks
+  const real = (file, what) => Number(fs.readFileSync(path.join(path.dirname(serverFile), file), 'utf8').match(what)?.[1]);
+  assert.ok(real('app/again.mjs', /AGAIN_WAIT_MS = (\d+)/) > 3 * real('server.mjs', /setInterval\(answerSecondStart, (\d+)\)/), 'the running copy has time to answer');
+  // A second start asks with a file, and one that is not new is not answered. The file gets the time of the program's own clock: the same
+  // with a true clock, and with one that is set for all the checks (faketime), which the time of a file does not follow.
+  const sameClock = preload("import fs from 'node:fs'; const write = fs.writeFileSync; fs.writeFileSync = (file, ...rest) => { write(file, ...rest); if (/started-again-\\d+$/.test(String(file))) { try { fs.utimesSync(file, new Date(), new Date()); } catch { /* the running copy has taken it already */ } } };");
+  const run = (env, args = []) => new Promise((resolve) => {
+    const c = spawn(process.execPath, [...sameClock, ...args, serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', ...env } });
     let out = '';
     c.stdout.on('data', (d) => { out += d; });
     c.stderr.on('data', (d) => { out += d; });
-    c.on('exit', (code) => resolve({ code, out }));
+    c.on('close', (code) => resolve({ code, out }));                      // closed: all it said is here
   });
-  const ownRequest = path.join(dataDir, '.local', `started-again-${port}`);      // the running bridge's data folder
-  // the same CanUEven again: the running copy is asked, through its data folder, and shows its screen
-  const seen = bridgeLog.length;
-  const again = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '' });
-  assert.equal(again.code, 0, again.out);
-  assert.match(again.out, /CanUEven is already running/);
-  assert.match(again.out, /If its screen does not come back by itself, copy this address/);
-  assert.doesNotMatch(again.out, /opens again/, 'the running copy may be in its own window, which opens no browser');
-  assert.ok(again.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
-  assert.match(bridgeLog.slice(seen), /CanUEven was started again/, 'the running copy was asked');
-  assert.equal(fs.existsSync(ownRequest), false);
-  // a key of the person's own is given as it is, whatever is in it
-  assert.ok((await run({ PORT: String(port), BRIDGE_TOKEN: 'made$$up$&key' })).out.includes('/k/made$$up$&key/panel'));
-  // with OPEN_BROWSER=0 no browser is promised: only the address
-  const noBrowser = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0' });
-  assert.equal(noBrowser.code, 0, noBrowser.out);
-  assert.match(noBrowser.out, /CanUEven is already running in another window\. To see its screen, copy this address/);
-  assert.doesNotMatch(noBrowser.out, /opens again/);
-  assert.ok(noBrowser.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
-  // started by the app's window: the window's start screen says another copy is running
-  const inWindow = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, APP_WINDOW: '1' });
-  assert.equal(inWindow.code, 1);
-  assert.match(inWindow.out, /already in use/);
   // Whatever else holds the port is sent nothing at all: above all not the bridge key, which
   // the last version sent to find out whether it was CanUEven.
   const heard = [];
@@ -1064,13 +1063,38 @@ test('started a second time, it asks the copy already running to show its screen
   await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.listen(0, '127.0.0.1', r))));
   const otherFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-again-test-'));
   const chosen = (p) => { const SETTINGS_FILE = path.join(otherFolder, `settings-${p}.env`); fs.writeFileSync(SETTINGS_FILE, `PORT=${p}\n`); return { SETTINGS_FILE, PORT: undefined, BRIDGE_TOKEN: KEY }; };
+  // three at once, beside the starts below: each looks twenty times for an answer that does not come. Here that takes one second, not four; the running copy looks ten times in it
+  const soon = preload('const wait = setTimeout; globalThis.setTimeout = (f, ms, ...args) => wait(f, ms === 200 ? 50 : ms, ...args);');
+  const three = Promise.all([
+    run(chosen(silent.address().port), soon),
+    run(chosen(answersAll.address().port), soon),
+    run({ ...chosen(port), DATA_DIR: otherFolder }, soon),     // the same port, a CanUEven in another folder
+  ]);
   try {
-    // three at once: each waits a few seconds for an answer that does not come
-    const [taken, other, elsewhere] = await Promise.all([
-      run(chosen(silent.address().port)),
-      run(chosen(answersAll.address().port)),
-      run({ ...chosen(port), DATA_DIR: otherFolder }),     // the same port, a CanUEven in another folder
-    ]);
+    const ownRequest = path.join(dataDir, '.local', `started-again-${port}`);      // the running bridge's data folder
+    // the same CanUEven again: the running copy is asked, through its data folder, and shows its screen
+    const seen = bridgeLog.length;
+    const again = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '' });
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /CanUEven is already running/);
+    assert.match(again.out, /If its screen does not come back by itself, copy this address/);
+    assert.doesNotMatch(again.out, /opens again/, 'the running copy may be in its own window, which opens no browser');
+    assert.ok(again.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
+    await bridgeSays(/CanUEven was started again/, seen, 'the running copy was asked');
+    assert.equal(fs.existsSync(ownRequest), false);
+    // a key of the person's own is given as it is, whatever is in it
+    assert.ok((await run({ PORT: String(port), BRIDGE_TOKEN: 'made$$up$&key' })).out.includes('/k/made$$up$&key/panel'));
+    // with OPEN_BROWSER=0 no browser is promised: only the address
+    const noBrowser = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0' });
+    assert.equal(noBrowser.code, 0, noBrowser.out);
+    assert.match(noBrowser.out, /CanUEven is already running in another window\. To see its screen, copy this address/);
+    assert.doesNotMatch(noBrowser.out, /opens again/);
+    assert.ok(noBrowser.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
+    // started by the app's window: the window's start screen says another copy is running
+    const inWindow = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, APP_WINDOW: '1' });
+    assert.equal(inWindow.code, 1);
+    assert.match(inWindow.out, /already in use/);
+    const [taken, other, elsewhere] = await three;
     for (const r of [taken, other, elsewhere]) {
       assert.equal(r.code, 1, r.out);
       // said plainly, in words the app's window recognises (app/main.cjs)
@@ -1086,40 +1110,46 @@ test('started a second time, it asks the copy already running to show its screen
     assert.deepEqual(heard, [], 'nothing reached the other programs');
     assert.deepEqual(fs.readdirSync(path.join(otherFolder, '.local')), [], 'the unanswered request is taken back');
   } finally {
-    await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.close(r))));
+    await three; await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.close(r))));
     fs.rmSync(otherFolder, { recursive: true, force: true });
   }
 });
 
 // ---- a start that cannot go on, in one sentence with the file and the line to change --------------------
-const startOnce = (env, args = []) => spawnSync(process.execPath, [...args, serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0', ...env }, encoding: 'utf8', timeout: 20000 });
-test('a PORT that is no port, a HOST that is not here, and a port this computer keeps for itself are told in plain words', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-refused-')), file = path.join(dir, 'settings.env');
-  const say = (settings, env = {}, args) => {
-    fs.writeFileSync(file, settings);
-    const r = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, PORT: undefined, HOST: undefined, REMOTE_URL: undefined, ...env }, args), said = r.stderr.trim();
+const startOnce = (env, args = []) => new Promise((resolve) => {
+  const c = spawn(process.execPath, [...args, serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0', ...env }, timeout: 20000 }), got = { stdout: '', stderr: '' };
+  for (const s of ['stdout', 'stderr']) c[s].on('data', (d) => { got[s] += d; });
+  c.on('close', (status) => resolve({ status, ...got }));
+});
+test('a PORT that is no port, a HOST that is not here, and a port this computer keeps for itself are told in plain words', async () => {
+  const all = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-refused-'));
+  const own = () => { const dir = fs.mkdtempSync(path.join(all, 'one-')); return { dir, file: path.join(dir, 'settings.env') }; };       // a folder for each start: some run side by side
+  const say = async (settings, env = {}, args = []) => {
+    const { dir, file } = own(); fs.writeFileSync(file, settings);
+    const r = await startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, PORT: undefined, HOST: undefined, REMOTE_URL: undefined, ...env }, args), said = r.stderr.trim();
     assert.equal(r.status, 1, r.stdout + said); assert.match(said, /^Refusing to start: /); assert.equal(said.split('\n').length, 1, said); assert.ok(said.includes(file), said);
     return said;
   };
+  // a stand-in for the refusal: what Windows answers for a number it keeps
+  const kept = preload("import net from 'node:net'; net.Server.prototype.listen = function () { process.nextTick(() => this.emit('error', Object.assign(new Error('listen EACCES: permission denied 0.0.0.0:8787'), { code: 'EACCES' }))); return this; };");
+  const onWindows = preload("Object.defineProperty(process, 'platform', { value: 'win32' });");
   try {
-    for (const wrong of ['abc', '99999', '8787.5', '-1']) assert.match(say(`PORT=${wrong}\n`), new RegExp(`PORT is "${wrong}", and it has to be a number from 1 to 65535\\. Correct the line that starts with PORT in `));
-    assert.match(say('PORT=0\nHOST=192.0.2.7\n'), /HOST is "192\.0\.2\.7", and that is not an address of this computer now\. Correct the line that starts with HOST in /);
-    // a stand-in for the refusal: what Windows answers for a number it keeps
-    const kept = `data:text/javascript,${encodeURIComponent("import net from 'node:net'; net.Server.prototype.listen = function () { process.nextTick(() => this.emit('error', Object.assign(new Error('listen EACCES: permission denied 0.0.0.0:8787'), { code: 'EACCES' }))); return this; };")}`;
-    assert.match(say('', {}, ['--import', kept]), /does not let CanUEven use its address \(port 8787\)\..*add the line PORT=18787, save, and start CanUEven again\. Then scan the new code/);
-    assert.match(say('PORT=18787\nREMOTE_URL=https://glasses.example.com\n', {}, ['--import', kept]), /change the line that starts with PORT to PORT=28787,.*REMOTE_URL\) has to lead to the new number too/);
+    await Promise.all(['abc', '99999', '8787.5', '-1'].map(async (wrong) => assert.match(await say(`PORT=${wrong}\n`), new RegExp(`PORT is "${wrong}", and it has to be a number from 1 to 65535\\. Correct the line that starts with PORT in `))));
     // Windows, where no settings file is there yet: Notepad would make it .env.txt
-    const onWindows = `data:text/javascript,${encodeURIComponent("Object.defineProperty(process, 'platform', { value: 'win32' });")}`;
-    fs.rmSync(file);
-    const none = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, PORT: undefined }, ['--import', kept, '--import', onWindows]).stderr;
-    assert.match(none, /make the text file .* with the line PORT=18787 in it \(in Notepad, choose "All files" when you save it, or its name gets \.txt at the end\), save, and start/);
+    const none = own();
+    const [host, port, both, { stderr }] = await Promise.all([say('PORT=0\nHOST=192.0.2.7\n'), say('', {}, kept), say('PORT=18787\nREMOTE_URL=https://glasses.example.com\n', {}, kept),
+      startOnce({ DATA_DIR: none.dir, SETTINGS_FILE: none.file, PORT: undefined }, [...kept, ...onWindows])]);
+    assert.match(host, /HOST is "192\.0\.2\.7", and that is not an address of this computer now\. Correct the line that starts with HOST in /);
+    assert.match(port, /does not let CanUEven use its address \(port 8787\)\..*add the line PORT=18787, save, and start CanUEven again\. Then scan the new code/);
+    assert.match(both, /change the line that starts with PORT to PORT=28787,.*REMOTE_URL\) has to lead to the new number too/);
+    assert.match(stderr, /make the text file .* with the line PORT=18787 in it \(in Notepad, choose "All files" when you save it, or its name gets \.txt at the end\), save, and start/);
     // typed before the start, or set on this computer: the settings file is not where to look
-    fs.writeFileSync(file, 'PORT=8787\n');
-    const outside = (env, args) => { const r = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, ...env }, args); assert.equal(r.status, 1, r.stdout + r.stderr); assert.ok(!r.stderr.includes(file), r.stderr); return r.stderr; };
-    assert.match(outside({ PORT: 'abc' }), /PORT is "abc", .*from an environment variable of this computer, with the name PORT\. Remove that variable, then start/);
-    assert.match(outside({ PORT: '0', HOST: '192.0.2.7' }), /HOST is "192\.0\.2\.7", .*with the name HOST\. Remove that variable, then start/);
-    assert.match(outside({ PORT: '18000' }, ['--import', kept]), /change the environment variable PORT of this computer to 18787, and start CanUEven again\. Then scan/);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    const outside = async (env, args) => { const { dir, file } = own(); fs.writeFileSync(file, 'PORT=8787\n'); const r = await startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, ...env }, args); assert.equal(r.status, 1, r.stdout + r.stderr); assert.ok(!r.stderr.includes(file), r.stderr); return r.stderr; };
+    const [word, address, taken] = await Promise.all([outside({ PORT: 'abc' }), outside({ PORT: '0', HOST: '192.0.2.7' }), outside({ PORT: '18000' }, kept)]);
+    assert.match(word, /PORT is "abc", .*from an environment variable of this computer, with the name PORT\. Remove that variable, then start/);
+    assert.match(address, /HOST is "192\.0\.2\.7", .*with the name HOST\. Remove that variable, then start/);
+    assert.match(taken, /change the environment variable PORT of this computer to 18787, and start CanUEven again\. Then scan/);
+  } finally { fs.rmSync(all, { recursive: true, force: true }); }
 });
 
 test('a damaged key file gives a new key; a second start gives the address of the copy that runs, and never saves a key of its own', async () => {
@@ -1127,7 +1157,7 @@ test('a damaged key file gives a new key; a second start gives the address of th
   const env = { ...cleanEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: '', PORT: String(p), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0' };
   fs.writeFileSync(file, Buffer.alloc(33));
   let out = '';
-  const running = spawn(process.execPath, [serverFile], { env });
+  const running = spawn(process.execPath, [...LOOKS_OFTEN, serverFile], { env });
   for (const s of [running.stdout, running.stderr]) s.on('data', (d) => { out += d; });
   const again = (args = []) => new Promise((resolve) => {
     const c = spawn(process.execPath, [...args, serverFile], { env });
@@ -1159,13 +1189,15 @@ test('a key file that cannot be opened stops the start with a plain sentence, an
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-held-key-')), file = path.join(dir, '.bridge-token'), key = 'made-up-key-of-the-phone-1234567';
   const env = { ...cleanEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: '', PORT: String(await freePort()), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0' };
   fs.writeFileSync(file, `${key}\n`);
-  const hold = "import fs from 'node:fs'; const read = fs.readFileSync; fs.readFileSync = (file, ...rest) => { if (String(file).endsWith('.bridge-token')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return read(file, ...rest); };";
+  const hold = "import fs from 'node:fs'; const read = fs.readFileSync; fs.readFileSync = (file, ...rest) => { if (String(file).endsWith('.bridge-token')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return read(file, ...rest); };"
+    + "let waited = 0; Atomics.wait = (a, at, is, ms) => { waited += ms; return 'timed-out'; }; process.on('exit', () => console.log('WAITED ' + waited));";   // a wait is counted, not sat out
   try {
     const c = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(hold)}`, serverFile], { env }); let said = '';
     for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { said += d; if (/App screen:/.test(said)) c.kill(); });
     const code = await new Promise((r) => { c.on('close', r); });
     assert.equal(fs.readFileSync(file, 'utf8'), `${key}\n`, 'every phone that was connected still is');
     assert.equal(code, 1, said); assert.match(said, /Refusing to start: The file with the key to CanUEven cannot be opened: .*Close other programs that use it, then start CanUEven again\./); assert.ok(!said.includes(key));
+    assert.match(said, /WAITED 5000\b/, 'a program that holds it for a moment stops nothing');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

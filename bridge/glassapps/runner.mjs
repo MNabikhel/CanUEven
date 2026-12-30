@@ -194,13 +194,16 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   const answer = async (s) => { await seal(s); return sent(s); };
 
   // ---- questions to the wearer -----------------------------------------------------------------------------
-  function put(s, d) {
+  /** stop: the signal of the box that asks. One that has been stopped puts no question any more. */
+  function put(s, d, stop = s.stop.signal) {
+    if (stop.aborted) return Promise.resolve(d.kind === 'hear' ? {} : false);
     return new Promise((resolve) => {
       s.dialogs.push({ id: newId(), page: 0, ...d, done(value) { s.dialogs = s.dialogs.filter((x) => x !== this); if (value === true || value?.words) s.heardLast = true; resolve(value); draw(s); } });
       draw(s);
     });
   }
-  const yesNo = (s, head, body, foot, icon = '') => {
+  const yesNo = (s, stop, head, body, foot, icon = '') => {
+    if (stop.aborted) return Promise.resolve(null);
     const drawn = icon ? questionShapes({ icon, head: exact(head), body: body.filter(Boolean).map(exact) }) : null;
     head = linesOf(head).slice(0, 3);
     const answered = put(s, { kind: 'yes', head, pages: onFew(linesOf(body.map(exact)), LINES - 1 - head.length), foot, drawn });
@@ -221,14 +224,14 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   const switchedOff = (s, c) => fail(fill(s.words.off, { name: oneLine(c.name, 80) }), 'not-allowed');
   /** The connector meant in "uses" ("calendar", "todos", or an id). Several can be it: then the one this app
    *  was allowed before, or the wearer picks. Something made up only when nothing of the owner's own is there. */
-  async function find(s, all, use) {
+  async function find(s, all, use, stop) {
     const list = all.list(), named = list.find((c) => c.id === use.connector), fits = all.find?.(use.connector) ?? (named ? [named] : []);
     const own = fits.filter((c) => c.kind !== 'example'), there = own.length ? own : fits, can = there.filter(isOn);
     if (there.length && !can.length) throw switchedOff(s, there[0]);        // the made-up one does not step in for one that is off
     if (can.length > 1) {
       const had = store.allowed(s.app).yes.find((y) => y.wants?.includes(use.connector) && can.some((c) => c.id === y.connector && c.made === y.made));
       if (had) return can.find((c) => c.id === had.connector);
-      s.picking[use.connector] ??= put(s, { kind: 'pick', head: fill(s.words.which, { app: s.about.name }), options: can, at: 0 });
+      s.picking[use.connector] ??= put(s, { kind: 'pick', head: fill(s.words.which, { app: s.about.name }), options: can, at: 0 }, stop);
       const picked = await s.picking[use.connector];
       if (!picked) throw fail(s.words.said, 'said-no');
       return picked;
@@ -287,10 +290,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     return null;
   }
   /** The connector an app may use this tool of, after the wearer's yes: asked for if it was not given yet. */
-  async function allowedTo(s, connector, tool) {
+  async function allowedTo(s, connector, tool, stop) {
     const w = s.words, app = s.about.name, use = s.about.uses.find((u) => u.connector === connector);
     if (!use || !use.tools.includes(tool)) throw fail(`This app may not use "${oneLine(tool)}" of "${oneLine(connector)}": "uses" in about.json does not name it.`, 'not-allowed');
-    const all = await connectors(), c = all && await find(s, all, use);
+    const all = await connectors(), c = all && await find(s, all, use, stop);
     if (!c) throw fail(fill(w.notConnected, { app, what: connector }), 'not-connected');
     const covers = () => store.allowed(s.app).yes.some((y) => y.connector === c.id && y.made === c.made && y.tools.includes(tool));
     if (!covers()) {
@@ -304,7 +307,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         const named = new Set(s.about.uses.flatMap((u) => (all.find?.(u.connector) ?? [{ id: u.connector }]).map((x) => x.id)));
         for (const y of store.allowed(s.app).from) { const x = all.list().find((o) => o.id === y.connector && o.made === y.made); if (x && x.id !== c.id && x.kind !== 'example' && !named.has(x.id)) others.push(x.name); }
         const own = { calendar: w.calendar, todos: w.todos }[connector];
-        const yes = await yesNo(s, own ? fill(looks ? w.lookIn : w.addIn, { app, what: own }) : fill(looks ? w.look : w.add, { app }), [...(!own ? [oneLine(c.name, 80), ...(use.why ? [use.why] : [])] : [...(use.why ? [fill(w.why, { why: use.why.replace(/[.。]$/, '') })] : []), fill(connector === 'calendar' ? w.calledCalendar : w.calledTodos, { name: oneLine(c.name, 80) })]), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow, own ? (connector === 'calendar' ? 'calendar' : 'list') : '');
+        const yes = await yesNo(s, stop, own ? fill(looks ? w.lookIn : w.addIn, { app, what: own }) : fill(looks ? w.look : w.add, { app }), [...(!own ? [oneLine(c.name, 80), ...(use.why ? [use.why] : [])] : [...(use.why ? [fill(w.why, { why: use.why.replace(/[.。]$/, '') })] : []), fill(connector === 'calendar' ? w.calledCalendar : w.calledTodos, { name: oneLine(c.name, 80) })]), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow, own ? (connector === 'calendar' ? 'calendar' : 'list') : '');
         if (yes) {
           const a = store.allowed(s.app), had = a.yes.find((y) => y.connector === c.id);
           store.allow(s.app, { ...a, yes: [...a.yes.filter((y) => y !== had), { connector: c.id, made: c.made, name: c.name, kind: c.kind, wants: [...new Set([...(had?.made === c.made ? had.wants ?? [] : []), use.connector])], tools: [...new Set([...(had?.made === c.made ? had.tools : []), ...use.tools])], at: now() }] });
@@ -313,6 +316,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       await s.allowing[which];
       if (s.closed || !covers()) throw fail(w.said, 'said-no');
     }
+    if (stop.aborted) throw fail(w.said, 'said-no');                          // the app was stopped meanwhile: nothing is looked up or changed for it
     return { all, c };
   }
   /** It has now looked at something connected: kept off a connection that is not encrypted, if the owner wants that. */
@@ -323,25 +327,25 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (c.kind === 'example') s.sample = true;                                   // from here on every screen says that this is made up
   }
   /** The choices of a field, which a model in the cloud that writes an app is not told: they can be the person's own names. */
-  async function choicesOf(s, { connector, tool, field }) {
-    const { all, c } = await allowedTo(s, connector, tool);
+  async function choicesOf(s, { connector, tool, field }, stop) {
+    const { all, c } = await allowedTo(s, connector, tool, stop);
     looks(s, all, c);
     const at = (await all.tools(c.id)).find((t) => t.name === tool)?.args ?? [];
     return String(field).split('.').reduce((found, name) => { const f = found.fields?.find((x) => x.name === name); return f ?? {}; }, { fields: at }).choices ?? [];
   }
-  async function useConnector(s, { connector, tool, args }) {
-    const w = s.words, app = s.about.name, { all, c } = await allowedTo(s, connector, tool);
+  async function useConnector(s, { connector, tool, args }, stop) {
+    const w = s.words, app = s.about.name, { all, c } = await allowedTo(s, connector, tool, stop);
     let changed = '';                                                            // how the thing is now, when it changed under the question
     const confirm = async (plan) => {
-      if (!isOn(c) || s.closed || (s.noAt && s.noAt >= s.touchAt)) return false;            // after a no, the next question needs a touch in the app
+      if (!isOn(c) || s.closed || stop.aborted || (s.noAt && s.noAt >= s.touchAt)) return false;            // after a no, the next question needs a touch in the app
       const said = connector === 'todos' && !changed ? inWordsOf(s, plan, args, meant(s, c.id, args)) : null;
-      const yes = said ? await yesNo(s, said.head, said.lines, w.does)
-        : await yesNo(s, fill(plan.removes ? w.removes : w.change, { app, where: plan.connector }), [plan.title, ...(changed ? [fill(w.changed, { now: changed })] : meant(s, c.id, args)), ...plan.lines], w.does);
+      const yes = said ? await yesNo(s, stop, said.head, said.lines, w.does)
+        : await yesNo(s, stop, fill(plan.removes ? w.removes : w.change, { app, where: plan.connector }), [plan.title, ...(changed ? [fill(w.changed, { now: changed })] : meant(s, c.id, args)), ...plan.lines], w.does);
       if (!yes) s.noAt = now();
-      return yes === true && isOn(c);                                          // switched off while it was asked
+      return yes === true && isOn(c) && !stop.aborted;                                          // switched off while it was asked
     };
     looks(s, all, c);
-    const send = () => all.call(c.id, tool, args, { by: { app: s.app, name: app }, confirm, signal: s.stop.signal, encrypted: Boolean(s.ctx.encrypted) });
+    const send = () => all.call(c.id, tool, args, { by: { app: s.app, name: app }, confirm, signal: stop, encrypted: Boolean(s.ctx.encrypted) });
     // changed while the question stood there: shown as it is now, and asked once more
     const r = await send().catch((e) => { if (e.code !== 'changed' || e.gone) throw e; changed = e.now; return send(); });
     const value = r?.data ?? r?.text ?? '';
@@ -365,14 +369,14 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
   /** The codes of connectors/ as the few an app has to know. */
   const CODES = { 'said-no': 'said-no', 'not-connected': 'not-connected', 'sign-in': 'not-connected', 'no-tool': 'not-connected', off: 'not-connected', 'not-allowed': 'not-allowed', 'too-many': 'limit', limit: 'limit' };
-  async function askModel(s, { text }) {
+  async function askModel(s, { text }, stopped) {
     const { cfg } = s.ctx, all = await connectors();
     // Asked of connectors/ whenever the app can know something from one, now or from an earlier time; without that part, only this computer's model counts as safe.
     if ((s.about.uses.length || store.allowed(s.app).looked) && !(all?.mayTell ? all.mayTell(cfg) : !cfg?.provider?.cloud)) throw fail(fill(s.words.cloud, { app: s.about.name }), 'not-allowed');
     // what it asks is made of its own code, and that stays on this computer (builder/stays.mjs)
     const away = cfg?.provider?.cloud || cfg?.builder?.questionsHere === false;       // a cloud service, or an LM Studio on another machine
     if (away && (store.stays(s.app) || store.knowsWork(s.app))) throw fail(fill(s.words.stays, { app: s.about.name }), 'not-allowed');
-    const stop = AbortSignal.any([s.stop.signal, s.asks.signal, AbortSignal.timeout(ASK_MS)]);
+    const stop = AbortSignal.any([stopped, s.asks.signal, AbortSignal.timeout(ASK_MS)]);
     let answer;
     try { answer = await s.ctx.write({ system: SYSTEM, want: text, most: 800, unless: stop }); }
     catch (e) { throw fail(stop.aborted ? s.words.noModel : e.message, 'failed'); }
@@ -382,14 +386,15 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     const fenced = String(answer).trim().match(/^```\w*\n([^]*?)\n?```$/);          // JSON between marks: the app wants what is inside
     return (fenced ? fenced[1] : String(answer)).slice(0, 20000);
   }
-  async function listen(s, { hint }) {
+  async function listen(s, { hint }, stop) {
+    if (stop.aborted) return '';
     if (s.noAt && s.noAt >= s.touchAt) return '';                                // after a no, the next question needs a touch in the app
     const mayNow = s.tapAt && now() >= s.tapAt && now() - s.tapAt < TOUCH_MS && !s.touchUsed;    // before the tap: the clock was set back
     s.touchUsed = true;
-    if (!mayNow && !await put(s, { kind: 'speak', hint })) return '';
+    if (!mayNow && !await put(s, { kind: 'speak', hint }, stop)) return '';
     s.touchUsed = true;
-    if (s.closed) return '';
-    const heard = put(s, { kind: 'hear', hint }), d = s.dialogs.at(-1);
+    if (s.closed || stop.aborted) return '';
+    const heard = put(s, { kind: 'hear', hint }, stop), d = s.dialogs.at(-1);
     d.until = (ms) => { clearTimeout(d.timer); d.timer = setTimeout(() => d.done({}), ms); };
     d.until(HEAR_MS);
     const { words, problem } = await heard;
@@ -403,7 +408,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   function call(s, box, { id, op, args }) {
     s.waits.add(id);
     const { waits } = s;
-    DOES[op](s, args).finally(() => waits.delete(id)).then((value) => s.closed || box.answer(id, value), (e) => s.closed || box.refuse(id, e?.code === 'held' ? s.words.held : e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
+    // the signal of this box, taken now: a mistake later in the same turn stops the box before the call has got any further
+    DOES[op](s, args, s.stop.signal).finally(() => waits.delete(id)).then((value) => s.closed || box.answer(id, value), (e) => s.closed || box.refuse(id, e?.code === 'held' ? s.words.held : e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
       .then(() => draw(s));
   }
 
@@ -419,7 +425,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
   function trouble(s, { text, soft = false, message = '', hint = '', line = 0, what = '', code = '', own = false }) {
     noteFault(s, { message: message || text, hint, line, what, code, own });
-    if (!soft) stopBox(s);
+    if (!soft) { s.fell = s.box; stopBox(s); }
     s.problem = { text, soft };
     draw(s);
   }
@@ -442,6 +448,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     Object.assign(s, { stale: false, midway: false, screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, stuck: false, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
     let box = null;
     const mine = (fn) => (...a) => { if (s.box === box && !s.closed) fn(...a); };  // a box that was ended says nothing any more
+    const setBefore = (fn) => (...a) => { if (s.box === box || (s.fell === box && sessions.has(s.id))) fn(...a); };    // the same for what still had to get its characters when a mistake stopped the box
     const lasts = (fn) => (...a) => { if (s.box === box) fn(...a); };             // what stays after a close: kept, reminders, the line
     box = s.box = openBox({
       code, lang: s.lang, hour12: s.hour12, kept: { ...Object.fromEntries(dataOf(s.app).map), ...(s.asked ? { asked: s.asked } : {}) }, limits,
@@ -463,8 +470,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
           if (news && now() - s.touchAt < NEWS_MS) tapped.set(s.app, { at: Date.now(), of: madeAt(s.app) });
           d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
-        remind: lasts((r) => inScript(s, r, lasts((x) => { if (!s.stale) remind(s, x); else if (s.midway) elsewhere(s); }))),
-        home: lasts((h) => inScript(s, h, lasts((x) => {
+        remind: lasts((r) => inScript(s, r, setBefore((x) => { if (!s.stale) remind(s, x); else if (s.midway) elsewhere(s); }))),
+        home: lasts((h) => inScript(s, h, setBefore((x) => {
           if (s.stale) return;
           leaveLine(s, x);
           draw(s); if (s.lines) { s.n++; wake(s); }

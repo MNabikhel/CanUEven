@@ -55,16 +55,18 @@ export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, s
   }
   const settle = (key, value) => { const o = open.get(key); if (!o) return; open.delete(key); clearTimeout(o.timer); o.resolve(value); };
   watch('ready', L.startMs, isReady);
-  worker.on('message', (m) => {
+  const take = (m) => {
     if (over) return;
+    if (m.t === 'turn') { m.all.forEach(take); return; }                          // one after the other, with nothing in between
     if (m.t === 'ready') settle('ready', { ok: m.ok, has: m.has });
     else if (m.t === 'done') settle(m.turn, { ok: true, ms: m.ms });
-    else if (m.t === 'broken') finish('broken');
+    else if (m.t === 'broken' || m.t === 'memory') finish(m.t);
     else if (m.t === 'show') on.show?.(m.screen);
     else if (m.t === 'save') on.save?.(m.changed);
     else if (m.t === 'failed') on.failed?.({ ...m, hint: m.ours ? '' : hintFor(m.message, code, m.line) });
     else on[m.t]?.(m.t === 'settled' ? m.what : m.t === 'log' ? m.line : m);
-  });
+  };
+  worker.on('message', take);
   worker.on('error', (e) => finish(e?.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'memory' : 'broken'));
   worker.on('exit', () => finish('broken'));
   const send = (m, allow = L.answerMs) => new Promise((resolve) => {

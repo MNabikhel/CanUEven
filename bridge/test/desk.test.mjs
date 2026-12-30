@@ -317,7 +317,7 @@ const own = () => ({ headers: { Origin: `http://localhost:${port}` } });
 const list = async () => (await request('POST', 'pc/desk', {}, own())).json.texts;
 before(async () => {
   await new Promise((r) => lm.listen(0, '127.0.0.1', r)); port = await freePort();
-  bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '1', LLM_MODEL: 'm', LLM_URL: `http://127.0.0.1:${lm.address().port}/v1` }) });
+  bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '1', LLM_MODEL: 'm', STT_URL: 'http://127.0.0.1:1/v1', LLM_URL: `http://127.0.0.1:${lm.address().port}/v1` }) });
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
   for (let i = 0; i < 200; i++) { try { if ((await request('GET', 'health')).status === 200) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
   throw new Error(`bridge did not start:\n${log}`);

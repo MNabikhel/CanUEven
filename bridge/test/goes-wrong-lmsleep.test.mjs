@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import './fixtures/stays-open.mjs';
 import { makeProvider } from '../providers.mjs';
 import { makeTools } from '../glasses/index.js';
 import { makeGlassStore } from '../glassapps/store.mjs';

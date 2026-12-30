@@ -56,9 +56,9 @@ const KNOWN_GAPS = [];
 
 test('44 sentences that shape an app, in six talks', { timeout: 300000 }, async (t) => {
   const lost = [];
-  let n = 0;
+  let n = 0, g = await together(); t.after(() => g.close());
   for (const [wish, said] of TALKS) {
-    const g = await together();                                        // each talk on its own: nothing is carried over
+    if (n) g = await g.anew();                                         // each talk on its own: nothing is carried over
     const name = await begin(g, wish);
     t.diagnostic(`--- ${wish} -> ${name || 'NO APP'}`);
     for (const text of said) {
@@ -70,7 +70,6 @@ test('44 sentences that shape an app, in six talks', { timeout: 300000 }, async 
       // a change a model makes is waited for, as a person waits for "is changed"
       await made(g);
     }
-    await g.close();
   }
   assert.equal(n, 44);
   assert.deepEqual(lost.map((l) => l.split(' => ')[0]), KNOWN_GAPS, `${n - lost.length} of ${n} reached the app:\n${lost.join('\n')}`);
@@ -78,7 +77,7 @@ test('44 sentences that shape an app, in six talks', { timeout: 300000 }, async 
 
 for (const cloud of [false, true]) {
   test(`ordinary asides stay ordinary, ${cloud ? 'and nothing of them goes to a cloud builder' : 'with the builder on this computer'}`, { timeout: 300000 }, async (t) => {
-    const g = await together({ cloud }), taken = [];
+    const g = await together({ cloud }), taken = []; t.after(() => g.close());
     const name = await begin(g, 'Make me an app that counts my push-ups, goal twenty.'), before = g.builds();
     const asides = [...ASIDES, ...TIRED.filter((x) => x[1] === 'aside').map((x) => x[0])];
     for (const text of asides) {
@@ -89,13 +88,12 @@ for (const cloud of [false, true]) {
     }
     assert.equal(ASIDES.length, 40);
     assert.equal(g.builds(), before, 'a model was asked to build or change something');
-    await g.close();
     assert.deepEqual(taken, []);
   });
 }
 
 test('a tired person\'s ways of shaping it', { timeout: 200000 }, async (t) => {
-  const g = await together(), lost = [];
+  const g = await together(), lost = []; t.after(() => g.close());
   const name = await begin(g, 'Make me an app that counts my push-ups, goal twenty.');
   for (const [text, want] of TIRED) {
     if (want !== 'reach') continue;
@@ -105,7 +103,6 @@ test('a tired person\'s ways of shaping it', { timeout: 200000 }, async (t) => {
     if (!REACHED.test(what)) lost.push(`${text} => ${what}`);
     if (/^card/.test(what)) await g.doubleTap();
   }
-  await g.close();
   assert.equal(TIRED.length, 15);
   assert.deepEqual(lost, []);
 });

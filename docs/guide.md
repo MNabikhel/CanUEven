@@ -991,7 +991,7 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 | `npm start` | What the start files run: the app in the web browser, or in its own window if that is switched on |
 | `npm run browser` | The same screens in the web browser, with the bridge in the terminal |
 | `npm run bridge` | Only the bridge |
-| `npm test` | The automated checks: every `*.test.mjs` in `bridge/test`. `npm test -- lib tools` runs only `lib.test.mjs` and `tools.test.mjs` |
+| `npm test` | The automated checks: it prints what failed and a last line with the count. `npm test -- orders` runs one file of them (`test/orders.test.mjs`), `npm test -- --near` only those that fit what you changed, which does not replace the full run |
 | `npm run qr`, `npm run url`, `npm run sim` | The phone's code in the terminal, its address, Even's simulator |
 
 `test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux),
@@ -1028,7 +1028,7 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `CHANGELOG.md` | What changed in each version |
 | `docs/` | The guides: `guide.md`, `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `tested.md`, `known-faults.md`, `licences.md`, and the pictures |
 | `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs`. `real-shortcut.mjs` does the same for the shortcut |
-| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on each of them: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
+| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on each of them: for every pull request, a draft one too, and for every push to the default branch. Two or three machines share the check files out between them, so that it is quicker. The two Macs do so with a different Node.js each: a fault that needs a Mac and the other version is not seen. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default

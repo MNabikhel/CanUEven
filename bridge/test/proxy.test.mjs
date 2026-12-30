@@ -10,6 +10,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import './fixtures/stays-open.mjs';
 import { netFetch, proxyFor, readAddress, isNear, fromWindows, fromMac, proxyWords, following } from '../proxy.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
 import { checkForUpdate } from '../update.mjs';

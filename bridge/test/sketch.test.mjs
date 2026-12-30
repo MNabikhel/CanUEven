@@ -24,7 +24,8 @@ const LINE = ['{"text":"4:00","at":[170,130],"size":60,"bold":true,"align":"cent
 const block = (lines = LINE, end = 'END\n') => `SKETCH:\n${lines.join('\n')}\n${end}`;
 const HEAD = 'NAME: Tea Timer\nABOUT: Counts down\n', FENCED = `\`\`\`js\n${CODE}\n\`\`\``;
 const whole = (b = block()) => `${HEAD}${b}${FENCED}`;
-const until = async (fn, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => { setTimeout(r, 5); }); } };
+// The app gives a locked box 15 s to start (startMs in glassapps/box.mjs) and tries once more after that: so long an app may take on a busy computer.
+const until = async (fn, ms = 45000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => { setTimeout(r, 5); }); } };
 
 test('the model is told in one place, every example shows it, and a model here gets at most 600 letters more', () => {
   for (const short of [true, false]) {
@@ -123,7 +124,7 @@ function workshop(answers, { cloud = true, now = Date.now } = {}) {
   const next = async () => { await until(() => go); const f = go; go = null; f(); await new Promise((r) => { setTimeout(r, 5); }); };
   const writes = () => until(() => go);
   const begin = maker.begin; maker.begin = (request, how = {}) => begin(request, { tapped: true, ...how });      // these press for their builds
-  return Object.assign(w, { dir, store, maker, next, writes, settled: (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; }) });
+  return Object.assign(w, { dir, store, maker, next, writes, settled: (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; }).catch((e) => { const n = maker.news(id); throw new Error(`${e.message}: it is still ${n.state}, ${n.step}; asked ${w.asked} times; ${JSON.stringify(w.logs)}`); }) });
 }
 const HALF = `${HEAD}SKETCH:\n${LINE[0]}\n${LINE[1]}\n`, FAULTY = whole().replace('this.n++;', 'nothing.there;');
 

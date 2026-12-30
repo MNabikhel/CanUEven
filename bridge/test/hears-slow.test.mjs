@@ -8,6 +8,7 @@ import path from 'node:path';
 import { featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { SAID } from '../glassapps/runner.mjs';
+import { whatFits } from '../glassapps/hears.mjs';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-slow-'));
 const ctxFor = (text) => {
@@ -48,6 +49,20 @@ test('too slow once: it is tried once more by itself, and noted once', async () 
   const got = await said('I just watered the plants', 1);
   assert.equal(got.tool?.kind, 'app', got.reply);
   assert.match(await asked(), /today|just/i);
+});
+
+test('too slow only for the picture after "undo": it is taken back all the same, and the glasses say so in words', async () => {
+  const about = store.get('last-time'), was = store.kept('last-time');
+  for (const [text, words] of [['I just watered the plants', 'Taken back'], ['我刚浇了花', '已撤回']]) {
+    const ctx = ctxFor(text), fits = await whatFits(text, about, ctx), it = await runner.say('last-time', fits.words, fits.found, { lang: ctx.lang, ctx, sentence: text });
+    assert.equal((await it.commit()).ok, true); assert.notDeepEqual(store.kept('last-time'), was);
+    store.code = () => 'app({ start(g) {}, said(g) { for (;;) {} } });';
+    try {
+      const { ok, view } = await it.undo();
+      assert.equal(ok, true); assert.deepEqual(store.kept('last-time'), was, 'as before');
+      assert.equal(view.picture, undefined); assert.ok(view.lines.includes(words), view.lines.join('\n')); assert.match(view.lines[0], /^(?:Last Time|\p{Script=Han}+)$/u);
+    } finally { store.code = code; }
+  }
 });
 
 test('as one of two orders: that order is said to have taken too long, and no model is asked', async () => {

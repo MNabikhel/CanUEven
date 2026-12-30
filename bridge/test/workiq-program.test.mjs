@@ -787,9 +787,21 @@ test('the bridge: a question refused when its turn comes does not stop the idle 
   assert.equal((await request(b.port, 'GET', 'health')).json.workIq.error, undefined, 'the idle time ran out and it was forgotten');
 });
 
+// A bridge whose Work IQ program always fails, for the checks of what becomes of its words. Those that leave the settings alone
+// share one: each begins with a new conversation, sees that Home says nothing yet, and lets it fail anew. Choosing another
+// model is only a change on a bridge that has not chosen it yet, so those checks start their own.
+const quoting = () => startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+let echo = null;
+async function echoing() {
+  const b = await (echo ??= quoting());
+  assert.equal((await request(b.port, 'POST', 'reset')).status, 200);
+  assert.deepEqual((await request(b.port, 'GET', 'health')).json.workIq, { on: true, via: 'program' });
+  return b;
+}
+
 test('the bridge: Reset also forgets what Work IQ said when it failed', async () => {
   reset();
-  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+  const b = await echoing();
   assert.notEqual((await ask(b.port, 'Which meeting is about the budget?')).status, 200);
   assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
   assert.equal((await request(b.port, 'POST', 'reset')).status, 200);
@@ -800,7 +812,7 @@ test('the bridge: Reset also forgets what Work IQ said when it failed', async ()
 
 test('the bridge: choosing another model also forgets what Work IQ said when it failed', async () => {
   reset();
-  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+  const b = await quoting();
   assert.notEqual((await ask(b.port, 'Which meeting is about the budget?')).status, 200);
   assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
   const other = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', model: 'qwen/qwen3-1.7b', workIq: true, workIqOk: true, workIqVia: 'program' }) });
@@ -812,7 +824,7 @@ test('the bridge: choosing another model also forgets what Work IQ said when it 
 
 test('the bridge: what Work IQ said when it failed is shown only on this computer', async () => {
   reset();
-  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+  const b = await echoing();
   const failed = await ask(b.port, 'Which meeting is about the budget?');
   assert.notEqual(failed.status, 200);
   const phone = await request(b.port, 'GET', 'health', { headers: { Host: `192.168.1.20:${b.port}` } });
@@ -827,18 +839,18 @@ async function held(b, question) {
   let letGo;
   lm.hold = new Promise((resolve) => { letGo = resolve; });
   const asking = ask(b.port, question);
-  for (let i = 0; i < 100 && !lm.asked.length; i++) await sleep(20);
+  for (let i = 0; i < 1000 && !lm.asked.length; i++) await sleep(20);          // Work IQ's program starts first: seconds on a busy computer
   assert.ok(lm.asked.length, 'the model has the question');
   return { asking, letGo: () => { letGo(); lm.hold = null; } };
 }
 
-for (const [what, forget] of [
-  ['Reset', (b) => request(b.port, 'POST', 'reset')],
-  ['choosing another model', (b) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', model: 'qwen/qwen3-1.7b', workIq: true, workIqOk: true, workIqVia: 'program' }) })],
+for (const [what, start, forget] of [
+  ['Reset', echoing, (b) => request(b.port, 'POST', 'reset')],
+  ['choosing another model', quoting, (b) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', model: 'qwen/qwen3-1.7b', workIq: true, workIqOk: true, workIqVia: 'program' }) })],
 ]) {
   test(`the bridge: a Work IQ question that fails after ${what} does not bring what Work IQ said back to Home`, async () => {
     reset();
-    const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+    const b = await start();
     const q = await held(b, 'slow: when is my next meeting?');
     try {
       const done = await forget(b);

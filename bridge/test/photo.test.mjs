@@ -336,7 +336,7 @@ const fake = http.createServer((req, res) => {
     if (req.url === '/api/v1/models') return out(200, { models: lm.models });
     if (req.url !== '/v1/chat/completions') return out(404, {});
     const mine = JSON.parse(Buffer.concat(parts)); lm.requests.push(mine);
-    await new Promise((r) => setTimeout(r, lm.slow));
+    await new Promise((r) => setTimeout(r, lm.slow)); await lm.held;
     if (lm.refuse) return out(400, { error: { message: lm.refuse } });
     if (!mine.stream) return out(200, { choices: [{ message: { role: 'assistant', content: lm.pieces.join('') } }] });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -361,7 +361,8 @@ async function startBridge(name, more = {}, node = '') {
   b.url = (route) => `http://127.0.0.1:${port}/k/${KEY}/${route}`;
   b.ask = async (text) => (await b.call('POST', 'ask-text', { text })).json;
   b.send = async (lang = 'en') => (await b.call('POST', 'do/photo', { picture: PICTURE, lang })).json;
-  for (let i = 0; i < 150 && !b.log.includes('Privacy:'); i++) await new Promise((r) => setTimeout(r, 100));
+  // up to a minute: a busy computer takes its time. One that has ended will not come.
+  for (const end = Date.now() + 60000; Date.now() < end && (child.exitCode ?? child.signalCode) === null && !b.log.includes('Privacy:');) await new Promise((r) => setTimeout(r, 100));
   assert.match(b.log, /Privacy:/, b.log);
   return b;
 }
@@ -370,8 +371,13 @@ before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-photo-'));
   await listen(fake);
   const clock = `import fs from 'node:fs'; const now = Date.now; Date.now = () => now() + (fs.existsSync(${JSON.stringify(path.join(dir, 'slept'))}) ? 3600000 : 0);`;
+  // time passes when the check says so: the file holds how many ms have. The waits of a second and more go by it too
+  const passing = `import fs from 'node:fs'; let last = 0; const now = Date.now, ran = performance.now.bind(performance), wait = setTimeout;
+    const passed = () => { try { last = Math.max(last, Number(fs.readFileSync(${JSON.stringify(path.join(dir, 'passed'))}, 'utf8'))); } catch { /* none yet */ } return last; };
+    Date.now = () => now() + passed(); performance.now = () => ran() + passed();
+    globalThis.setTimeout = (f, ms, ...more) => { if (!(ms >= 1000)) return wait(f, ms, ...more); const end = Date.now() + ms, t = setInterval(() => { if (Date.now() >= end) { clearInterval(t); f(...more); } }, 10); return t; };`;
   const hears = path.join(dir, 'hears.mjs'); fs.writeFileSync(hears, "setTimeout(() => console.log('How do I say in Spanish: my clinic is closed'), 1500);");   // slow speech-to-text
-  [b, cloud, brief, sleeper, short] = await Promise.all([startBridge('local', { STT_CMD: `"${process.execPath}" "${hears}"` }), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' }), startBridge('sleeper', {}, `data:text/javascript,${encodeURIComponent(clock)}`), startBridge('short', { FORGET_AFTER_MIN: '0.07' })]);
+  [b, cloud, brief, sleeper, short] = await Promise.all([startBridge('local', { STT_CMD: `"${process.execPath}" "${hears}"` }), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' }), startBridge('sleeper', {}, `data:text/javascript,${encodeURIComponent(clock)}`), startBridge('short', { FORGET_AFTER_MIN: '1' }, `data:text/javascript,${encodeURIComponent(passing)}`)]);
 });
 after(() => { for (const x of bridges) x.child.kill(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 const pictures = (r) => r.messages.flatMap((m) => (Array.isArray(m.content) ? m.content.filter((p) => p.type === 'image_url').map((p) => [m.role, p.image_url.url]) : []));
@@ -492,17 +498,25 @@ test('bridge: a picture does not outlive the idle time when the computer slept t
   assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /image_url|What is it/); assert.equal((await sleeper.call('GET', 'do/photo')).json.id, 0);
 });
 test('bridge: interpreting for someone does not keep the earlier conversation in memory; a question does', async () => {
-  const said = () => short.ask('what do you know about me'), turn = () => short.call('POST', 'do/interpret-say', { text: 'Good morning', from: 'en', to: 'es' }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const said = () => short.ask('what do you know about me'), turn = () => short.call('POST', 'do/interpret-say', { text: 'Good morning', from: 'en', to: 'es' });
+  let passed = 0; const pass = async (s) => { fs.writeFileSync(path.join(dir, 'passed'), String(passed += s * 1000)); await new Promise((r) => setTimeout(r, 60)); };
+  /** So many seconds pass while the model is at work on this. */
+  const during = async (s, begin) => {
+    let go; const before = lm.requests.length; lm.held = new Promise((r) => { go = r; });
+    const going = begin(); for (let i = 0; lm.requests.length === before; i++) { assert.ok(i < 1500, 'the model is asked'); await new Promise((r) => setTimeout(r, 20)); }
+    await pass(s); go(); lm.held = null; return going;
+  };
   lm.pieces = ['Buenos.'];
   await short.ask('I have a migraine. What helps?'); assert.match((await said()).reply, /last question/);
-  for (let i = 0; i < 9; i++) { await wait(500); assert.equal((await turn()).json.text, 'Buenos.'); }
-  assert.match((await said()).reply, /No questions are remembered/, '4.2 seconds without a question');
+  for (let i = 0; i < 9; i++) { await pass(7); assert.equal((await turn()).json.text, 'Buenos.'); }
+  assert.match((await said()).reply, /No questions are remembered/, 'a minute without a question');
   // the time runs out while a turn is being translated
-  await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await turn(); lm.slow = 0; await wait(100); assert.match((await said()).reply, /No questions are remembered/);
+  await short.ask('I have a migraine. What helps?'); await pass(45); await during(20, turn); assert.match((await said()).reply, /No questions are remembered/);
+  // and with nothing in between: an ordinary question is forgotten a minute later
+  await short.call('POST', 'reset'); await short.ask('I have a migraine. What helps?'); await pass(61); assert.match((await said()).reply, /No questions are remembered/, 'after an ordinary question');
   // one sentence to translate is a question of the wearer's: it starts the time again, also when that ran out meanwhile
-  // on a slow computer every step here may take 2.5 seconds longer than it should, and the translation still ends after the 4.2
-  await wait(100); await short.ask('I have a migraine. What helps?'); await wait(1500); lm.slow = 3500; await short.ask('How do I say in Spanish: good morning'); lm.slow = 0;
-  assert.match((await said()).reply, /last 2 questions/); await wait(1500); assert.match((await said()).reply, /last 2 questions/);
+  await short.ask('I have a migraine. What helps?'); await pass(45); await during(50, () => short.ask('How do I say in Spanish: good morning'));
+  assert.match((await said()).reply, /last 2 questions/); await pass(20); assert.match((await said()).reply, /last 2 questions/);
 });
 test('bridge: a sentence that was being translated when everything was forgotten stays forgotten', async () => {
   Object.assign(lm, { slow: 400, pieces: ['Buenos.'] });
@@ -541,7 +555,7 @@ test('bridge: "keep that" after a question that got no answer, or an app, does n
   await answer(); lm.refuse = 'broken'; assert.ok((await b.ask('Why is the sky blue?')).error); lm.refuse = ''; await older('an error');
   await answer(); lm.pieces = []; await b.ask('Why is the sky blue?'); await older('an empty answer');
   await answer(); await b.ask('Create a ping pong game'); await older('an app');
-  for (let i = 0; i < 100 && (await b.call('GET', 'pc/apps')).text.includes('"building"'); i++) await new Promise((r) => setTimeout(r, 50));   // the app is asked for in the background
+  for (let i = 0; i < 600 && (await b.call('GET', 'pc/apps')).text.includes('"building"'); i++) await new Promise((r) => setTimeout(r, 50));   // the app is asked for in the background
   await answer(); await b.call('POST', 'pc/kept-switch', { on: false });
 });
 test('bridge: "keep that" after a list does not offer an older answer', async () => {
