@@ -215,7 +215,7 @@ test('timer: digits, bar and name fit in every language, short, over an hour and
   assert.notEqual(g.scene.pictures[0].key, was.pictures[0].key, 'the digits go on'); assert.equal(g.scene.pictures[1].key, was.pictures[1].key, 'the bar is not sent again for five seconds of ten hours');
 });
 test('timer: a swipe takes a minute off or puts one on, never the last one', () => {
-  const g = worn(), left = () => g.tools.note; g.tools.take({ ...TIMER, seconds: 150, label: 'tea' }); assert.match(g.bottom(), /Swipe: 1 min more or less/);
+  const g = worn(), left = () => g.tools.note; g.tools.take({ ...TIMER, seconds: 150, label: 'tea' }); assert.match(withHold(g.bottom()), /Hold: talk   Swipe: \+\/- 1 min   Double tap/, 'also beside the words for talking'); g.tools.tap(); assert.match(withHold(g.bottom()), /Hold: talk   Swipe: \+\/- 1 min   Double tap: remove/); g.tools.tap();
   assert.match(g.shapes(), /2:30/); g.tools.down(); assert.match(g.shapes(), /1:30/); g.tools.down(); assert.match(g.shapes(), /0:30/); g.tools.down(); assert.match(g.shapes(), /0:30/, 'less than a minute stays'); g.tools.up(); assert.match(g.shapes(), /1:30/); assert.ok(left() !== undefined);
   g.tools.take({ ...TIMER, seconds: 600, label: 'rice' }); g.tools.down(); assert.match(g.all(), /2 timers/, 'with several a swipe down shows them all'); fits(g.scene, 'the list'); assert.match(g.shapes(), /"text\\":\\"Rice/);
 });
