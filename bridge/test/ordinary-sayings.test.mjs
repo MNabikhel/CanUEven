@@ -82,6 +82,14 @@ test('a question of its own behind "remind me to check if ..." or "to tell Tom w
   }
 });
 
+test('"ask the doctor how long it takes and what is the dose" stays whole in the reminder, whatever was ordered before it', async () => {
+  for (const [say, all, other] of [['add bread to my list and remind me in three hours to ask the doctor how long it takes and what is the dose', /^ask the doctor how long it takes and/, 'list bread'], ['set a timer for ten minutes and remind me in three hours to ask Anna where we meet and what are the plans', /^ask Anna where we meet and what are t/, 'timer 600'],
+    ['add bread to my list and remind me in three hours to tell Tom where we meet and what is the plan', /^tell Tom where we meet and what is th/, 'list bread'], ['add bread to my list and remind me in three hours to find out when the train leaves and what does the ticket cost', /^find out when the train leaves and wh/, 'list bread'],
+    ['remind me in three hours to ask the doctor how long it takes and what is the dose', /^ask the doctor how long it takes and/]]) {
+    const r = await said(say); assert.ok(names().some((n) => all.test(n)), `${say}: ${names().join('|')}`); assert.equal(g.sent.length, 0, say); if (other) assert.ok(did(r).includes(other), say);
+  }
+});
+
 test('"him" in a reminder stays "him", and is never the milk just put on the list', async () => {
   for (const [say, label] of [['把牛奶加到清单，三小时后提醒我问汤姆他几点来', /问汤姆他几点来/], ['把牛奶加到清單，三小時後提醒我問湯姆他幾點來', /湯姆他幾點來/], ['add milk to my list and remind me in three hours to ask Tom when I can see him?', /ask Tom when I can see him/]]) {
     const r = await said(say); assert.match(names().join('|'), label, say); assert.match(did(r).join('|'), /list (?:milk|牛奶)/, say);
