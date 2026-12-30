@@ -147,7 +147,7 @@ export default {
       return { rows: [{ text: t.cannot, no: true }] };
     }
     function begin(tool, lang) {
-      const t = w(lang), main = (tool.lines ?? []).map((l) => ({ from: l.from ?? '', text: String(l.text ?? '').replace(OPENS, ''), no: l.no, done: l.done })).filter((l) => l.text), parts = [], also = tool.also ?? [], timers = [];
+      const t = w(lang), main = (tool.lines ?? []).map((l) => ({ from: l.from ?? '', text: String(l.text ?? '').replace(OPENS, ''), no: l.no, done: l.done, ...(l.answer ? { own: true, answer: true } : {}) })).filter((l) => l.text), parts = [], also = tool.also ?? [], timers = [];
       for (const each of also) {
         const did = quiet(each, t, lang), first = each.timers?.[0] ?? each;
         // the computer's own line for it, which cannot know whether the timer started: this one takes its place
@@ -174,7 +174,7 @@ export default {
     }
     function undo() {
       const was = it, { rec } = it;
-      const over = (text, how) => { rec.over = true; rec.main = [{ from: '', text, ...how }]; was.note = ''; ended(); };
+      const over = (text, how) => { rec.over = true; rec.main = [{ from: '', text, ...how }, ...rec.main.filter((l) => l.answer)]; was.note = ''; ended(); };
       const ended = () => { was.busy = false; was.page = 0; if (it === was) { mark(); if (isOpen()) open(); } };
       unask(); takeBack(rec);
       if (!rec.computer) return over(w().back);

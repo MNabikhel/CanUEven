@@ -53,7 +53,10 @@ function pieces(text) {
   for (const m of simplified(text).matchAll(JOINT)) {
     const to = m.index, next = to + m[0].length, before = text.slice(from, to), rest = text.slice(next), it = clean(rest.slice(0, 80)), s = simplified(it).toLowerCase();
     if (!it || !clean(before) || INSTEAD.test(rest) || NOT_SO.test(before)) continue;
-    if (!OPENS.test(s) && !(/[\u3400-\u9fff]/u.test(s) && ZH_OPENS.test(s.split(/[,.;!?，。；！？]/u)[0]))) continue;
+    // "还有秘鲁的首都是哪里": this question asks at its end, and 还有 says that it is one more thing
+    // "顺便问她医生是谁" is what the person wants to be reminded of
+    const more = /还有|另外|顺便/u.test(m[0]) && /是(?:哪里|哪儿|谁)$/u.test(s) && !/^(?:再|也|去|要)*(?:问|告诉|跟|和|对|向|找|请|让|叫|打听|了解|确认|弄清|搞清|核对)/u.test(s);
+    if (!more && !OPENS.test(s) && !(/[\u3400-\u9fff]/u.test(s) && ZH_OPENS.test(s.split(/[,.;!?，。；！？]/u)[0]))) continue;
     // "Friday, no, Saturday, Saturday's plans": said once more, not something else
     const ends = simplified(before).toLowerCase().replace(/[\s,.!?，。！？、]+$/u, ''), word = s.match(/^[a-z']{3,}|^[\u3400-\u9fff]{2}/)?.[0];
     if (word && ends.endsWith(word)) continue;
@@ -65,8 +68,9 @@ function pieces(text) {
 }
 
 /** { order: { feature, asked, ctx, said }, question } when the sentence is one order and one ordinary question, or null.
- *  order(part): who does this part, or null. It asks the features, so it is asked as little as possible. */
-export async function orderAndQuestion(text, order, claimed) {
+ *  order(part): who does this part, or null. It asks the features, so it is asked as little as possible.
+ *  both(part): who does all of a half that holds two orders itself, or null. */
+export async function orderAndQuestion(text, order, claimed, both) {
   const said = String(text ?? '').trim();
   if (said.length > LONGEST || WHOLE.test(loosen(said).s)) return null;
   const cut = pieces(said);
@@ -85,7 +89,9 @@ export async function orderAndQuestion(text, order, claimed) {
       const it = free && await order(wish);
       // "what did I promise Anna" is for the app that hears it, not the model: then the assistant does both
       if (fits(it) && await claimed?.(question)) return null;
-      if (fits(it)) return { order: { ...it, said: wish }, question };
+      // "set a timer and remind me at six and how many ...": whoever takes the first order would drop the other without a word
+      const all = free && (!it || fits(it)) ? await both?.(wish) : null;
+      if (all || fits(it)) return { order: { ...(all ?? it), said: wish }, question };
     }
   }
   return null;
