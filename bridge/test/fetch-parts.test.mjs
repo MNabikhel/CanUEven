@@ -156,6 +156,12 @@ test('in a terminal, when nothing has arrived for a minute the line says so, and
   assert.equal(await one.end, 0, one.out);
   const [last, wiped] = one.out.match(/\r([^\r]+)\r( +)\r  App parts:   downloaded\.\n$/).slice(1);
   assert.ok(wiped.length >= last.length && wiped.length < 80, `"${last}" is wiped, on one line of a window`);
+
+  // a network that is silent from the start: npm is still at the one small part that is asked for first
+  const d = copy(), go2 = d.at('go'), two = d.begin({ NPM_PACK: 'waits', GO: go2 }, ['--import', pathToFileURL(terminal).href]);
+  try { await until('the line at the first small part', () => still.test(two.out)); } finally { fs.writeFileSync(go2, ''); }
+  assert.equal(await two.end, 0, two.out);
+  assert.match(two.out, /still trying \r {79}\r/, 'wiped before the next line');
 });
 
 test('two starts at once: the second waits, and npm runs once', async () => {

@@ -196,9 +196,28 @@ function whenDone(child) {
   const end = new Promise((r) => { child.once('error', (e) => r(e.code)); child.once('close', (code) => r(code === 0 ? '' : '?')); });
   return { end, text: () => text };
 }
+/** In a terminal: one line that says how much has arrived, until the answer is called, which wipes it.
+ *  had: bytes that were in the folder before, and so are not counted. */
+function showCount(place, had) {
+  if (!process.stdout.isTTY) return () => {};
+  let ended = false, most = 0, rose = Date.now(), blank = 40;             // blank: how much of the line there is to wipe
+  (async () => {
+    // npm's copies of downloads count too, when they are kept in this folder (the start files see to that)
+    const cache = /[\\/]\.local[\\/]npm-cache$/.test(process.env.npm_config_cache ?? '') ? process.env.npm_config_cache : path.join(place, 'none'), before = await sizeOf(cache);
+    while (!ended) {
+      const here = await sizeOf(place) - had + await sizeOf(cache) - before;
+      if (here > most) { most = here; rose = Date.now(); }
+      const quiet = Date.now() - rose > QUIET_MS, line = words(quiet ? '{0} MB so far, nothing has arrived for a minute, still trying' : '{0} MB so far');
+      if (!ended) process.stdout.write(`${!quiet && blank > 40 ? `\r${' '.repeat(blank)}` : ''}\r${words(LINE)}${line.replace('{0}', Math.round(most / 1e6))} `);
+      blank = quiet ? 79 : 40;
+      await sleep(2500);
+    }
+  })();
+  return () => { ended = true; process.stdout.write(`\r${' '.repeat(blank)}\r`); };
+}
 /** Before all the parts, one small one of them is asked for. When the network says no, that is
  *  known after a few requests, and not after one for every part. Answers like runNpm. */
-async function tryOne(place) {
+async function tryOne(place, had) {
   let spec = '';
   try {
     const list = Object.entries(JSON.parse(read(path.join(place, 'package-lock.json'))).packages);
@@ -207,39 +226,26 @@ async function tryOne(place) {
   } catch { /* no list: npm says what it makes of that */ }
   if (!/^(@[\w.-]+\/)?[\w.-]+@\d[\w.+-]*$/.test(spec)) return '';
   npm = startNpm(['pack', spec, '--dry-run', '--prefer-online', AT_ONCE, ...patient(3)], place, { ...process.env });
-  const run = whenDone(npm);
+  const run = whenDone(npm), wipe = showCount(place, had);
   let slow = false;
   const limit = setTimeout(() => { slow = true; endAll(npm); }, TRY_MS);
   const failed = await run.end;
   clearTimeout(limit);
+  wipe();
   npm = null;
   return slow ? 'ETIMEDOUT' : failed && (codeFrom(run.text()) || failed);
 }
-/** Runs npm in that folder. Answers with '' when all went well, else with a code ('?' for none).
- *  had: bytes that were in the folder before, and so are not counted as fetched. */
+/** Runs npm in that folder. Answers with '' when all went well, else with a code ('?' for none). */
 async function runNpm(place, window, had = 0) {
   const args = ['install', '--no-audit', '--no-fund', ...(window ? [] : ['--omit=dev']), AT_ONCE, ...patient(5)];
   const env = { ...process.env };
   // Linux: without 270 MB for graphics cards, which are not used and come from yet another site
   if (process.platform === 'linux') env.ONNXRUNTIME_NODE_INSTALL ??= 'skip';
   npm = startNpm(args, place, env);
-  let ended = false, most = 0, rose = Date.now(), blank = 40;
-  const run = whenDone(npm), end = run.end.finally(() => { ended = true; });
-  if (process.stdout.isTTY) (async () => {
-    // npm's copies of downloads count too, when they are kept in this folder (the start files see to that)
-    const cache = /[\\/]\.local[\\/]npm-cache$/.test(env.npm_config_cache ?? '') ? env.npm_config_cache : path.join(place, 'none'), before = await sizeOf(cache);
-    while (!ended) {
-      const here = await sizeOf(place) - had + await sizeOf(cache) - before;
-      if (here > most) { most = here; rose = Date.now(); }
-      const quiet = Date.now() - rose > QUIET_MS, line = words(quiet ? '{0} MB so far, nothing has arrived for a minute, still trying' : '{0} MB so far');
-      if (!ended) process.stdout.write(`${!quiet && blank > 40 ? `\r${' '.repeat(blank)}` : ''}\r${words(LINE)}${line.replace('{0}', Math.round(most / 1e6))} `);
-      blank = quiet ? 79 : 40;                                            // how much of the line there is to wipe
-      await Promise.race([sleep(2500), end]);
-    }
-  })();
-  const failed = await end;
+  const run = whenDone(npm), wipe = showCount(place, had);
+  const failed = await run.end;
+  wipe();
   npm = null;
-  if (process.stdout.isTTY) process.stdout.write(`\r${' '.repeat(blank)}\r`);
   const code = codeFrom(run.text());
   return failed || code === 'ENOSPC' ? code || failed : '';               // with a full disk npm can say that all went well
 }
@@ -319,7 +325,7 @@ async function fetchParts(base, window, meanwhile = () => false) {
   try {
     await prepare();
     const had = whole(modules) ? useAgain(modules, fresh, path.join(local, 'parts.json')) : 0;
-    let failed = await tryOne(place);
+    let failed = await tryOne(place, had);
     if (failed) return failed;
     failed = await runNpm(place, window, had);
     // With what was here, npm can stumble where an empty folder works: then once more from nothing.

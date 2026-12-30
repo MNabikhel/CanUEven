@@ -56,8 +56,8 @@ rem then nothing new is put there: the private copy that did not run is all ther
 if not defined NEW if defined OLD set "STUCK=1"
 if not defined NEW goto not_fetched
 if defined OLD move ".local\node" "%NEW%\old" >nul 2>nul || if exist ".local\node" set "STUCK=1"
-rem a download that stands still for a minute ends, with code 28
-call curl -fL --progress-bar --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "%NEW%\node.zip" "https://nodejs.org/dist/%NODE_VERSION%/%NODE_DIR%.zip"
+rem a download that stands still for two minutes ends, with code 28
+call curl -fL --progress-bar --connect-timeout 20 --speed-limit 1000 --speed-time 120 -o "%NEW%\node.zip" "https://nodejs.org/dist/%NODE_VERSION%/%NODE_DIR%.zip"
 set "CODE=%errorlevel%"
 if not "%CODE%"=="0" goto not_fetched
 call certutil -hashfile "%NEW%\node.zip" SHA256 | findstr /i /c:"%NODE_SUM%" >nul

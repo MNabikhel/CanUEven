@@ -39,13 +39,15 @@ test('Windows: a Node.js that is still too old after a failed fetch stops the st
 });
 
 // Without these, curl waits without end for a server that says nothing. Its code is then 28, which has its sentence.
+// Two minutes and not one: a company network can hold a whole file back while it looks at it, and only then pass it on.
 test('Both start files give up on a download of Node.js that stands still', () => {
   for (const [name, line] of [['mac-start.command', /\bcurl -fL .*/g], ['windows-start.bat', /^call curl .*/gm]]) {
     const calls = read(name).match(line);
     assert.equal(calls?.length, 1, name);
-    assert.match(calls[0], / --connect-timeout 20 --speed-limit 1000 --speed-time 60 /, name);
+    assert.match(calls[0], / --connect-timeout 20 --speed-limit 1000 --speed-time 120 /, name);
   }
-  assert.match(read('mac-start.command'), /^  wget -T 60 -t 3 -O "\$1" "\$2"$/m, 'and wget, which would try 20 times for 15 minutes each');
+  // wget goes on where it stopped at each try, so a line that often drops needs more than a few
+  assert.match(read('mac-start.command'), /^  wget -T 120 -t 10 -O "\$1" "\$2"$/m, 'and wget, which would try 20 times for 15 minutes each');
 });
 
 // Some values are written into both start files by hand. update.mjs reads DEPS from the Mac
@@ -494,6 +496,8 @@ test('README and the guide: the ZIP of the main branch, the Mac way as open as t
     for (const system of ['Windows', 'Mac']) assert.match(read(name), new RegExp(`<details open>\\r?\\n<summary><b>${system}</b>`), `${name}: ${system}`);
   }
   for (const [name, words] of [['README.md', 'Already have CanUEven?'], ['README.zh-CN.md', '已经有 CanUEven？'], ['docs/guide.md', 'Already have CanUEven?']]) assert.ok(read(name).includes(words), name);
+  // three places in the guide send people who have it to Step 1
+  assert.match(read('docs/guide.md'), /Do not download it again, unless another part of this guide sent you here:/);
 });
 
 // docs/apps.md counts the included apps and names the ones that listen while closed. An app added later changes both.
