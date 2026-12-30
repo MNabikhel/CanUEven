@@ -47,7 +47,7 @@ test('Ready Together: "the chicken is in" starts the dish as the tap does, and o
 });
 test('Ready Together: the line below says that a swipe down takes back the start, once something is started', async () => {
   const min = 60000, dinner = () => ({ plan: { eat: +at + 90 * min, going: true, dishes: [{ name: 'Roast chicken', min: 75 }, { name: 'Potatoes', min: 40 }] } });
-  for (const [lang, back, undo] of [['en', /Down: back$/, /Down: undo start$/], ['zh', /下滑：返回$/, /下滑：撤销开始$/]]) {
+  for (const [lang, back, undo] of [['en', /Down: back$/, /Down: undo start$/], ['zh', /下滑：返回$/, /下滑：撤回开始$/]]) {
     const a = open('ready-together', { at: new Date(+at + 15 * min), lang, kept: dinner() }), on = () => a.kept.plan.dishes.map((d) => Boolean(d.on)); await a.start();
     await a.tap(); assert.deepEqual(on(), [true, false]); assert.match(a.text, undo);
     await a.wait(35); await a.tap(); assert.deepEqual(on(), [true, true]); assert.match(a.text, undo, 'everything is on');

@@ -1987,8 +1987,8 @@ async function applySettingsNow(input, overtaken) {
   } else if (fresh.workIq && (otherWorkIq || otherModel || 'LLM_API_KEY' in changes)) {
     try { await unlessOvertaken(fresh.provider.checkWorkIq(fresh.workIq, { cancel: overtaken })); } catch (e) { throw bad(e); }
   }
-  // the model that answers already is only made the chosen one: the conversation goes on
-  const sameModel = otherModel && !fresh.provider.cloud && fresh.provider.name === cfg.provider.name
+  // the model that answers already is only made the chosen one: the conversation goes on. Not with Work IQ on: what it said is forgotten with every choice, as ever
+  const sameModel = otherModel && !cfg.workIq && !fresh.workIq && !fresh.provider.cloud && fresh.provider.name === cfg.provider.name
     && await Promise.race([new Promise((r) => { setTimeout(r, 3000, false).unref(); }), Promise.all([cfg.provider, fresh.provider].map((p) => p.model().then((m) => m.key, () => ''))).then(([was, is]) => Boolean(was) && was === is)]);
   if (overtaken.aborted) { if (fresh.workIq?.via === 'program') programAsBefore(); throw tooLate(); }   // the check passed, but too late
   try { saveSettings(paths.settings, changes); }
