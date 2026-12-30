@@ -1211,18 +1211,21 @@ test('started again after a new version was installed, by an update or by unpack
   const old = http.createServer((req, res) => res.end(req.url === `/k/${KEY}/update` ? answer : ''));
   await new Promise((r) => old.listen(0, '127.0.0.1', r));
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-old-copy-')), note = path.join(folder, '.local', `started-again-${old.address().port}`);
-  const takes = setInterval(() => fs.rmSync(note, { force: true }), 100);
+  const asked = [], takes = setInterval(() => { try { const what = fs.readFileSync(note, 'utf8').trim(); if (what) { asked.push(what); fs.rmSync(note); } } catch { /* no note now */ } }, 100);
   try {
     for (const CANUEVEN_UPDATED of ['1', '']) {
-      const { code, out } = await run({ PORT: String(old.address().port), DATA_DIR: folder, CANUEVEN_UPDATED });
+      asked.length = 0;
+      const { code, out } = await run({ PORT: String(old.address().port), DATA_DIR: folder, CANUEVEN_UPDATED, OPEN_BROWSER: '' });
       assert.equal(code, 1, out);
+      assert.deepEqual(asked, ['here'], 'the old copy is not asked for its page: that would stand in front of the words, and look as if all were well');
       assert.match(out, /The new version is installed, but the copy that is running is still the old one\. Close CanUEven \(its start window too\), then start it again\./);
       assert.doesNotMatch(out, /To see its screen/);
     }
     // no version in the answer, and no update at this start: nothing is known, so nothing is claimed
-    answer = '';
-    const { code, out } = await run({ PORT: String(old.address().port), DATA_DIR: folder, CANUEVEN_UPDATED: '' });
+    answer = ''; asked.length = 0;
+    const { code, out } = await run({ PORT: String(old.address().port), DATA_DIR: folder, CANUEVEN_UPDATED: '', OPEN_BROWSER: '' });
     assert.equal(code, 0, out);
+    assert.deepEqual(asked, ['here', 'show']);
     assert.match(out, /CanUEven is already running/);
   } finally {
     clearInterval(takes);

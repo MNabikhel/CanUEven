@@ -2825,7 +2825,7 @@ server.on('error', async (e) => {
   // goes through CanUEven's own data folder, not the network: whatever holds the port is sent
   // nothing, so a program that is not CanUEven never sees the bridge key.
   const wantsScreen = !inOwnWindow && env.OPEN_BROWSER !== '0';          // OPEN_BROWSER=0: the person chose no browser
-  if (await runningCopyAnswers(paths.local, PORT, wantsScreen ? 'show' : 'here')) {
+  if (await runningCopyAnswers(paths.local, PORT, 'here')) {
     if (inOwnWindow) {                                                     // the window's start screen recognises these words
       console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
       process.exit(1);
@@ -2839,6 +2839,8 @@ server.on('error', async (e) => {
       console.error(say('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.'));
       process.exit(1);
     }
+    // Only now: an old copy would put its own page over the words above, and that looks as if all were well.
+    if (wantsScreen) await runningCopyAnswers(paths.local, PORT, 'show');
     let key;                                                               // the running copy's: it may have saved it after this start looked
     try { key = env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(`CanUEven is already running. ${e.message}`); process.exit(1); }
     if (!key) {

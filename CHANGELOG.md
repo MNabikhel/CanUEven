@@ -23,7 +23,8 @@ tell why, and a second try could get stuck. It is still a beta. If you have 0.7.
   is still not gone around. This needs Node.js 22.15 or newer; with an older one it says so.
 - **The start window says how to start CanUEven the next time:** which folder to open and which file to start.
 - **It notices when the old version is still open.** If you unpacked a new version while the old one was running, the start
-  window said only "already running". Now it asks you to close CanUEven and start it again.
+  window said only "already running". Now it asks you to close CanUEven and start it again. The page of the old version
+  no longer comes up in front of that.
 - **A download that stands still ends.** Node.js and each try for the app parts are given up after about two minutes in which
   nothing arrives. While the app parts are coming, the window says so after one minute. The reason is right in more cases: a network
   that does not answer, a download that stops halfway, a sign-in page.
