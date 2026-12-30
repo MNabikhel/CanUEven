@@ -290,7 +290,7 @@ const onGlasses = (zh) => (zh ? '（在眼镜上打开）' : '(Opens on the glas
 // "how long is left" with no timer, while a focus session counts: that is the time that is meant
 const TIME_LEFT = /^(?:how (?:long|much time|many minutes)(?: is| are)?(?: there| still)? (?:left|to go)|how (?:long|much time|many minutes) (?:do (?:i|we) (?:still )?have|have (?:i|we) (?:still )?got) (?:left|to go)|time left)$/i;
 const ZH_TIME_LEFT = /^(?:现在)?还(?:剩|有|剩下)?(?:多久|多少时间|多长时间|几分钟)了?$/u;
-const leftOfFocus = (text, ctx) => (ctx.has?.includes('focus') && !ctx.timers?.length && (isChinese(text) ? ZH_TIME_LEFT.test(bareZh(text).s) : TIME_LEFT.test(bare(text))) ? { kind: 'focus', do: 'show' } : null);
+const leftOfFocus = (text, ctx) => (ctx.has?.includes('focus') && !ctx.timers?.some((t) => !t.at) && (isChinese(text) ? ZH_TIME_LEFT.test(bareZh(text).s) : TIME_LEFT.test(bare(text))) ? { kind: 'focus', do: 'show' } : null);
 
 export default {
   name: 'steps',

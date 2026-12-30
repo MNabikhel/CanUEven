@@ -131,6 +131,16 @@ test('"how long is left" while only a focus session counts shows the session; a 
   for (const other of ['how long is a marathon', 'how much milk is left', "what's left on my list"]) assert.notEqual((await said('start a focus session', other)).tool?.kind, 'focus', other);
 });
 
+test('... also when a reminder is set for later in the day: that is no time left', async () => {
+  const { default: steps } = await import('../features/steps.mjs'), pills = { label: 'take my pills', at: true, clock: 1080, seconds: 28800, left: 28800 };
+  for (const ask of ['how long is left', 'how much time is left', '还剩多久']) {
+    const asked = (has, timers) => steps.match(ask, { text: ask, has, timers });
+    assert.deepEqual(await asked(['focus', 'timer'], [pills]), { kind: 'focus', do: 'show' }, ask);
+    assert.equal(await asked(['focus', 'timer'], [pills, { label: '', seconds: 540, left: 540 }]), null, ask);
+    assert.equal(await asked(['timer'], [pills]), null, ask);
+  }
+});
+
 test('"how long is left" after another question shows the timer, and asks back only when two fit', async () => {
   const PERU = 'what is the capital of Peru';
   for (const [start, between, asks] of [['set a timer for nine minutes', PERU, ['how long is left', 'how much is left', 'how long left', 'how much time is left']], ['set a timer for nine minutes', 'add milk to my list', ['how long is left']], ['定一个九分钟的计时器', '秘鲁的首都是哪里', ['还有多久', '还剩多久']]]) {
