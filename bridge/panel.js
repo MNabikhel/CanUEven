@@ -1,7 +1,7 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
+import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, textForIt, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
@@ -284,6 +284,7 @@ function drawStatus() {
   $('new-here').hidden = setup?.met !== false || !pc?.targets?.length;
   if (settings) drawHearing();
   news($('home-hearing').lastElementChild, now.hearing); $('home-hearing').hidden = $('hearing-line').hidden = !now.hearing;
+  drawForIt(now);
   drawFacts(state, Boolean(now.hearing)); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
@@ -291,6 +292,19 @@ function drawStatus() {
   drawPrivacy(state);
   drawStopped();
 }
+/** Under the reason why nothing can be heard: at the top where Home is about that, else further down. */
+function drawForIt({ title, hearing }) {
+  const box = $('for-it'), words = hearing || title === 'The hearing is not ready' ? textForIt(health) : null, above = $(hearing ? 'home-hearing' : 'lead');
+  box.hidden = !words;
+  if (!words) return;
+  if (box.previousElementSibling !== above) above.after(box);
+  words.forEach((text, i) => news($('for-it-text').children[i], text));
+}
+$('for-it-copy').onclick = async () => {
+  const { copyText } = await import('./panel/desk.js'), copied = await copyText([...$('for-it-text').children].map((s) => s.textContent).join('\n'), $('for-it-text'));
+  $('for-it-copy').textContent = copied ? 'Copied.' : 'Could not copy'; $('say').textContent = $('for-it-copy').textContent;
+  setTimeout(() => { $('for-it-copy').textContent = 'Copy the text for IT'; }, 2500);
+};
 /** "Everything works": what is running, one fact a line. In a fault it is the rest that works. */
 function drawFacts(state, said) {
   const all = homeFacts({ health, pc, setup, said }), bad = all.filter(([, , ok]) => !ok), fault = state !== 'daily', shown = fault && bad.length < 2 ? all.filter(([, , ok]) => ok) : all;
@@ -1616,7 +1630,7 @@ function drawUpdate() {
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
   else if (newer) text = upd.checkout ? `Version ${newer} is available. This copy is a Git checkout, so the app leaves its files alone: update it with "git pull".` : `Version ${newer} is available.`;
-  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. Close CanUEven and start it again to install it.`; kind = 'good'; }
+  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. To install it, close CanUEven, its small start window too, not only this page. Then start it again.`; kind = 'good'; }
   else if (upd.failed) { text = `Version ${upd.failed.version} was not installed at the last start: ${upd.failed.why}. Nothing was changed. You can download it again.`; kind = 'bad'; }
   else if (found) { text = 'This is the newest version.'; kind = 'good'; }
   note('update-note', text, kind);

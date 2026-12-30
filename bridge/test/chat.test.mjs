@@ -16,8 +16,13 @@ import timer from '../glasses/timer.js';
 import list from '../glasses/list.js';
 import did from '../glasses/did.js';
 import { MARKS } from '../panel/chat-page.js';
+import { WORDS as START_WORDS } from '../panel/chat-words.js';
+import { rulesFor } from '../chat/understand.mjs';
+import { ours } from '../chat/ours.mjs';
+import { traditional } from '../glasses/traditional.js';
 
 // ---- stand-ins -----------------------------------------------------------------------
+const FOR_IT_NAMES = ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co'];
 const PRESS = Object.keys(ACTIONS).filter((id) => ACTIONS[id].kind === 'press');
 /** The bridge as the engine sees it, in memory. Every save, feature call and model call is noted. */
 function standIn(over = {}) {
@@ -294,6 +299,32 @@ test('the state names the first thing that is wrong', async () => {
   const state = await look(s.hands);
   assert.deepEqual([state.ai, state.lm, state.trouble], ['none', 'ready', 'lm-model']);
   assert.equal(trouble({ ai: 'here', hearing: 'ready', phone: 'never' }), 'firewall');
+});
+
+// The state names only the first fault. A company network that blocks the speech model often keeps the phone out as well.
+test('what is asked about is looked at by itself: the hearing or a missing AI hides no fault of the phone or the glasses', async () => {
+  const now = Date.now(), PHONES = [['never', {}, /^No phone has reached this computer yet/], ['old-code', { phoneOldCodeAt: now }, /old code/], ['refused', { phoneRefusedAt: now }, /turned away/]];
+  const wrong = { 'the hearing': (s) => { const { health } = s.hands; s.hands.health = async () => ({ ...await health(), stt: { ok: false, error: 'blocked' } }); }, 'no AI': (s) => { s.world.ready = false; } };
+  for (const [what, breaks] of Object.entries(wrong)) for (const [phone, pc, says] of PHONES) {
+    const s = standIn(); breaks(s); s.hands.phone = async () => ({ platform: 'linux', ...pc });
+    const state = await look(s.hands); assert.equal(state.phone, phone);
+    for (const id of ['look.phone-trouble', 'look.glasses-trouble']) assert.match((await ACTIONS[id].run({ state })).en, says, `${what}, ${phone}, ${id}`);
+  }
+  const both = standIn({ ready: false }); wrong['the hearing'](both); const state = await look(both.hands);
+  assert.match((await ACTIONS['look.hearing-trouble'].run({ state })).en, /^Hearing is not ready/);
+  assert.match((await ACTIONS['look.phone-trouble'].run({ state })).en, /^A phone has reached this computer/, 'this one has');
+  assert.match((await ACTIONS['look.model-trouble'].run({ state })).en, /^No model is ready/);
+});
+
+test('the sentences Home offers before a phone is there get the written answer, also with an AI ready', async () => {
+  for (const key of ['scan', 'leave', 'company']) for (const text of [START_WORDS.en[key], START_WORDS.zh[key], traditional(START_WORDS.zh[key])]) {
+    const s = standIn({ realHelp: true, rules: (said) => rulesFor(said, {}, {}) });
+    s.hands.phone = async () => ({ platform: 'linux' });
+    const line = await s.engine.say({ text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en' }, {});
+    assert.deepEqual([s.did.asked, s.did.written], [[], []], `${text}: ${line.text}`);
+    if (key === 'company') for (const name of FOR_IT_NAMES) assert.ok(line.text.includes(name), `${text}: ${name}`);
+  }
+  assert.equal(ours('this is a company computer scientists admire'), false);
 });
 
 // ---- the real bridge ------------------------------------------------------------------

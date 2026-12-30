@@ -606,4 +606,29 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
     assert.ok(await page.locator('#connect').isVisible(), 'the code that was opened stays'); assert.deepEqual(page.faults, []);
   }
 });
+
+test('the network stops the speech model: Home names all that IT has to allow, and copies it, without the address or the key of this copy', { skip: why }, async (t) => {
+  const forIt = { server: 'huggingface.co', code: 'HTTP 403', node: '22.24.0' }, error = 'The speech model (about 77 MB) is downloaded once from huggingface.co, and that did not work: the download was refused (a company network may block it). On a company computer, ask IT whether huggingface.co is allowed. Once it is allowed, start CanUEven again. Typed questions on Try it still work.';
+  for (const [locale, width, button, done] of [['en-GB', 1280, 'Copy the text for IT', 'Copied.'], ['zh-CN', 390, '复制给 IT 的文字', '已复制。'], ['zh-TW', 390, '複製給 IT 的文字', '已複製。']]) {
+    const w = await watched(t, NONE), page = await opened(t, w, { width, locale, at: '#settings' }), box = page.locator('#for-it');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    let ai = false, stt = { ok: false, error, forIt };
+    await changed(page, '**/health*', (h) => ({ ...h, ok: false, llm: ai ? { ok: true, provider: 'LM Studio', cloud: false, at: 'here' } : h.llm, stt: { ...h.stt, error: undefined, ...stt } }));
+    const look = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload(); await page.locator('#menu [data-go="home"]').evaluate((b) => b.click());
+    for (const [now, above] of [[false, 'home-hearing'], [true, 'lead']]) {       // an AI is still to be chosen; then the hearing is what Home is about
+      ai = now; await look();
+      await until(`${locale}: under ${above}`, () => box.evaluate((e, id) => !e.hidden && e.previousElementSibling.id === id, above));
+      assert.equal(await box.locator('button').textContent(), button);
+      await box.locator('button').click(); await until('it says so', async () => await box.locator('button').textContent() === done);
+      const text = await page.evaluate(() => navigator.clipboard.readText());
+      for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'HTTP 403', 'Node.js 22.24.0']) assert.ok(text.includes(name), `${locale}: ${name} in ${text}`);
+      assert.doesNotMatch(text, new RegExp(`${KEY}|localhost|127\\.0|:${w.port}|https?:`)); if (locale !== 'en-GB') assert.doesNotMatch(text, /Where it|For IT/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${locale}: nothing sideways`);
+      await until('the button is as before', async () => await box.locator('button').textContent() === button);
+    }
+    stt = { ok: false, error: 'The disk is full.' }; await look(); await box.waitFor({ state: 'hidden' });
+    stt = { ok: true }; await look(); assert.equal(await box.isVisible(), false); assert.deepEqual(page.faults, []);
+  }
+});
 });

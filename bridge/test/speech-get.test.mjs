@@ -217,6 +217,7 @@ test('the start window says why it did not arrive, once for each cause, and when
   await b.until(/For IT or a helper/);
   const why = 'huggingface.co answered, but it hands the file on to us.aws.cdn.hf.co, and that server could not be reached. The internet works here, so a company network or a security program probably blocks that server: ask IT to allow *.hf.co as well.';
   assert.ok(b.log.includes(why), b.log); assert.ok((await b.home()).error.includes(why));
+  assert.deepEqual((await b.home()).forIt, { server: CDN, code: 'ENOTFOUND', node: process.versions.node }, 'for the text Home copies for IT: names only');
   assert.ok(b.log.includes(`For IT or a helper: server us.aws.cdn.hf.co, code ENOTFOUND, Node.js ${process.versions.node}. Needed: huggingface.co and *.hf.co\n`), b.log);
   assert.doesNotMatch(b.log, /Signature|secret|fetch failed/);
   for (let i = 0; i < 3; i++) await b.speak();                            // each question tries again
@@ -230,7 +231,7 @@ test('the start window says why it did not arrive, once for each cause, and when
   b.network({ [HUB]: ports.signed, [CDN]: ports.signed });
   await b.speak();
   await b.until(/Speech-to-text: ready\./);
-  assert.equal((await b.home()).ok, true);
+  assert.equal((await b.home()).ok, true); assert.equal((await b.home()).forIt, undefined);
 });
 
 test('a company certificate: known to the computer it arrives, unknown the window and Home name it', { skip }, async () => {

@@ -19,7 +19,7 @@ import { privacyOf, ZH as PRIVACY_ZH } from '../glasses/privacy.js';
 import { wordsIn } from '../glasses/language.js';
 import { caught } from '../panel/caught.js';
 import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
-import { CLOUD_AI, isCloud, look as lookNow } from './state.mjs';
+import { CLOUD_AI, isCloud, look as lookNow, trouble } from './state.mjs';
 import { OFF } from '../features/off.mjs';
 import { papersMeant } from './papers.mjs';
 
@@ -150,10 +150,12 @@ export const WRONG = {
   'phone-refused': say('A phone was turned away: with Work IQ on, the connection has to be encrypted.', '有手机被拒绝：Work IQ 打开时，连接必须加密。', { place: 'home.connect' }),
   glasses: say('The phone is here, but the glasses do not show the answers.', '手机连上了，但眼镜没有显示回答。', { place: 'home.trouble' }),
 };
-/** What is wrong, of these ids; `fine` when none of it is. */
+/** What is wrong, of these ids; `good` when none of it is. The state names only the first fault of all: when that is another
+ *  one, the model and the hearing are taken as well unless they are asked about, so that they hide nothing. */
 function lookAt(state, ids, good) {
-  if (!ids.includes(state.trouble)) return good;
-  return { ...WRONG[state.trouble], help: state.trouble };
+  const alone = () => trouble({ ...state, ...(ids.includes('no-ai') ? {} : { ai: 'here', modelReady: true, modelTooBig: false }), ...(ids.includes('stt') ? {} : { hearing: 'ready' }) });
+  const wrong = ids.includes(state.trouble) ? state.trouble : alone();
+  return ids.includes(wrong) ? { ...WRONG[wrong], help: wrong } : good;
 }
 const look = (about, label, ids, good) => ({ kind: 'chat', place: 'home.trouble', about, label, run: async (hands) => lookAt(hands.state, ids, good) });
 

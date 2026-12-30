@@ -412,8 +412,8 @@ zh: 这个我说了不算，要由公司决定。涉及工作内容前请先问 
 ## company
 ask: this is a company computer; it is a work computer; my work laptop blocks it; company security blocked it; smart app control; admin rights needed; it blocked this; how do i get around the block
 问: 这是公司的电脑; 公司电脑不让运行; 被公司拦截了; 需要管理员权限; it 部门不让装
-en: Ask IT before you install anything. What the company blocks stays blocked, and I do not go around it. docs/security.md is written for IT.
-zh: 安装之前请先问 IT。公司阻止的就保持阻止，我不会绕过。docs/security.md 是写给 IT 看的。
+en: Ask IT before you install anything. I do not go around what the company blocks. The first start needs nodejs.org, registry.npmjs.org, huggingface.co and *.hf.co. docs/security.md is written for IT.
+zh: 安装前先问 IT。公司拦住的我不绕过。首次启动需要 nodejs.org、registry.npmjs.org、huggingface.co、*.hf.co。详见 docs/security.md。
 
 ## zip
 when: ai=none
@@ -437,8 +437,8 @@ zh: 如果来自本项目页面：打开“系统设置”的“隐私与安全�
 ## parts-refused
 ask: stuck on downloading; downloading stuck at first start; proxy; stuck on downloading parts; npm error; getting the parts failed; first start fails to download; proxy blocks the download
 问: 下载组件卡住; 下载组件失败; npm 报错; 第一次启动下载失败
-en: The first start needs the internet, and the start window says why it stopped. If the network refuses, ask IT about nodejs.org, registry.npmjs.org and huggingface.co.
-zh: 第一次启动需要联网，启动窗口会写明停下的原因。如果被网络拒绝，请让 IT 放行 nodejs.org、registry.npmjs.org 和 huggingface.co。
+en: The first start needs the internet, and the start window says why it stopped. If the network refuses, ask IT about nodejs.org, registry.npmjs.org, huggingface.co and *.hf.co.
+zh: 第一次启动需要联网，启动窗口会写明停下的原因。如果被网络拒绝，请让 IT 放行 nodejs.org、registry.npmjs.org、huggingface.co 和 *.hf.co。
 
 ## disk-full
 ask: there is no space left on my computer; delete some files to make space; free up space for me; disk is full; no space left; how big is it; how much disk space does it need; not enough storage

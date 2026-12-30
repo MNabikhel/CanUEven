@@ -62,6 +62,11 @@ export const noWayIn = (pc) => (!pc || pc.targets?.length ? null : pc.localOnly 
   : pc.encryptedOnly ? ['no safe way', 'The phone needs an encrypted way in', 'Work IQ is on, and no encrypted connection is set up.']
     : ['no network', 'No network connection', 'Connect this computer to Wi-Fi. The code appears by itself.']);
 
+/** All that IT has to allow for a first start: the same words as in the start window (app/fetch-parts.mjs, the start files). */
+export const FOR_IT = 'For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and *.hf.co (the speech model; the servers its files come from change, so far us.aws.cdn.hf.co and us.gcp.cdn.hf.co).';
+/** What Home gives a person to send to IT where the network stopped the speech model: two sentences, or null. No address of this copy, no key. */
+export const textForIt = (h) => (h?.stt.forIt && !h.stt.ok && !h.stt.loading ? [FOR_IT, `Where it stopped: server ${h.stt.forIt.server}, code ${h.stt.forIt.code}, Node.js ${h.stt.forIt.node}.`] : null);
+
 /** Which parts of Home (panel.html) each state shows under its title. */
 export const HOME_PARTS = {
   starting: [], 'try first': ['home-try'], loading: ['home-wait'], first: ['connect'], away: ['connect'], glasses: ['home-glass'], question: ['home-glass'], daily: ['home-build', 'works'],

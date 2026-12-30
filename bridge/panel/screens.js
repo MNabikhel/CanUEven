@@ -7,7 +7,7 @@ import { ZH as SHARED, FORMS as SHARED_FORMS } from './words.js';
 import { ZH as MORE, FORMS as MORE_FORMS } from './settings-words.js';
 import { ZH as PRIVACY } from '../glasses/privacy.js';
 import { wordsIn, inPlace, pageLanguage, keepLanguage } from '../glasses/language.js';
-import { withoutTyped } from './setup.js';
+import { withoutTyped, FOR_IT } from './setup.js';
 
 export const MENU = { Home: '主页', 'Try it': '试一试', Apps: '应用', 'My things': '我的内容', Connectors: '连接', Settings: '设置' };
 export const ZH = {
@@ -53,6 +53,7 @@ export const ZH = {
   'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
   'Paste your key': '粘贴你的密钥', 'A key is a long password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。', 'Make one:': '在这里创建：',
+  'Copy the text for IT': '复制给 IT 的文字', [FOR_IT]: '给 IT 部门看，第一次启动需要的全部网址，可以一次申请：nodejs.org（仅当电脑上没有 Node.js 时）、registry.npmjs.org（应用组件）、huggingface.co 和 *.hf.co（语音模型；发送文件的服务器会变，目前见过 us.aws.cdn.hf.co 和 us.gcp.cdn.hf.co）。',
   'Copy the answer': '复制回答', 'Copied.': '已复制。', 'Could not copy': '没有复制成功',
   'Use Claude': '使用 Claude', 'Use ChatGPT': '使用 ChatGPT', 'More choices in Settings': '在“设置”里有更多选择', 'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。', 'Opened it already? In LM Studio, go to the Developer tab and switch the server on.': '已经打开过了？请在 LM Studio 的 Developer 页里打开服务器。',
@@ -97,6 +98,7 @@ export const FORMS = {
   '{a} Meanwhile, connect your glasses.': '{a}你可以先连接眼镜。', '{a} Your phone is connected: timers and lists work already.': '{a}手机已连接，计时和清单已经可以用。', '{a} Your phone is connected.': '{a}手机已连接。',
   // first: a form further down ("..., on {y}-{m}-{d}") takes "Ready, on ... speech-to-text ..." for a date
   'Ready, {w}. The last recording was not turned into text. {r}': '就绪，{w}。上一段录音没有转成文字。{r}', 'The last recording was not turned into text. {r}': '上一段录音没有转成文字。{r}',
+  'Where it stopped: server {s}, code {c}, Node.js {v}.': '停在这里：服务器 {s}，代码 {c}，Node.js {v}。',
   ...MORE_FORMS, ...SHARED_FORMS,
   // Home: a model that works. 'Download anyway' stands before 'Download {m}', which would take it for a model's name
   'Download anyway ({n} GB)': '仍然下载（{n} GB）', 'Quicker, but makes more mistakes: {m} ({n} GB)': '更快，但错误更多：{m}（{n} GB）',

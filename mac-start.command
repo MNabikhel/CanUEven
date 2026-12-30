@@ -50,12 +50,21 @@ why() {
   esac
 }
 
+# Under each reason that can be the network's: IT is asked once. The same line stands in app/fetch-parts.mjs.
+for_it="
+
+For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and *.hf.co (the speech model; the servers its files come from change, so far us.aws.cdn.hf.co and us.gcp.cdn.hf.co)."
+
 # Fetches and unpacks Node.js into $new/node. When that does not work, $trouble says why.
 fetch_node() {
   download "$new/$file" "https://nodejs.org/dist/$NODE_VERSION/$file"; code=$?
-  if [ $code != 0 ]; then trouble=$(why $code); return 1; fi
+  if [ $code != 0 ]; then
+    trouble=$(why $code)
+    case $code in 5|6|7|18|22|28|35|56|60|77) trouble="$trouble$for_it" ;; esac
+    return 1
+  fi
   if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$new/$file" | cut -d' ' -f1); else got=$(sha256sum "$new/$file" | cut -d' ' -f1); fi
-  if [ "$got" != "$sum" ]; then trouble="The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed."; return 1; fi
+  if [ "$got" != "$sum" ]; then trouble="The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed.$for_it"; return 1; fi
   echo "  Node.js:     unpacking, this can take a minute..."
   tar -xzf "$new/$file" -C "$new/node" --strip-components 1 2>/dev/null || { trouble="Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."; return 1; }
 }

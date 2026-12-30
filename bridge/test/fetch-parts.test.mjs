@@ -10,7 +10,10 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { standIns, ran } from './fixtures/stand-ins.mjs';
 import { cleanEnv, cleared, stillRunning } from './helpers.mjs';
-import { reason, codeFrom, forOtherComputer, endAll, AT_ONCE } from '../app/fetch-parts.mjs';
+import { reason, inWords, codeFrom, forOtherComputer, endAll, AT_ONCE } from '../app/fetch-parts.mjs';
+import { ZH } from '../app/say.mjs';
+import { FOR_IT } from '../panel/setup.js';
+import { ZH as HOME_ZH } from '../panel/screens.js';
 
 const bridgeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const windows = process.platform === 'win32';
@@ -152,11 +155,27 @@ test('a network that is in the way: everything the first start needs is named at
     for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(line?.includes(name), `${NPM_PACK}: ${name}`);
     assert.match(line, /change.*so far/, 'one server alone would not do for long, and nobody promises the names'); assert.doesNotMatch(line, /github/i);
   }
+  assert.equal((await c.run({ NPM_PACK: 'E403' })).out.split('\n').find((l) => l.startsWith('For IT')), FOR_IT, 'Home copies the same words'); assert.equal(HOME_ZH[FOR_IT], ZH[FOR_IT]);
   for (const NPM_PACK of ['ENOSPC', 'EACCES', 'EBUSY', 'EODD']) assert.doesNotMatch((await c.run({ NPM_PACK })).out, /For IT/, NPM_PACK);
   const guide = fs.readFileSync(path.join(bridgeDir, '..', 'docs', 'guide.md'), 'utf8'), company = guide.slice(guide.indexOf('### On a company computer'), guide.indexOf('### A window of its own'));
   const [needed, optional] = company.split('**Only if you want them:**');
   for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(needed.includes(`\`${name}\``), name);
   for (const name of ['codeload.github.com', 'raw.githubusercontent.com', 'release-assets.githubusercontent.com', 'lmstudio.ai', 'api.openai.com', 'api.anthropic.com', 'api.github.com', 'api.githubcopilot.com', 'registry.npmjs.org']) assert.ok(optional?.includes(`\`${name}\``), name);
+});
+
+test('on a computer set to Chinese, what stopped the download and what to do are said in Chinese too', async () => {
+  for (const code of ['ENOSPC', 'ENOTFOUND', 'ECONNRESET', 'E403', 'EACCES', 'EBUSY', 'CERT_HAS_EXPIRED', 'EINTEGRITY', '']) for (const sentence of reason(code)) {
+    const zh = inWords(sentence, 'zh'); assert.match(zh, /[一-龥].*。$/, `${code}: ${sentence}`); assert.doesNotMatch(zh, /\$|start|again/, zh); assert.equal(inWords(sentence, 'en'), sentence);
+  }
+  for (const again of ['start this file again', 'double-click this file again']) assert.match(ZH[again], /这个文件$/);
+  if (process.platform !== 'linux') return;                               // only there a check can choose the language for one program
+  for (const [LC_ALL, refused] of [['zh_CN.UTF-8', '下载被拒绝了。'], ['zh_TW.UTF-8', '下載被拒絕了。']]) {
+    const c = copy();
+    for (const f of ['app/say.mjs', 'glasses/traditional.js']) { fs.mkdirSync(path.dirname(c.at(f)), { recursive: true }); fs.copyFileSync(path.join(bridgeDir, f), c.at(f)); }
+    const { out } = await c.run({ NPM_PACK: 'E403', LC_ALL });
+    assert.ok(out.includes(refused), out); assert.doesNotMatch(out, /[A-Za-z]{3,} [A-Za-z]{3,} [A-Za-z]{3,}/, 'no English sentence between them');
+    assert.match((await c.run({ NPM_PACK: 'EODD', LC_ALL })).out, /1\.5 GB.*EODD/);
+  }
 });
 
 test('a network that says no is found out with one small part, and npm is not set loose on all of them', async () => {
