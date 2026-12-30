@@ -75,8 +75,7 @@ sequenceDiagram
 
    ![The Work IQ box in Settings, with what switching it on means](app-workiq.png)
 
-3. **Press Save.** It waits until you accepted the terms there or a check has passed, and says which step
-   is next. Then CanUEven starts the program and checks that it has the `ask` tool and that its terms are
+3. **Press Save.** It waits until the check has passed, and says which step is next. Then CanUEven starts the program and checks that it has the `ask` tool and that its terms are
    accepted. Where Work IQ is on already, nothing is asked again.
 4. **Open Try it and ask "When is my next meeting?".** While Work IQ is on, every
    answer to a question ends with a line that says where it came from: `(from Work IQ)` if

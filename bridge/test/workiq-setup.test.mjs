@@ -73,18 +73,24 @@ test('nothing is accepted without the company\'s yes and the press that says so,
 });
 
 const SAVE = { provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' };
-test('Save starts nothing of Microsoft\'s program before the terms are accepted here or a check has passed, and says what is next', async () => {
+test('Save starts nothing of Microsoft\'s program before the check has passed, and says what is next', async () => {
   const b = await bridge(), save = async () => { const r = await b.ask('POST', 'settings', SAVE); return [r.status, r.json.error]; };
   assert.deepEqual(await save(), [400, FIRST.terms]); assert.equal((await b.ask('GET', 'workiq')).json.first, FIRST.terms);
   assert.deepEqual(b.calls(), [], 'not started, so not fetched either'); assert.equal(fs.readFileSync(b.file, 'utf8'), '');
   assert.equal((await b.ask('POST', 'settings', { provider: 'lmstudio', language: 'zh' })).status, 200, 'everything else is saved as before');
   await b.does('check'); assert.deepEqual(await save(), [400, FIRST.terms], 'a check that did not pass is none');
-  await b.does('terms'); assert.equal((await save())[0], 200); assert.equal((await b.ask('GET', 'workiq')).json.first, '');
+  const now = async () => { const v = (await b.ask('GET', 'workiq')).json; return [v.first, v.accepted]; };
+  await b.does('terms'); assert.deepEqual([await save(), await now()], [[400, FIRST.signin], [FIRST.signin, true]], 'the terms alone are not enough: nobody is signed in');
+  await b.does('signin'); assert.deepEqual([await save(), await now()], [[400, FIRST.check], [FIRST.check, true]], 'nor is the sign-in: the company may not allow it');
+  assert.equal(fs.readFileSync(b.file, 'utf8').includes('WORK_IQ'), false);
+  await b.does('check'); assert.deepEqual([await save(), await now()], [[200, undefined], ['', true]]);
   // the terms accepted before, elsewhere: the check is enough
   const c = await bridge(); fs.writeFileSync(path.join(c.state, 'accepted'), '');
   await c.does('check'); assert.deepEqual([(await c.ask('POST', 'settings', SAVE)).json.error, c.calls().length], [FIRST.signin, 1]);
   await c.does('signin'); assert.equal((await c.ask('POST', 'settings', SAVE)).json.error, FIRST.check);
-  await c.does('check'); assert.equal((await c.ask('POST', 'settings', SAVE)).status, 200);
+  await c.does('check'); await c.does('signin'); assert.equal((await c.ask('POST', 'settings', SAVE)).json.error, FIRST.check, 'signed in again, perhaps as somebody else: checked again');
+  await c.does('check'); fs.rmSync(path.join(c.state, 'signed')); await c.does('check'); assert.equal((await c.ask('POST', 'settings', SAVE)).json.error, FIRST.signin, 'the last check counts');
+  await c.does('signin'); await c.does('check'); assert.equal((await c.ask('POST', 'settings', SAVE)).status, 200);
 });
 
 test('whoever has Work IQ on already notices nothing: saved, changed, off and on again with no step asked', async () => {
@@ -126,6 +132,7 @@ test('what Microsoft answers with a refusal is said as its kind, never in its wo
     const got = await b.does('check');
     assert.deepEqual([got.step, got.why], ['check', WHY[mode]], mode);
     assert.doesNotMatch(b.printed() + JSON.stringify(got), /jordan|AADSTS|Forbidden/, mode);
+    assert.deepEqual([(await b.ask('POST', 'settings', SAVE)).json.error, fs.readFileSync(b.file, 'utf8')], [FIRST.check, ''], `${mode}: not switched on`);
   }
   const b = await bridge(); fs.writeFileSync(path.join(b.state, 'accepted'), '');
   assert.deepEqual(((v) => [v.step, v.why])(await b.does('check')), ['signin', WHY.signin], 'not signed in: the sign-in is next');

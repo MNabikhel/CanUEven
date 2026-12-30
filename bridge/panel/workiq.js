@@ -49,7 +49,7 @@ export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
       : at === 'signin' ? (v.windows ? ABOUT.windows : '') : at === 'answered' ? 'Checking again asks one more question, which Microsoft may bill to your company.'
         : before ? 'If the program is not on this computer yet, it is downloaded first, about 115 MB.' : '');
     buttons.hidden = !open; go.hidden = busy; stop.hidden = !busy; go.textContent = PRESS[at]; go.disabled = sending;
-    skip.hidden = busy || !['terms', 'signin'].includes(at); again.hidden = busy || !['check', 'answered'].includes(at) || !['check', 'answered'].includes(v.step); back.hidden = busy || at !== 'check' || !(before || (v.step === 'check' && v.first));      // the terms can still be accepted when the check does not pass
+    skip.hidden = busy || !['terms', 'signin'].includes(at); again.hidden = busy || !['check', 'answered'].includes(at) || !['check', 'answered'].includes(v.step); back.hidden = busy || at !== 'check' || !(before || (v.step === 'check' && v.first && !v.accepted));      // the terms can still be accepted when the check does not pass
     if (stood === `${buttons.hidden} ${go.hidden} ${go.textContent}`) return;
     came = Date.now(); spot = pressed; twice = false;
     if (document.activeElement === go && !go.hidden) words();             // it says something else now: Enter was meant for what it said

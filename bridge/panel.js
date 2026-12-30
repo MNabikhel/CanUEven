@@ -1383,7 +1383,7 @@ function changed() {
   asNow = now; edits += 1; dirty = now !== asSaved;
   note('saved', ''); drawUnsaved();
 }
-/** Microsoft's program is started by Save only after a step in its box: the sentence that says which, or ''. */
+/** Microsoft's program is started by Save only after the check in its box passed: the sentence that says which, or ''. */
 const workIqWaits = () => ($('workiq').checked && form.elements.workiqVia.value === 'program' && !workIqOn() && ($('workiq-ok').checked || settings?.workIq?.on) ? workIqSetUp.first() : '');
 /** What Save still waits for: the fields and ticks that are missing, in the order they stand. */
 function lacking() {

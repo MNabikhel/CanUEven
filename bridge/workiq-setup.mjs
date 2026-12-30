@@ -3,10 +3,12 @@
 //
 //   terms    accepts Microsoft's terms, and only this step does. It uses the program's own tool for it, made for an app that
 //            started it: "requires explicit user confirmation". The press on "I accept Microsoft's terms" is that.
-//            Nothing else in CanUEven accepts them, and Save starts nothing of Microsoft's before this step or a check
-//            has passed (ready). The check may come first: for somebody who accepted them in a terminal or for another app.
+//            Nothing else in CanUEven accepts them. The check may come first: for somebody who accepted them in a terminal
+//            or for another app.
 //   signin   Microsoft's program opens Microsoft's own window. What it prints is thrown away unread: it can hold the account.
 //   check    one question that asks for nothing from the person's work. Of the answer only this is kept: there was one.
+//            Save switches Work IQ on only after the last check passed (ready): not signed in, or refused by the company,
+//            it would be on and answer nothing. Whoever has it on already keeps it as it is.
 //
 // Every step waits for "My company allows this". What the program says when it fails can hold an address, an account or
 // an ID: it is read here for its kind, and only a sentence of CanUEven's own goes on, to the screen and to the log.
@@ -51,7 +53,7 @@ export const WHY = {
 };
 /** What Save waits for, by the step that is next. */
 export const FIRST = {
-  terms: "To save, accept Microsoft's terms or check Work IQ.",
+  terms: "To save, accept Microsoft's terms, then check Work IQ.",
   signin: 'To save, sign in to Microsoft, then check Work IQ.',
   check: 'To save, check Work IQ first.',
 };
@@ -109,11 +111,11 @@ export function markFor(folder = os.tmpdir()) {
 
 /** command(): the program's command as it is now. note(sentence): for the log. running(): started for a step, or not. */
 export function workIqSetup({ command, note = () => {}, make = toolProgram, platform = process.platform, start = spawn, wait = WAIT }) {
-  let step = 'terms', doing = null, why = '', signed = false, refused = false, passed = false, went = '';      // went: the last step, if it ended well
+  let step = 'terms', doing = null, why = '', signed = false, refused = false, accepted = false, passed = false, went = '';      // accepted: the terms, by a press here; went: the last step, if it ended well
   const byHand = () => !commandFor(command(), ['auth', 'login']);
   /** May Save start the program? A command of the owner's own is theirs: it has no steps here. */
   const ready = () => passed || byHand();
-  const view = () => ({ step, first: ready() ? '' : FIRST[step] ?? FIRST.check, doing: doing?.what ?? '', went, why: why && WHY[why], ...(byHand() ? { hand: true } : {}), ...(platform === 'win32' ? { windows: true } : {}) });
+  const view = () => ({ step, first: ready() ? '' : FIRST[step] ?? FIRST.check, doing: doing?.what ?? '', went, why: why && WHY[why], ...(accepted ? { accepted } : {}), ...(byHand() ? { hand: true } : {}), ...(platform === 'win32' ? { windows: true } : {}) });
 
   /** The program for one step. It goes when the step is over: the one that answers questions is another. */
   async function withProgram(mine, use) {
@@ -133,7 +135,7 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
       if (!said) return 'unsure';
       if (said.failed) return 'terms';
       if (!mine.stopped) { step = 'signin'; refused = false; }
-      passed = true;
+      accepted = true;
       return '';
     }),
     signin: async (mine) => {
@@ -146,7 +148,7 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
       const good = mark ? fs.existsSync(mark) : !code;
       if (mark) try { fs.rmSync(mark, { force: true }); } catch { /* held by a virus scanner: it holds nothing but "ok" */ }
       if (!good) return code === 'npx' ? 'npx' : 'window';
-      if (!mine.stopped) { step = 'check'; signed = true; }
+      if (!mine.stopped) { step = 'check'; signed = true; passed = false; }      // it can be another account
       return '';
     },
     check: (mine) => withProgram(mine, async (program, tools) => {
@@ -156,7 +158,8 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
       const said = kindOf(got.text);
       if (!got.failed && said === 'silent' && holdsToday(got.text)) { step = 'answered'; signed = false; refused = false; passed = true; return ''; }
       const kind = got.slow ? 'slow' : said === 'silent' && !got.failed && got.text.trim() ? 'odd' : said;
-      if (kind === 'licence') { refused = true; passed = false; }
+      passed = false;
+      if (kind === 'licence') { refused = true; accepted = false; }
       step = kind === 'licence' ? 'terms' : kind === 'signin' ? 'signin' : 'check';
       return kind === 'signin' && signed && platform === 'win32' ? 'unseen' : kind;
     }),
@@ -187,7 +190,7 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
     /** Work IQ is in use through this program already: what is left is the check, unless that said the terms are missing. */
     inUse() { if (refused) return; passed = true; if (step === 'terms' && !doing) step = 'check'; },
     /** A question or a save was told that the terms are missing: their button comes next. */
-    noTerms() { refused = true; passed = false; if (!doing) { step = 'terms'; why = 'licence'; } },
+    noTerms() { refused = true; accepted = passed = false; if (!doing) { step = 'terms'; why = 'licence'; } },
     ready,
     done: () => doing?.done ?? Promise.resolve(),
   };

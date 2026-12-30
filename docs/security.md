@@ -386,7 +386,8 @@ shortcut is, or that you did not want one; it holds nothing you said.
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
   A wish that could not be built waits on the screen Apps, in memory only, until you remove it, say
-  "forget everything" or close CanUEven. It is sent to nobody before you press there.
+  "forget everything" or close CanUEven. It is not sent again before you ask for it
+  again. If no AI was there to build it, it was sent to nobody.
   Your reminders for another day are deleted too, and their file with them. What you took along goes as well, and so does the copy of the timers and lists. It deletes no other file
   of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
@@ -866,8 +867,8 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   folder. What it stores and sends is covered by Microsoft's terms, not by this
   project. CanUEven hands it the question, reads back the answer, and stops it when
   CanUEven itself quits. **Sign in to Microsoft** in Settings starts Microsoft's own sign-in: CanUEven
-  does not read what it prints. **Save** neither fetches nor starts the program before you accepted the
-  terms there or a check has passed; for whoever had Work IQ on already, nothing changes. **Check it** sends one fixed question, about today's date, and keeps only
+  does not read what it prints. **Save** neither fetches nor starts the program before
+  the check there has passed; for whoever had Work IQ on already, nothing changes. **Check it** sends one fixed question, about today's date, and keeps only
   whether an answer with a date came.
 - **What a model makes of Work IQ.** A model can answer a work question without looking
   it up, or misreport what came back. While Work IQ is on, every answer to a question ends with
