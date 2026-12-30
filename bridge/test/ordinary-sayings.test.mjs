@@ -100,3 +100,11 @@ test('"how long is left" while only a focus session counts shows the session; a 
   for (const all of [['start a focus session', 'set a pasta timer for nine minutes', 'how long is left'], ['start a focus session', 'how long is left on the timer'], ['how long is left']]) assert.equal((await said(...all)).tool?.kind, 'timer', all.join(' / '));
   for (const other of ['how long is a marathon', 'how much milk is left', "what's left on my list"]) assert.notEqual((await said('start a focus session', other)).tool?.kind, 'focus', other);
 });
+
+test('"a list for the party with crisps, lemonade and balloons" is the party list, and crisps are its first line', async () => {
+  for (const [say, title, items] of [['make a list for the party with crisps, lemonade and balloons', 'Party list', 'crisps, lemonade, balloons'], ['make a list for the soup with leeks, potatoes and cream', 'Soup list', 'leeks, potatoes, cream'],
+    // as before
+    ['make a list for the party: crisps, lemonade and balloons', 'Party list', 'crisps, lemonade, balloons'], ['make a list with crisps, lemonade and balloons', 'List', 'crisps, lemonade, balloons'], ['make a list for dinner with friends, wine and cheese', 'List', 'for dinner with friends, wine, cheese']]) {
+    const { tool } = await said(say); assert.deepEqual([tool?.title, tool?.items?.join(', ')], [title, items], say);
+  }
+});

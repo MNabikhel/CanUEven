@@ -87,6 +87,9 @@ function named(raw, zh) {
   // "note for Ann, the lease is ..." is a note: a list would keep a few of its words and drop the rest
   if (jot && lost) return null;
   // "a list for the car, tyres, ..." is the car's list, and "for the car" no line of it
+  // "a list for the party with crisps, lemonade and balloons": the first line stands behind "with"
+  const first = head && !jot && !zh && items.length > 2 ? items[0].match(/^for (?:(?:the|my|our|an?) )?([a-z'-]+(?: [a-z'-]+)?) with (?!(?:my|our|the|friends|family|guests|people|kids|children|colleagues)\b)([a-z].*)$/) : null;
+  if (first) items.splice(0, 1, `for ${first[1]}`, first[2]);
   const purpose = head && !jot && !zh && items.length > 2 ? items[0].match(/^for (?:(?:the|my|our) )?([a-z'-]+(?: [a-z'-]+)?)$/)?.[1] : undefined;
   if (purpose) items.shift();
   if (!head || !items.length || (items.length === 1 && thing(items[0]) < 0) || (!head.groups.type && !zh && !jot && items.length < 2)) return null;
