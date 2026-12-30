@@ -149,10 +149,9 @@ const CHECKS_FILE = [
   "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '3/3' }",
   "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '1/2' }",
   "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
-  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }",
-  "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
-  '    steps:',
-  '      - name: Get the code',
+  '    steps: &steps',
+  '      - &code',
+  '        name: Get the code',
   '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
   '        with:',
   '          persist-credentials: false',
@@ -180,21 +179,87 @@ const CHECKS_FILE = [
   '        if: ${{ matrix.start }}',
   '        working-directory: bridge',
   '        run: node test/real-day.mjs',
+  '  mac-1:',
+  '    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}',
+  '    runs-on: ${{ matrix.machine }}',
+  '    timeout-minutes: 70',
+  '    strategy:',
+  '      matrix:',
+  '        include:',
+  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }",
+  '    steps: *steps',
+  '  mac-1-came:',
+  '    name: No Mac for part 1/2? Then once more',
+  "    if: ${{ !cancelled() && needs.mac-1.result == 'cancelled' }}",
+  '    needs: mac-1',
+  '    runs-on: ubuntu-latest',
+  '    timeout-minutes: 5',
+  '    env:',
+  "      MAC_PART: '1/2'",
+  '    steps: &came',
+  '      - *code',
+  '      - name: Ask GitHub whether that Mac ever came',
+  '        working-directory: bridge',
+  '        run: node test/mac-never-came.mjs',
+  '  mac-1-again:',
+  '    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}, second try',
+  "    if: ${{ !cancelled() && needs.mac-1-came.result == 'success' }}",
+  '    needs: mac-1-came',
+  '    runs-on: ${{ matrix.machine }}',
+  '    timeout-minutes: 70',
+  '    strategy:',
+  '      matrix:',
+  '        include:',
+  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }",
+  '    steps: *steps',
+  '  mac-2:',
+  '    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}',
+  '    runs-on: ${{ matrix.machine }}',
+  '    timeout-minutes: 70',
+  '    strategy:',
+  '      matrix:',
+  '        include:',
+  "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
+  '    steps: *steps',
+  '  mac-2-came:',
+  '    name: No Mac for part 2/2? Then once more',
+  "    if: ${{ !cancelled() && needs.mac-2.result == 'cancelled' }}",
+  '    needs: mac-2',
+  '    runs-on: ubuntu-latest',
+  '    timeout-minutes: 5',
+  '    env:',
+  "      MAC_PART: '2/2'",
+  '    steps: *came',
+  '  mac-2-again:',
+  '    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}, second try',
+  "    if: ${{ !cancelled() && needs.mac-2-came.result == 'success' }}",
+  '    needs: mac-2-came',
+  '    runs-on: ${{ matrix.machine }}',
+  '    timeout-minutes: 70',
+  '    strategy:',
+  '      matrix:',
+  '        include:',
+  "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
+  '    steps: *steps',
   '  all:',
   '    name: All checks passed',
   '    if: ${{ always() }}',
-  '    needs: checks',
+  '    needs: [checks, mac-1, mac-1-again, mac-2, mac-2-again]',
   '    runs-on: ubuntu-latest',
   '    timeout-minutes: 5',
   '    steps:',
   '      - name: Every system passed',
   '        env:',
   '          RESULT: ${{ needs.checks.result }}',
+  '          MAC_1: ${{ needs.mac-1.result }} ${{ needs.mac-1-again.result }}',
+  '          MAC_2: ${{ needs.mac-2.result }} ${{ needs.mac-2-again.result }}',
   '        run: |',
-  '          if [ "$RESULT" != "success" ]; then',
-  '            echo "At least one of the runs above failed or was stopped. Open it to see which check."',
-  '            exit 1',
-  '          fi',
+  '          for got in "$RESULT" "$MAC_1" "$MAC_2"; do',
+  '            case "$got" in',
+  '              "success" | "success skipped" | "cancelled success") ;;',
+  '              *) echo "At least one of the runs above failed or was stopped. Open it to see which check."; exit 1 ;;',
+  '            esac',
+  '          done',
   '          echo "Every run above passed."',
 ];
 
@@ -247,7 +312,8 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   assert.equal(lines.filter((l) => /permissions/i.test(l)).length, 1, 'no run gives itself other permissions');
   assert.doesNotMatch(text, /secret|token/i, 'no secret and no sign-in is named');
   // What GitHub fills in, also on a comment line inside a script: only these.
-  const filledIn = ['github.event.pull_request.number || github.run_id', 'matrix.system', 'matrix.called', 'matrix.machine', 'matrix.node', 'always()', 'needs.checks.result', 'matrix.start', 'matrix.part'];
+  const filledIn = ['github.event.pull_request.number || github.run_id', 'matrix.system', 'matrix.called', 'matrix.machine', 'matrix.node', 'always()', 'needs.checks.result', 'matrix.start', 'matrix.part',
+    ...[1, 2].flatMap((n) => [`!cancelled() && needs.mac-${n}.result == 'cancelled'`, `!cancelled() && needs.mac-${n}-came.result == 'success'`, `needs.mac-${n}.result`, `needs.mac-${n}-again.result`])];
   for (const [, asked] of raw.matchAll(/\$\{\{([^]*?)\}\}/g)) assert.ok(filledIn.includes(asked.trim()), `"\${{ ${asked.trim()} }}" is not among the values this file may ask GitHub for`);
   assert.ok(lines.some((l) => l.trim() === 'persist-credentials: false'), 'the pass GitHub lends the run is not left in the folder');
 
@@ -263,14 +329,27 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   for (const step of borrowed) assert.match(step, /^\s+uses: actions\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, `"${step.trim()}" must be one of GitHub's own steps, named by its full commit id, with the version beside it`);
   assert.doesNotMatch(text, /^\s+(container|services):|docker:/m, 'and no other program is fetched to run the checks in');
 
-  assert.deepEqual(lines.filter((l) => /\brun:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: node test/real-start.mjs', 'run: node test/real-day.mjs', 'run: |'],
-    'the commands are "npm ci", "npm test", the program that uses the start file, the one that lives a day with the app, and the few lines that say whether every run passed');
+  assert.deepEqual(lines.filter((l) => /\brun:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: node test/real-start.mjs', 'run: node test/real-day.mjs', 'run: node test/mac-never-came.mjs', 'run: |'],
+    'the commands are "npm ci", "npm test", the program that uses the start file, the one that lives a day with the app, the one that asks whether a Mac ever came, and the few lines that say whether every run passed');
   assert.doesNotMatch(text, /continue-on-error|\bshell:|\bdefaults:/, 'a step that fails is not passed over, and every command runs in the shell GitHub gives it');
-  assert.deepEqual(lines.filter((l) => /\bif:/.test(l)), ['        if: ${{ matrix.start }}', '        if: ${{ matrix.start }}', '    if: ${{ always() }}'], 'only three things have a condition: the start file step, the day with the app, and the job that sums up, which always runs');
+  assert.deepEqual(lines.filter((l) => /\bif:/.test(l)), ['        if: ${{ matrix.start }}', '        if: ${{ matrix.start }}',
+    ...[1, 2].flatMap((n) => [`    if: \${{ !cancelled() && needs.mac-${n}.result == 'cancelled' }}`, `    if: \${{ !cancelled() && needs.mac-${n}-came.result == 'success' }}`]), '    if: ${{ always() }}'],
+  'these have a condition: the start file step, the day with the app, the second try of each Mac and the question before it, and the job that sums up, which always runs');
   const summing = under('        run: |').map((l) => l.trim());
-  for (const line of summing) assert.match(line, /^(if \[ "\$RESULT" != "success" \]; then|echo "[^"$`]*"|exit 1|fi)$/, `the lines that sum up only compare, say and stop: "${line}"`);
-  assert.deepEqual([summing[0], summing[2], summing[3]], ['if [ "$RESULT" != "success" ]; then', 'exit 1', 'fi'], 'and they stop with an error unless every run passed');
-  assert.ok(lines.includes('    needs: checks'), 'and every run is waited for');
+  for (const line of summing) assert.match(line, /^(for got in "\$RESULT" "\$MAC_1" "\$MAC_2"; do|case "\$got" in|"success" \| "success skipped" \| "cancelled success"\) ;;|\*\) echo "[^"$`]*"; exit 1 ;;|esac|done|echo "[^"$`]*")$/, `the lines that sum up only compare, say and stop: "${line}"`);
+  assert.deepEqual(summing.slice(0, -1).filter((l) => /exit|echo/.test(l)).length, 1, 'and they stop with an error unless every run passed');
+  assert.ok(lines.includes('    needs: [checks, mac-1, mac-1-again, mac-2, mac-2-again]'), 'and every run is waited for');
+  // What they say, for every way it can end. The second try of a Mac begins only when GitHub's list says that the first never came (mac-never-came.mjs).
+  if (process.platform !== 'win32') {
+    const ends = ['success', 'failure', 'cancelled', 'skipped'], green = new Set(['success skipped', 'cancelled success']), program = under('        run: |').map((l) => l.slice(10)).join('\n');
+    const says = (RESULT, MAC_1, MAC_2) => spawnSync('bash', ['-e', '-c', program], { env: { PATH: process.env.PATH, RESULT, MAC_1, MAC_2 } }).status;
+    for (const first of ends) for (const again of ends) { const mac = `${first} ${again}`, want = green.has(mac) ? 0 : 1; assert.equal(says('success', mac, 'success skipped'), want, mac); assert.equal(says('success', 'success skipped', mac), want, mac); }
+    for (const other of ends) assert.equal(says(other, 'success skipped', 'success skipped'), other === 'success' ? 0 : 1, other);
+  }
+  // Every run does the same steps, and the second try of a Mac is the first one over again.
+  assert.deepEqual(lines.filter((l) => /[&*](steps|code|came)\b/.test(l)).map((l) => l.trim()), ['steps: &steps', '- &code', 'steps: *steps', 'steps: &came', '- *code', 'steps: *steps', 'steps: *steps', 'steps: *came', 'steps: *steps']);
+  const runs = (job) => under(`  ${job}:`).filter((l) => l.startsWith('          - {'));
+  for (const n of [1, 2]) { assert.equal(runs(`mac-${n}`).length, 1); assert.deepEqual(runs(`mac-${n}-again`), runs(`mac-${n}`), `the second try of Mac ${n}`); assert.match(runs(`mac-${n}`)[0], new RegExp(`part: '${n}/2'`)); assert.ok(under(`  mac-${n}-came:`).includes(`      MAC_PART: '${n}/2'`)); }
 
   const fetched = read('mac-start.command').match(/^NODE_VERSION=v(\d+\.\d+\.\d+)$/m)[1];
   const oldest = `${JSON.parse(read('bridge/package.json')).engines.node.match(/^>=(\d+\.\d+)$/)[1]}.0`;
@@ -283,7 +362,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   // The check files are shared out between runs (CHECKS_PART in all.mjs). A part that nobody runs would leave its files out, with everything green.
   assert.deepEqual(lines.filter((l) => l.includes('CHECKS_PART')), ['          CHECKS_PART: ${{ matrix.part }}'], 'every run is given its own part, and is given it once');
   const shares = new Map();
-  for (const line of under('        include:')) {
+  for (const line of ['checks', 'mac-1', 'mac-2'].flatMap(runs)) {
     const [, run, part] = line.match(/ (machine: [\w-]+, +node: '[^']+'), .* part: '([1-9]\/[1-9])'(?:, start: true)? \}$/) ?? assert.fail(`"${line.trim()}" names no part of the check files, such as part: '1/1'`);
     // The Macs are the exception: the two share the files, each on its own version of Node.js, because GitHub seldom has more of them free.
     // What that can miss: a fault that needs a Mac and the version the other one has. checks.yml says so too.

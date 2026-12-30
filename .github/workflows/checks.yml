@@ -55,13 +55,7 @@ jobs:
           # part: several machines share the check files out, so that a run ends sooner. The parts
           # are equally long by bridge/test/times.json, and all of them have to be here: 1/3, 2/3
           # and 3/3 together are every file (bridge/test/all.mjs). GitHub's limit for a free
-          # account is 20 runs at once; these are 14.
-          #
-          # The Macs are the exception: the two share the files between them, each on a Node.js of
-          # its own. So every file runs on a Mac, but on one of the two versions only, and a fault
-          # that needs a Mac and the other version is not seen here. The other systems run every
-          # file on both. More Macs would find it and seldom come: GitHub often has none free, and
-          # gives a run up that has waited 15 minutes for one.
+          # account is 20 runs at once; with the two Macs further down these are 14.
           - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '1/3' }
           - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '2/3' }
           - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '3/3' }
@@ -74,10 +68,9 @@ jobs:
           - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '3/3' }
           - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '1/2' }
           - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '2/2' }
-          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }
-          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '2/2' }
-    steps:
-      - name: Get the code
+    steps: &steps
+      - &code
+        name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The sign-in GitHub lends this run is not left in the folder for later steps.
@@ -116,23 +109,101 @@ jobs:
         working-directory: bridge
         run: node test/real-day.mjs
 
+  # The two Macs. They are the exception to the sharing above: they share the files between them,
+  # each on a Node.js of its own. So every file runs on a Mac, but on one of the two versions
+  # only, and a fault that needs a Mac and the other version is not seen here. The other systems
+  # run every file on both.
+  #
+  # GitHub often has no Mac free, and gives a run up that has waited 15 minutes for one. Such a
+  # run did not find a fault, it never began, and it is asked for once more. A run that began
+  # gets no second try, however it ended: "mac-1-came" reads GitHub's own list of the runs
+  # (bridge/test/mac-never-came.mjs), and only when that says that there never was a machine does
+  # the second try begin. "*steps" are the steps written out above, the same for every run.
+  mac-1:
+    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 70
+    strategy:
+      matrix:
+        include:
+          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }
+    steps: *steps
+  mac-1-came:
+    name: No Mac for part 1/2? Then once more
+    if: ${{ !cancelled() && needs.mac-1.result == 'cancelled' }}
+    needs: mac-1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MAC_PART: '1/2'
+    steps: &came
+      - *code
+      - name: Ask GitHub whether that Mac ever came
+        working-directory: bridge
+        run: node test/mac-never-came.mjs
+  mac-1-again:
+    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}, second try
+    if: ${{ !cancelled() && needs.mac-1-came.result == 'success' }}
+    needs: mac-1-came
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 70
+    strategy:
+      matrix:
+        include:
+          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }
+    steps: *steps
+  mac-2:
+    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 70
+    strategy:
+      matrix:
+        include:
+          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '2/2' }
+    steps: *steps
+  mac-2-came:
+    name: No Mac for part 2/2? Then once more
+    if: ${{ !cancelled() && needs.mac-2.result == 'cancelled' }}
+    needs: mac-2
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MAC_PART: '2/2'
+    steps: *came
+  mac-2-again:
+    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}, second try
+    if: ${{ !cancelled() && needs.mac-2-came.result == 'success' }}
+    needs: mac-2-came
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 70
+    strategy:
+      matrix:
+        include:
+          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '2/2' }
+    steps: *steps
+
   # One line that says whether every run above passed, so that a rule on the default
   # branch has a single name to ask for however the list above changes. It always runs,
   # also when the runs above were stopped: GitHub counts a job that was left out as
-  # passed, and this one must not pass by being left out.
+  # passed, and this one must not pass by being left out. Of each Mac one of its two tries has to
+  # have passed; a second try only ever begins when the first never did.
   all:
     name: All checks passed
     if: ${{ always() }}
-    needs: checks
+    needs: [checks, mac-1, mac-1-again, mac-2, mac-2-again]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every system passed
         env:
           RESULT: ${{ needs.checks.result }}
+          MAC_1: ${{ needs.mac-1.result }} ${{ needs.mac-1-again.result }}
+          MAC_2: ${{ needs.mac-2.result }} ${{ needs.mac-2-again.result }}
         run: |
-          if [ "$RESULT" != "success" ]; then
-            echo "At least one of the runs above failed or was stopped. Open it to see which check."
-            exit 1
-          fi
+          for got in "$RESULT" "$MAC_1" "$MAC_2"; do
+            case "$got" in
+              "success" | "success skipped" | "cancelled success") ;;
+              *) echo "At least one of the runs above failed or was stopped. Open it to see which check."; exit 1 ;;
+            esac
+          done
           echo "Every run above passed."
