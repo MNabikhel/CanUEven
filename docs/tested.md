@@ -2,12 +2,32 @@
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
 each part was tried, with what, and what nobody has tried. Most of it was written up for version 0.6.0, on
-December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 on December 29, what is new in 0.7.2 on December 29 and 30, and what is new in 0.7.3 on December 30. Many parts were tried on their own,
+December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 on December 29, what is new in 0.7.2 on December 29 and 30, and what is new in 0.7.3 and 0.7.4 on December 30. Many parts were tried on their own,
 before the finished version was put together. The automated checks were run on the finished version.
 
 **One person has used version 0.7.0 on a Windows computer with the real LM Studio,** on December 29, 2026. Questions
 were answered. LM Studio's own window did not open; with a test version of 0.7.1 it did, the same day. That was ordinary use, not a test of every part: where this page says that
 something was not tried on Windows or with LM Studio, nothing more is known about it than before.
+
+**One person with real G2 glasses has tried CanUEven.** Two things confused them. A vision model (one for pictures) was in
+use in LM Studio, so that CanUEven seemed broken. And the QR code disappeared, and they had trouble getting it back. Which model it
+was is not known, nor whether the display, the taps, the microphone and the answers worked. So nothing on this page counts as
+working on real glasses. Where it says that real glasses, a real phone or the real Even app were not tried, nothing more is known than before.
+
+**What is new in 0.7.4.** All of it was checked on Linux with stand-ins, and none of it on real glasses, in the real Even app, with a
+real model in LM Studio, or by hand on Windows or a Mac. No native reader has read the new Chinese words:
+
+| New | Tried with | Not tried |
+| --- | --- | --- |
+| Choosing the one model that always answers, and making room for it | The real server and Home in a browser (Chromium), with a stand-in for LM Studio that has a set amount of memory | A real LM Studio, two models that both fit but slow the computer down, a model that was loaded in LM Studio under a name of its own |
+| **Show the code for the phone**, in one place under the title of Home | See [the code that hides after the scan](#screens-on-the-computer-and-the-phone) | A phone that really locks |
+| "Is the computer asleep?" | Checks, and Chromium with the real page and server. Sleep was played by freezing CanUEven: the words came after about 15 seconds | A computer that really sleeps, a real phone and Wi-Fi |
+| What the chat on Home says while no AI answers: no model, a download, LM Studio starting or off, too little memory | Checks, and Chromium with a stand-in for LM Studio. Too little memory was a server that was told it has 4 GB | A computer that really has so little, a real download |
+| "Thanks, that's all", "forget what I said", questions about privacy, two orders and a question in one sentence, one reminder at two times | Typed sentences, old version against new, with the real server and the code of the glasses: about two thousand, most of them around "Thanks, that's all" | A real voice, a real AI |
+| Lists, timers, captions and listening along: what the lowest line says, and where a list goes on | Checks, and Even's simulator in English, the captions there with a computer voice | A person's voice, the Chinese screens in the simulator |
+| Apps: Ready Together goes on when you look back at the list, a line when a change hides what an app had saved, the question whether an app is for the glasses or the computer | Checks, and Chromium | An app built by a real model, the real Work IQ |
+| A question that was deleted on the computer and then stopped goes from the glasses too | Checks with the phone's real page and made-up glasses | A real phone |
+| The text for IT, on Home and in the start window; a certificate that is refused when looking for an update | Chromium, stand-ins for a network that refuses, and the start file on Linux against a stand-in that refuses the download. The Windows start file was only read and checked as text | A real company network |
 
 **What is new in 0.7.3.** None of it was tried on real glasses:
 
@@ -51,7 +71,6 @@ Windows PC or Mac, or in a real company network:
 | Lists, the time of day and step by step on the glasses | Even's simulator, in English and in Chinese (typed) | Real glasses |
 | Orders to "the timer" and to a named one | 31 orders in English and Chinese with a timer, a reminder, both, two of each and one that has just rung, and about 7,300 practice sentences, old against new; with a stand-in for the AI | A real voice, a real AI |
 | The first steps on Home, "No connection" and "Connected again" | A browser and the glasses' real page, with stand-ins for LM Studio, its download and the phone; parts of it in Even's simulator | Real glasses, a real phone and Wi-Fi, a real LM Studio and a real download, Windows, a Mac |
-| Choosing the one model that always answers, and making room for it | The real server and Home in a browser (Chromium) on Linux, with a stand-in for LM Studio that has a set amount of memory | A real LM Studio, two models that both fit but slow the computer down, a model that was loaded in LM Studio under a name of its own, real glasses |
 | The line at the bottom of the computer's page, what rings or arrives on every screen, and "put that on my computer" | The real page in a browser (Chromium) on Linux, at three widths, in English and in both Chinese scripts, and the real server with stand-ins for the AI, the connected services and the glasses. Two AI helpers tried to break it: a double click, two windows, and questions from the glasses and the computer at the same moment, also with two made-up phones | Real glasses, a real AI, a real connected account, a screen reader, Safari, Windows, a Mac |
 | What is new in the apps that come along | Written sentences and a made-up calendar | Real glasses, a real calendar |
 | [GitHub Copilot](#lm-studio-cloud-services-and-work-iq) | GitHub's real program against a stand-in for GitHub | A real key |
@@ -74,7 +93,8 @@ code and looked at. "Helper" means an AI helper, not a person.
 
 ## Nobody has tried
 
-- Real G2 glasses, or the real Even app on a phone.
+- Real G2 glasses with the real Even app, writing down what works. One person has tried CanUEven with real glasses
+  ([above](#what-was-tested-in-detail)), but what worked is not known.
 - A real Microsoft sign-in with a real work question to Work IQ.
 - A real cloud key: no paid AI service has answered a question or built an app. Real cost and waiting
   time are unknown.
@@ -169,8 +189,8 @@ went from the simulated microphone to an answer on the simulated display.
 Known limits:
 
 - A picture answer: an English picture for a Chinese question is not noticed, a list of tips is drawn as
-  steps, and stations saying "up" or "down" show a dot, not an arrow. The newer, bolder look of the pictures
-  has never been on real lenses.
+  steps, and stations saying "up" or "down" show a dot, not an arrow. How the newer, bolder look
+  of the pictures looks on real lenses is not known.
 - Apps that hear: two apps can fit one sentence ("I took my vitamins"), and then "Which one?" comes. A timer
   that rings while an app asks you to tap drops the question, and nothing is done.
 - "Last Time" still reads some ways of saying a time wrongly, for example "a week ago on Sunday" or
@@ -225,7 +245,7 @@ in wrongly; with a computer voice that happened once.
   **whether they help has not been measured**: that round was stopped before its first answer. A check
   cannot tell whether an app is pleasant or its facts are right.
 - **Making an app by talking to the glasses** was checked with a stand-in for the AI that builds, on Even's
-  simulator and with made-up sentences. Nobody has tried it on real glasses, or with a real ChatGPT, Claude or
+  simulator and with made-up sentences. Whether anybody has tried it on real glasses is not known. Nobody has tried it with a real ChatGPT, Claude or
   GitHub Copilot key. What is said while an app is still being made was checked with stand-ins only, not in the
   simulator.
 - **Pages the AI builds for the computer:** in the app's own window with a stand-in model: build, play,
@@ -300,7 +320,7 @@ a time and no store. The first order after a start takes about 3 seconds longer 
 A timer read out of a longer sentence ("Love, five more minutes and then bed") waits for one word from the model, at most 4
 seconds; after two answers that came too late, timers start at once for half an hour.
 
-**Not known.** LM Studio itself was not used, neither with this form nor for the time. Nobody has spoken these sentences through real glasses.
+**Not known.** LM Studio itself was not used, neither with this form nor for the time. Whether anybody has spoken such sentences through real glasses is not known.
 
 ## Screens on the computer and the phone
 
@@ -332,7 +352,7 @@ seconds; after two answers that came too late, timers start at once for half an 
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was
   the iPhone's switch for the local network.
-- **The code that hides after the scan** (new after 0.7.3): the person with real glasses was confused when it
+- **The code that hides after the scan** (new in 0.7.4): the person with real glasses was confused when it
   went and had trouble getting it back. Since then one line on Home says why it went and has the button for it. Checked in
   Chromium at four sizes, in English and Chinese, light and dark, with a stand-in for the phone: scanned, gone and scanned
   again, a second phone, LM Studio off, no AI, glasses that did not take the page. Nobody has tried it with

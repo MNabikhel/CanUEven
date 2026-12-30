@@ -32,7 +32,8 @@ For whoever builds on it (the glasses, the chat on the computer, the screen Sett
 | `forget(why)` | the conversation is forgotten |
 
 `ctx` is that of a feature (`features/index.mjs`). `plan()` has no lasting effect. `reply` is all of it as text.
-`lines`: `[{ from, text, no?, done? }]`, `from` the app or service (`''`: CanUEven itself), `no: true` when that part was not done, `done: true` when it changed something.
+`lines`: `[{ from, text, no?, done?, answer? }]`, `from` the app or service (`''`: CanUEven itself), `no: true` when that part was not done, `done: true` when it changed something,
+`answer: true` when it is the AI's answer to a question said together with the orders. `run` never sets it: `server.mjs` adds that line. It stays on the card after "Up: take back", but not after "undo" by voice.
 The features are in `features/assistant.mjs`: `several` stands early, the other last. A chat that asks `featureFor` has both already.
 
 `tool` is the result card, or the one tool itself when nothing else is to be shown:

@@ -74,8 +74,8 @@ The display is **576 by 288 dots, one colour, 16 levels of light**. The numbers 
   away, and the lowest line says so.
 - When the microphone is on, the display says so the whole time. The glasses have no speaker.
 
-The full list is in [glasses.md](glasses.md#the-rules-of-a-screen). The levels of light have been seen
-in Even's simulator only, not on real glasses.
+The full list is in [glasses.md](glasses.md#the-rules-of-a-screen). The levels of light were looked at
+in Even's simulator only; how they look on real glasses is not known.
 
 ## Checking a new screen
 

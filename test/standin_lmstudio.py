@@ -1,7 +1,7 @@
 """Stand-in for LM Studio's local server (OpenAI-compatible API on port 1234).
 
-lmstudio.ai and huggingface.co are blocked from this test machine, so no real
-model can be downloaded. This server answers the same endpoints LM Studio
+A cloud session and GitHub's computers have no LM Studio, and the tests do not
+need one. This server answers the same endpoints LM Studio
 exposes (/v1/models, /v1/chat/completions, streaming and non-streaming) with a
 deterministic reply that quotes the user's last message, so the round trip
 from the glasses to the "model" and back can be checked end to end.
