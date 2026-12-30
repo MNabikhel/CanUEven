@@ -293,6 +293,16 @@ test('phone: the note under the picture button follows the language of the page,
   kept.set('canueven-language', 'en'); g.tools.take({ kind: 'photo', do: 'language' }); await settled(); assert.equal(g.phone.at(-1).note, why.en);
   kept.set('canueven-language', 'zh'); g.tools.take({ kind: 'photo', do: 'language' }); await settled(); assert.equal(g.phone.at(-1).note, why.zh);
 });
+test('phone: the note that the model in use cannot see goes, or names the new one, once another model is chosen', async () => {
+  const ready = { why: 'The model in use (Blind) cannot see pictures.', lang: 'en' }, answers = { photo: { id: 0 }, 'photo-ready': ready };
+  const g = setUp({ answers }), after = async (s) => { g.t += s * 1000; g.tools.tick(); await settled(); return g.phone.at(-1).note; };
+  g.tools.take({ kind: 'photo', do: 'check' }); await settled(); assert.match(g.phone.at(-1).note, /\(Blind\)/);
+  assert.match(await after(31), /\(Blind\)/); assert.equal(g.phone.length, 1, 'the same words are not written again');
+  ready.why = 'The model in use (Also Blind) cannot see pictures.'; assert.match(await after(31), /\(Also Blind\)/);
+  answers['photo-ready'] = new Error("Can't reach the computer."); assert.match(await after(31), /\(Also Blind\)/);
+  answers['photo-ready'] = { why: '', lang: 'en' }; assert.match(await after(5), /\(Also Blind\)/, 'not asked every second'); assert.equal(await after(31), '');
+  const n = did(g, 'photo-ready'); await after(31); assert.equal(did(g, 'photo-ready'), n, 'and with no note nothing is asked');
+});
 test('glasses: after an answer the first double tap forgets the picture, the next one is the app\'s; the first screen shows one is in use', async () => {
   let free = true; const g = setUp({ free: () => free }); assert.equal(g.tools.close(), false); assert.equal(g.tools.note, '');
   await g.send(); g.tools.away();                                          // a question was asked: its answer is on the display

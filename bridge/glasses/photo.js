@@ -175,6 +175,15 @@ export default {
       /** The computer forgets the picture with the conversation: then the phone does not show it any longer. */
       tick() {
         if (waiting) appear();
+        // "The model in use cannot see": another one may be in use by now
+        if (told?.what.asks && !held && !sending && now() - checkedAt >= CHECK_MS) {
+          checkedAt = now();
+          const was = told;
+          whyNot(pageLanguage(), '&page=1').then(({ why, error }) => {
+            if (told !== was || held || sending || error || why === was.what.text) return;
+            if (why) phone({ text: why, asks: true }, was.more); else { told = null; photo({ note: '' }); }
+          }).catch(() => {});                                              // out of reach: it stands until the computer says otherwise
+        }
         if (!held || sending || now() - checkedAt < CHECK_MS) return;
         checkedAt = now();
         const mine = turn;
