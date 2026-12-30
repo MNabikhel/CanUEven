@@ -131,6 +131,16 @@ test('"how long is left" while only a focus session counts shows the session; a 
   for (const other of ['how long is a marathon', 'how much milk is left', "what's left on my list"]) assert.notEqual((await said('start a focus session', other)).tool?.kind, 'focus', other);
 });
 
+test('"how long is left" after another question shows the timer, and asks back only when two fit', async () => {
+  const PERU = 'what is the capital of Peru';
+  for (const [start, between, asks] of [['set a timer for nine minutes', PERU, ['how long is left', 'how much is left', 'how long left', 'how much time is left']], ['set a timer for nine minutes', 'add milk to my list', ['how long is left']], ['定一个九分钟的计时器', '秘鲁的首都是哪里', ['还有多久', '还剩多久']]]) {
+    for (const ask of asks) { const r = await said(start, between, ask); assert.equal(r.tool?.kind, 'timer', `${between} / ${ask}: ${r.reply}`); assert.match(g.screen(), /█/, ask); }
+  }
+  assert.match((await said('set a pasta timer for nine minutes', 'set an egg timer for four minutes', PERU, 'how long is left')).reply, /pasta[^]*egg|egg[^]*pasta/);
+  // whether something is done can be asked of other things too
+  assert.match((await said('set a timer for nine minutes', PERU, 'is it done yet')).reply, /Do you mean the timer/);
+});
+
 test('"a list for the party with crisps, lemonade and balloons" is the party list, and crisps are its first line', async () => {
   for (const [say, title, items] of [['make a list for the party with crisps, lemonade and balloons', 'Party list', 'crisps, lemonade, balloons'], ['make a list for the soup with leeks, potatoes and cream', 'Soup list', 'leeks, potatoes, cream'],
     // as before
