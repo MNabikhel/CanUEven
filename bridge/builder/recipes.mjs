@@ -359,11 +359,12 @@ function partsOfRounds(s, { steps, seconds, number }) {
   if (out.unsaid && !('rest' in out)) return null;      // "8 rounds, 20 minutes": of each, or all of them?
   return out;
 }
-const NUMBER = rx(NUM), ZH_NUMBER = rx(ZN);
+const NUMBER = rx(NUM), ZH_NUMBER = rx(ZN), SO_MANY = rx(ROUND), ZH_SO_MANY = /[组轮遍次趟]|回合/u;      // the words every way of saying how many rounds has (ZH_ROUND)
 const goodPart = (n) => Number.isInteger(n) && n >= 10 && n <= 3600, goodRest = (n) => n === 0 || goodPart(n), goodRounds = (n) => Number.isInteger(n) && n >= 2 && n <= 30;
 function rounds(body, lang, name) {
   const zh = HAN.test(body), text = zh ? simple(body) : body;
-  if (!(zh ? ZH_NUMBER : NUMBER).test(text)) return null;      // so many rounds: without a number there are none, and the long rules above need not be made ready (a second, the first time)
+  // so many rounds: without a number and a word such as "rounds" or "times" there are none, and the long rules above need not be made ready (a second, the first time)
+  if (!(zh ? ZH_SO_MANY : SO_MANY).test(text) || !(zh ? ZH_NUMBER : NUMBER).test(text)) return null;
   const p = partsOfRounds(text, zh ? ZH_ROUNDS : EN_ROUNDS);
   if (!p || !goodRounds(p.rounds) || !goodPart(p.work) || !goodRest(p.rest ?? 0)) return null;
   return recipe('rounds', { name: name || (p.doing ? cut(title(p.doing), NAME) : ownName(p.style ?? 'rounds', written(body, lang))), work: p.work, rest: p.rest ?? 0, rounds: p.rounds });

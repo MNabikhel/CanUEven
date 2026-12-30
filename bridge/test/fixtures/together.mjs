@@ -11,6 +11,9 @@ import { makeTools } from '../../glasses/index.js';
 import { cleanEnv, stopped } from '../helpers.mjs';
 import { freePort } from './port.mjs';
 
+/** The outcomes of trial runs, for all the bridges of this check file. */
+const TRIALS = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-trials-')), ONCE = ['--import', new URL('./trials-once.mjs', import.meta.url).href];
+process.on('exit', () => { try { fs.rmSync(TRIALS, { recursive: true, force: true }); } catch { /* a bridge that is ending still has one open */ } });
 const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'together-check-key-0123456789', CLOUD_KEY = 'made-up-cloud-key';
 export const COUNTER = `app({
   start(g) { this.n = g.load('n') || 0; this.draw(g); },
@@ -22,7 +25,8 @@ export const reply = (name = 'Push-Ups', mark = 'days in a row', next = '') => `
 export const until = async (fn, ms = 60000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => setTimeout(r, 25)); } };
 
 /** cloud: the builder is OpenAI, chosen with a made-up key; else the model "on this computer". */
-/** nodeArgs, env: more for the bridge, such as a clock the check can move or a stand-in for Work IQ. */
+/** nodeArgs, env: more for the bridge, such as a clock the check can move or a stand-in for Work IQ.
+ *  The same small app is written in most of these checks: each is really tried once in a check file (trials-once.mjs). */
 export async function together({ cloud = false, nodeArgs = [], env = {}, slow = null, busy = 0 } = {}) {
   const sent = [], answers = [];                                        // every request to a model; the builder's replies, in turn
   const model = http.createServer(async (req, res) => {
@@ -45,7 +49,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
   await new Promise((r) => model.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${model.address().port}`, port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-together-'));
-  const start = () => spawn(process.execPath, [...nodeArgs, path.join(here, '../../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, ANTHROPIC_BASE_URL: at, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0', ...env }), stdio: ['ignore', 'pipe', 'pipe'] });
+  const start = () => spawn(process.execPath, [...ONCE, ...nodeArgs, path.join(here, '../../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, ANTHROPIC_BASE_URL: at, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0', TRIALS_DIR: TRIALS, ...env }), stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '', bridge;
   const run = () => { bridge = start(); bridge.stdout.on('data', (d) => { out += d; }); bridge.stderr.on('data', (d) => { out += d; }); };
   const up = () => until(async () => { if (bridge.exitCode !== null) throw new Error(`bridge did not start:\n${out}`); return fetch(`http://127.0.0.1:${port}/k/${KEY}/pc`).then((r) => r.ok, () => false); });
