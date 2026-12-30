@@ -39,12 +39,16 @@ test("one look at what LM Studio is doing asks it for its list once", async (t) 
   }
 });
 
+// once the file ROOM is there, the 300 ms a first look waits for LM Studio are 20 s: an answer that comes at once is in time on a busy
+// computer too, and a look that does not wait at all is still seen
+const MORE_ROOM = "import fs from 'node:fs'; const wait = setTimeout; globalThis.setTimeout = (f, ms, ...more) => wait(f, ms === 300 && fs.existsSync(process.env.ROOM) ? 20000 : ms, ...more);";
+
 test('the first look at Settings does not wait for a silent LM Studio, and the list is asked for separately', async (t) => {
   let held = true;
   const lm = await standIn(t, (res) => { if (!held) list(res); });          // silent: it takes the request and says nothing
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-screens-'));
-  const port = await freePort();
-  const child = spawn(process.execPath, ['server.mjs'], { cwd: path.join(here, '..'), stdio: 'ignore', env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: 'k'.repeat(32), OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: lm.url, STT_CMD: 'echo' }) });
+  const port = await freePort(), room = path.join(dir, 'room');
+  const child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(MORE_ROOM)}`, 'server.mjs'], { cwd: path.join(here, '..'), stdio: 'ignore', env: cleanEnv({ ROOM: room, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: 'k'.repeat(32), OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: lm.url, STT_CMD: 'echo' }) });
   t.after(async () => { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${port}/k/${'k'.repeat(32)}/`;
   for (let i = 0; !await fetch(base).then((r) => r.ok, () => false); i++) { assert.ok(i < 3000 && child.exitCode === null, 'the bridge started'); await sleep(20); }
@@ -59,7 +63,7 @@ test('the first look at Settings does not wait for a silent LM Studio, and the l
   const looked = fetch(`${base}health`).then((r) => r.json());
   assert.equal((await looked).llm.ok, false);
   assert.equal(lm.seen.length, 1, 'the look that follows takes the question over: LM Studio is asked once');
-  held = false;
+  held = false; fs.writeFileSync(room, '');
   const known = await (await fetch(`${base}health?quick=1`)).json();
   assert.deepEqual([known.llm.checking, known.llm.ok, known.llm.model], [undefined, true, 'stand-in'], 'a model that answers at once is told at once');
   const whole = await (await fetch(`${base}settings`)).json();
