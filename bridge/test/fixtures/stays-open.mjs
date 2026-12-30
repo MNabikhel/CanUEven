@@ -3,4 +3,8 @@
 // been closed, and the check would fail although nothing is wrong. A check that wants it closed sets keepAliveTimeout itself.
 import http from 'node:http';
 const make = http.createServer;
-http.createServer = (...how) => Object.assign(make(...how), { keepAliveTimeout: 120000 });
+http.createServer = (...how) => {
+  const server = Object.assign(make(...how), { keepAliveTimeout: 120000 }), close = server.close;
+  server.close = (...done) => { server.keepAliveTimeout = 1; return close.apply(server, done); };      // an answer still on its way at the end holds the file up no longer than it takes
+  return server;
+};

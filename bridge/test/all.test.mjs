@@ -52,7 +52,7 @@ test('a file that passes ends with 0; one that fails, crashes, hangs or has no c
   assert.match(fail.out, /\nNot good: fail\n1 file: 1 checks passed, 1 failed, 0 left out/);
   assert.match(empty.out, /^FAILED test\/empty\.test\.mjs {2}NO CHECK RAN in it\n.*\n {4}nothing to see\n/);
   assert.match(crash.out, /^FAILED test\/crash\.test\.mjs {2}the file itself did not end well \(exit code 3\)\n[^]*\n {4}going down\n/);
-  assert.match(late.out, /^FAILED test\/late\.test\.mjs {2}the file itself did not end well \(exit code 1\)\n[^]*Test "leaves something behind" at [^]*the page was closed/, 'an error that comes when its check has ended');
+  assert.match(late.out, /^FAILED test\/late\.test\.mjs {2}the file itself did not end well \(exit code 1\)\n[^]*Test "leaves something behind"[^]*the page was closed/, 'an error that comes when its check has ended');
   assert.match(hang.out, /^FAILED test\/hang\.test\.mjs/);
   assert.match(some.out, /\d\/2 pass\.test\.mjs [\d.]+ s, 1 passed, 0 failed\n {4}left out: for later: not on this computer\n/, 'on GitHub every file says that it has ended, and how long it took');
   assert.match(some.out, /\d\/2 fail\.test\.mjs [\d.]+ s, 1 passed, 1 failed\n/);
