@@ -296,6 +296,21 @@ test('the state names the first thing that is wrong', async () => {
   assert.equal(trouble({ ai: 'here', hearing: 'ready', phone: 'never' }), 'firewall');
 });
 
+// The state names only the first fault. A company network that blocks the speech model often keeps the phone out as well.
+test('what is asked about is looked at by itself: the hearing or a missing AI hides no fault of the phone or the glasses', async () => {
+  const now = Date.now(), PHONES = [['never', {}, /^No phone has reached this computer yet/], ['old-code', { phoneOldCodeAt: now }, /old code/], ['refused', { phoneRefusedAt: now }, /turned away/]];
+  const wrong = { 'the hearing': (s) => { const { health } = s.hands; s.hands.health = async () => ({ ...await health(), stt: { ok: false, error: 'blocked' } }); }, 'no AI': (s) => { s.world.ready = false; } };
+  for (const [what, breaks] of Object.entries(wrong)) for (const [phone, pc, says] of PHONES) {
+    const s = standIn(); breaks(s); s.hands.phone = async () => ({ platform: 'linux', ...pc });
+    const state = await look(s.hands); assert.equal(state.phone, phone);
+    for (const id of ['look.phone-trouble', 'look.glasses-trouble']) assert.match((await ACTIONS[id].run({ state })).en, says, `${what}, ${phone}, ${id}`);
+  }
+  const both = standIn({ ready: false }); wrong['the hearing'](both); const state = await look(both.hands);
+  assert.match((await ACTIONS['look.hearing-trouble'].run({ state })).en, /^Hearing is not ready/);
+  assert.match((await ACTIONS['look.phone-trouble'].run({ state })).en, /^A phone has reached this computer/, 'this one has');
+  assert.match((await ACTIONS['look.model-trouble'].run({ state })).en, /^No model is ready/);
+});
+
 // ---- the real bridge ------------------------------------------------------------------
 describe('the routes of the real bridge', () => {
   const MARK = 'Zyxwvutsrqponm';
