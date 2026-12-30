@@ -30,6 +30,8 @@ back, say or type the change again.
   half a minute. Deleted on the computer, it goes from both at once.
 - On a slow connection, the sentence that confirms "forget everything" can be missing: the first screen comes instead. It was
   forgotten all the same.
+- A timer or a list that you ask for in the same moment in which Work IQ is switched off or "This conversation" is deleted on
+  the computer is not set, and nothing says so.
 - The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
   chose ChatGPT or Claude. What you ask in that time goes to that company.
 - After you set a timer, "That is not what I said" takes the timer away but does not say so.

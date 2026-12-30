@@ -108,3 +108,21 @@ for (const [when, screen] of [['its last screen is being drawn', 'is a farm'], [
       await forget(); await page.wait(400); go(); await page.until('the first screen', ready, 2000); await nothing();`);
     assert.doesNotMatch(drawn(r).join(), /Cannot read|undefined/);
   });
+
+const HELD = `let go; const held = new Promise((r) => { go = r; }); let holds = false; page.draw = async (text) => { if (!holds && /Thinking/.test(text)) holds = true; if (holds) await held; return true; };`;
+test('"forget everything" said here says that it is done, also when a check of the computer comes in between', async () => {
+  await onPage(`await answered(); ${HELD} askText('forget everything'); await page.until('the glasses are busy', () => holds); await page.wait(900);
+    page.foregroundEnter(); await page.wait(400); go(); await page.until('it is done', () => /Forgotten/.test(page.last()), 3000); await page.wait(800); if (!/Forgotten/.test(page.last())) throw new Error(page.last());`);
+});
+
+test('a question that was stopped at once, and then deleted: its words go too', async () => {
+  await onPage(`await page.until("ready", ready); await page.until("it waits for news", () => page.sent("stage-wait")); page.after = (route) => (route.startsWith('ask') ? page.wait(5000) : null);
+    ${HELD} askText('What is the Quastelhof?'); await page.until('the glasses are busy', () => holds); page.tap(); await page.wait(50); await forget(); await page.wait(300); go();
+    await page.until('the first screen', ready, 3000); await nothing();`);
+});
+
+test('a check that was asked before the deletion and comes late takes nothing away that was asked after it', async () => {
+  await onPage(`await answered(); let late; const slow = new Promise((r) => { late = r; }); let n = 0; page.after = (route) => (route === 'health' && !n++ ? slow : null);
+    page.foregroundEnter(); await page.until('a check is on its way', () => n > 0); await forget(); await page.until('the first screen', ready);
+    await askText('What is the other farm?'); await page.until('the answer', () => /is a farm/.test(page.last())); late(); await page.wait(800); if (!/is a farm/.test(page.last())) throw new Error(page.last());`);
+});
