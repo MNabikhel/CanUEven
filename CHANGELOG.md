@@ -31,6 +31,8 @@ minutes after the start before you scan. Coming from 0.6.0 or older, read first 
 - **Timers and reminders do what you said.**
   - "Thanks, that's all" no longer stops the timer or reminder you just set.
   - Two orders and a question in one sentence: both orders are done, and the answer stands under them.
+  - "Remind me at 1 pm and again at 9 pm to take my tablets" sets both, when both are still to come today and at most twelve
+    hours away. For another day, say each time by itself.
   - After "How long for the timer?", "no, I said fifty" corrects the timer instead of starting a second one.
 - **When the computer seems to be asleep, the glasses say so,** about 15 seconds after your question. Before, they said "still
   working" for over a minute.

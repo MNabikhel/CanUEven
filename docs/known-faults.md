@@ -12,6 +12,11 @@ back, say or type the change again.
 
 ## The wrong thing is done, or something is replaced
 
+- **One reminder at two times.** Say each time in a sentence of its own, and read what the glasses show before you tap.
+  - For another day, only one of the times is offered. "Remind me tomorrow to take my tablets at 1 pm and again at 9 pm" offers
+    only 9 pm. In Chinese it is the same: 提醒我明天下午一点和晚上九点吃药.
+  - For today both are set only when both are still to come and at most twelve hours away. At 8 in the morning "remind me to take
+    my tablets at 1 pm and again at 9 pm" sets neither, and it says so.
 - "Clear my shopping list" (or 清空购物清单) when you also have to-dos: they are one list, and a yes empties
   both. It asks first and says how many things there are.
 - 新建一个旅行清单 ("make a new travel list") with a list open: the AI's new list takes its place on the
