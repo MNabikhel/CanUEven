@@ -3,7 +3,7 @@
 // started here is the real one, with a made-up model and a stand-in for the program that runs it
 // (fixtures/fake-speech-hook.mjs). How well the real model hears is not checked here:
 // docs/tested.md has the measurements.
-import test, { after } from 'node:test';
+import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -395,104 +395,11 @@ async function bridge(env = {}, { model = true, whisper = false } = {}) {
 }
 after(() => { for (const c of started) c.kill(); files.close(); files.closeAllConnections(); lm.close(); lm.closeAllConnections(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-test('bridge: the words come back while the person speaks, the text is ready at the tap, and no word reaches the log', async () => {
-  const b = await bridge({ FAKE_SPEECH: 'what is the secret' });
-  const h = (await b.call('GET', 'health')).json.stt;
-  assert.deepEqual([h.ok, h.model, h.sendAfterPause], [true, 'SenseVoice Small', false], JSON.stringify(h));
-  const all = sound(2, 2), texts = [];
-  let sent = 0;
-  for (const to of [32000, 64000, 112000]) {
-    const r = (await b.call('POST', `hear?id=${ID}&from=${sent}`, all.subarray(sent, to))).json;
-    assert.equal(r.done, undefined, 'never sent by itself unless that was chosen');
-    sent = r.got; texts.push(r.text); await sleep(60);
-  }
-  assert.deepEqual(texts, ['what is', 'what is the secret', 'what is the secret']);
-  const looks = b.looks().length;
-  const r = (await b.call('POST', `ask-audio?id=${ID}&from=${sent}`, all.subarray(sent))).json;
-  assert.deepEqual(r, { heard: 'what is the secret', reply: 'Hi.' });
-  assert.equal(b.looks().length, looks, 'nothing had to be read again');
-  assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=${sent}`, all.subarray(sent))).json, { resend: true }, 'it is gone from memory');
-  assert.equal((await b.call('POST', 'ask-audio', all)).json.heard, 'what is the secret', 'sent whole, as before');
-  assert.doesNotMatch(b.log, /secret/);
-  for (const bad of ['hear?id=x&from=0', `hear?id=${OTHER}&from=-1`, `hear?id=${OTHER}&from=x`, 'hear', `ask-audio?id=${OTHER}&from=NaN`, `ask-audio?id=${OTHER}&from=-5`]) assert.equal((await b.call('POST', bad, all)).status, 400, bad);
-  assert.equal((await b.call('POST', `hear?id=${OTHER}&from=0`, Buffer.alloc(32000 * 32))).status, 413);
-});
-
-test('bridge: a question called off while the computer was still looking at the sound is not asked', async () => {
-  const b = await bridge({ FAKE_SPEECH: 'what is the secret', FAKE_SPEECH_SLOW: '1500' });
-  const all = sound(2), before = b.looks().length;
-  const look = b.call('POST', `hear?id=${ID}&from=0`, all.subarray(0, 64000)).catch(() => {});
-  await sleep(300);
-  const stop = new AbortController();
-  const asking = fetch(`http://127.0.0.1:${b.port}/k/${KEY}/ask-audio?id=${ID}&from=64000&stream=live`, { method: 'POST', body: all.subarray(64000), signal: stop.signal }).then((r) => r.text()).catch(() => {});
-  await sleep(300); stop.abort(); await asking; await look;
-  await sleep(4000);
-  assert.ok(b.looks().length > before, 'it was listened to');
-  assert.doesNotMatch(b.log, /gemma-3-1b ->/, 'and nothing was asked of the model');
-});
-
-test('bridge: with "send when I stop speaking" the pause is told, and My words are used', async () => {
-  const b = await bridge({ FAKE_SPEECH: 'call shivawn', SEND_AFTER_PAUSE: '1' });
-  assert.equal((await b.call('GET', 'health')).json.stt.sendAfterPause, true);
-  assert.equal((await b.call('POST', 'pc/words', { add: 'Siobhan', heard: 'shivawn' })).status, 200);
-  const all = sound(1, 3);
-  const first = (await b.call('POST', `hear?id=${ID}&from=0`, all.subarray(0, 48000))).json;
-  assert.deepEqual(first, { got: 48000, text: 'call Siobhan', auto: true });
-  await sleep(60);
-  assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=48000`, all.subarray(48000))).json, { got: 128000, text: 'call Siobhan', auto: true, done: true });
-  assert.deepEqual((await b.call('POST', `hear/forget?id=${ID}`, Buffer.alloc(0))).json, {});
-  assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=128000`, Buffer.alloc(0))).json, { resend: true });
-  // another web page, and another device, cannot see or change the words
-  assert.equal((await b.call('POST', 'pc/words', { removeAll: true }, { Origin: 'http://evil.example' })).status, 403);
-  // the setting is on the Settings screen
-  assert.equal((await b.call('GET', 'settings')).json.sendAfterPause, true);
-  assert.equal((await b.call('POST', 'settings', { sendAfterPause: false })).json.sendAfterPause, false);
-  assert.doesNotMatch(fs.readFileSync(path.join(b.dir, '.env'), 'utf8'), /SEND_AFTER_PAUSE/);
-});
-
-test('bridge: saving a setting or "New conversation" throws away a recording under way, and the display learns of the setting at once', async () => {
-  const b = await bridge();
-  const all = sound(1);
-  for (const [route, body] of [['settings', { sendAfterPause: true }], ['reset', {}]]) {
-    const id = crypto.randomBytes(12).toString('hex');
-    assert.equal((await b.call('POST', `hear?id=${id}&from=0`, all)).json.got, all.length);
-    assert.equal((await b.call('POST', route, body)).status, 200);
-    assert.deepEqual((await b.call('POST', `hear?id=${id}&from=${all.length}`, all)).json, { over: true }, route);
-  }
-  assert.equal((await b.call('POST', `hear?id=${ID}&from=0`, all)).json.auto, true);
-});
-
-test('bridge: a pause is promised only when it will send', async () => {
-  const [german, server] = await Promise.all([bridge({ SEND_AFTER_PAUSE: '1', STT_LANGUAGE: 'de' }), bridge({ SEND_AFTER_PAUSE: '1', STT_CMD: 'x' })]);
-  for (const b of [german, server]) {
-    assert.equal((await b.call('GET', 'health')).json.stt.sendAfterPause, false);
-    assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=0`, sound(1))).json, { off: true });
-  }
-});
-
-test('bridge: with Work IQ on, no sound is taken over an unencrypted connection', async () => {
-  const b = await bridge({ WORK_IQ: '1' }), looks = b.looks().length;
-  const wifi = (route, body) => new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port: b.port, path: `/k/${KEY}/${route}`, method: 'POST', headers: { Host: `192.168.1.20:${b.port}` } }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve(JSON.parse(t))); });
-    req.on('error', reject); req.end(body);
-  });
-  assert.deepEqual(await wifi(`hear?id=${ID}&from=0`, sound(1)), { off: true });
-  assert.equal((await wifi('ask-audio', sound(1))).heard, '');
-  assert.equal(b.looks().length, looks, 'nobody listened to it');
-  const own = await b.call('POST', `hear?id=${OTHER}&from=0`, sound(1));
-  assert.equal(own.json.got, 32000, 'on this computer itself it works');
-});
-
-test('bridge: the interpreter hears with the better model where that knows both languages, and with Whisper where it does not', async () => {
-  const b = await bridge({ FAKE_SPEECH: 'what is' }), looks = b.looks().length;
-  const zh = (await b.call('POST', 'do/interpret-hear?mine=en&them=zh', sound(1))).json;
-  assert.deepEqual(zh, { heard: 'what is', side: 'me' });
-  assert.equal(b.looks().length, looks + 1, 'one look says the words and the language');
-  assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello', 'the stand-in for Whisper');
-  assert.equal(b.looks().length, looks + 1);
-});
-
+// Each has a computer of its own, so they run side by side; only those that look at the one server with
+// the model take turns, and begin first: together they take longest.
+describe('the real bridge', { concurrency: 3 }, () => {
 const ready = async (b, what) => { for (let i = 0; i < 150; i++) { if (what((await b.call('GET', 'health')).json.stt)) return; await sleep(20); } assert.fail(`${JSON.stringify((await b.call('GET', 'health')).json.stt)}\n${b.log}`); };
+describe('the download', { concurrency: 1 }, () => {
 test('bridge: without the choice in Settings nothing of the other model is fetched and no sound is taken early; chosen and taken back, it works both ways', async () => {
   const asked = files.asked.length, b = await bridge({ BETTER_HEARING: '', SEND_AFTER_PAUSE: '1' }, { model: false, whisper: true });
   assert.equal((await b.call('GET', 'settings')).json.betterHearing, false);
@@ -533,23 +440,6 @@ test('bridge: once the other model is chosen and here, the standard one is let g
   assert.equal(opened(), 3);
 });
 
-test('bridge: the standard model that is still being opened when the better one is here is not opened a second time', async () => {
-  const log = path.join(tmp, 'opening.jsonl');
-  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: log, FAKE_ASR_DELAY_MS: '1500' }, { model: true, whisper: true });
-  const opened = () => fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('"call":"pipeline"')).length;
-  const choose = (betterHearing) => b.call('POST', 'settings', { betterHearing });
-  const better = async () => { await choose(true); await ready(b, (stt) => stt.ok && stt.model === 'SenseVoice Small'); };
-  assert.equal(opened(), 1, 'at the start');
-  await better();                                                         // let go
-  await choose(false);
-  const opening = b.call('GET', 'health');                                 // the screen's look opens it again: it takes a while
-  for (let i = 0; i < 200 && opened() < 2; i++) await sleep(10);
-  await better();
-  assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello');
-  await opening;
-  assert.equal(opened(), 2);
-});
-
 test('bridge: a choice that is taken back stops its download, and can be made again', async () => {
   files.way = 'held';
   const b = await bridge({ BETTER_HEARING: '' }, { model: false, whisper: true });
@@ -562,16 +452,6 @@ test('bridge: a choice that is taken back stops its download, and can be made ag
   files.letGo();
   await b.call('POST', 'settings', { betterHearing: true });
   await ready(b, (stt) => stt.ok && !stt.note);
-});
-
-test('bridge: Whisper is told My words before an English question, and only then', async () => {
-  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: path.join(tmp, 'told.jsonl') }), calls = () => fs.readFileSync(path.join(tmp, 'told.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.call === 'generate');
-  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello'); assert.equal(calls().length, 0, 'no words: as before');
-  for (const add of ['Priya', '杨幼萍', 'Siobhan', ...Array.from({ length: 30 }, (_, i) => `Name number ${i}`)]) await b.call('POST', 'pc/words', { add });
-  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello Priya');
-  assert.match(calls()[0].told, /^ Priya, Siobhan, Name number 0,/); assert.ok(calls()[0].told.length <= 100, 'a long list is cut');
-  await b.call('POST', 'settings', { language: 'zh' });
-  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello'); assert.equal(calls().length, 1);
 });
 
 test('bridge: a damaged model is downloaded again by itself', async () => {
@@ -694,4 +574,130 @@ test('bridge: a download that is refused is said in plain words, and a missing p
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.match((await missing.call('GET', 'health')).json.stt.error, /^The speech-to-text part of CanUEven is missing/);
   files.way = '';
+});
+});
+
+test('bridge: the words come back while the person speaks, the text is ready at the tap, and no word reaches the log', async () => {
+  const b = await bridge({ FAKE_SPEECH: 'what is the secret' });
+  const h = (await b.call('GET', 'health')).json.stt;
+  assert.deepEqual([h.ok, h.model, h.sendAfterPause], [true, 'SenseVoice Small', false], JSON.stringify(h));
+  const all = sound(2, 2), texts = [];
+  let sent = 0;
+  for (const to of [32000, 64000, 112000]) {
+    const r = (await b.call('POST', `hear?id=${ID}&from=${sent}`, all.subarray(sent, to))).json;
+    assert.equal(r.done, undefined, 'never sent by itself unless that was chosen');
+    sent = r.got; texts.push(r.text); await sleep(60);
+  }
+  assert.deepEqual(texts, ['what is', 'what is the secret', 'what is the secret']);
+  const looks = b.looks().length;
+  const r = (await b.call('POST', `ask-audio?id=${ID}&from=${sent}`, all.subarray(sent))).json;
+  assert.deepEqual(r, { heard: 'what is the secret', reply: 'Hi.' });
+  assert.equal(b.looks().length, looks, 'nothing had to be read again');
+  assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=${sent}`, all.subarray(sent))).json, { resend: true }, 'it is gone from memory');
+  assert.equal((await b.call('POST', 'ask-audio', all)).json.heard, 'what is the secret', 'sent whole, as before');
+  assert.doesNotMatch(b.log, /secret/);
+  for (const bad of ['hear?id=x&from=0', `hear?id=${OTHER}&from=-1`, `hear?id=${OTHER}&from=x`, 'hear', `ask-audio?id=${OTHER}&from=NaN`, `ask-audio?id=${OTHER}&from=-5`]) assert.equal((await b.call('POST', bad, all)).status, 400, bad);
+  assert.equal((await b.call('POST', `hear?id=${OTHER}&from=0`, Buffer.alloc(32000 * 32))).status, 413);
+});
+
+test('bridge: a question called off while the computer was still looking at the sound is not asked', async () => {
+  const b = await bridge({ FAKE_SPEECH: 'what is the secret', FAKE_SPEECH_SLOW: '1500' });
+  const all = sound(2), before = b.looks().length;
+  const look = b.call('POST', `hear?id=${ID}&from=0`, all.subarray(0, 64000)).catch(() => {});
+  await sleep(300);
+  const stop = new AbortController();
+  const asking = fetch(`http://127.0.0.1:${b.port}/k/${KEY}/ask-audio?id=${ID}&from=64000&stream=live`, { method: 'POST', body: all.subarray(64000), signal: stop.signal }).then((r) => r.text()).catch(() => {});
+  await sleep(300); stop.abort(); await asking; await look;
+  await sleep(4000);
+  assert.ok(b.looks().length > before, 'it was listened to');
+  assert.doesNotMatch(b.log, /gemma-3-1b ->/, 'and nothing was asked of the model');
+});
+
+test('bridge: with "send when I stop speaking" the pause is told, and My words are used', async () => {
+  const b = await bridge({ FAKE_SPEECH: 'call shivawn', SEND_AFTER_PAUSE: '1' });
+  assert.equal((await b.call('GET', 'health')).json.stt.sendAfterPause, true);
+  assert.equal((await b.call('POST', 'pc/words', { add: 'Siobhan', heard: 'shivawn' })).status, 200);
+  const all = sound(1, 3);
+  const first = (await b.call('POST', `hear?id=${ID}&from=0`, all.subarray(0, 48000))).json;
+  assert.deepEqual(first, { got: 48000, text: 'call Siobhan', auto: true });
+  await sleep(60);
+  assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=48000`, all.subarray(48000))).json, { got: 128000, text: 'call Siobhan', auto: true, done: true });
+  assert.deepEqual((await b.call('POST', `hear/forget?id=${ID}`, Buffer.alloc(0))).json, {});
+  assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=128000`, Buffer.alloc(0))).json, { resend: true });
+  // another web page, and another device, cannot see or change the words
+  assert.equal((await b.call('POST', 'pc/words', { removeAll: true }, { Origin: 'http://evil.example' })).status, 403);
+  // the setting is on the Settings screen
+  assert.equal((await b.call('GET', 'settings')).json.sendAfterPause, true);
+  assert.equal((await b.call('POST', 'settings', { sendAfterPause: false })).json.sendAfterPause, false);
+  assert.doesNotMatch(fs.readFileSync(path.join(b.dir, '.env'), 'utf8'), /SEND_AFTER_PAUSE/);
+});
+
+test('bridge: saving a setting or "New conversation" throws away a recording under way, and the display learns of the setting at once', async () => {
+  const b = await bridge();
+  const all = sound(1);
+  for (const [route, body] of [['settings', { sendAfterPause: true }], ['reset', {}]]) {
+    const id = crypto.randomBytes(12).toString('hex');
+    assert.equal((await b.call('POST', `hear?id=${id}&from=0`, all)).json.got, all.length);
+    assert.equal((await b.call('POST', route, body)).status, 200);
+    assert.deepEqual((await b.call('POST', `hear?id=${id}&from=${all.length}`, all)).json, { over: true }, route);
+  }
+  assert.equal((await b.call('POST', `hear?id=${ID}&from=0`, all)).json.auto, true);
+});
+
+test('bridge: a pause is promised only when it will send', async () => {
+  const [german, server] = await Promise.all([bridge({ SEND_AFTER_PAUSE: '1', STT_LANGUAGE: 'de' }), bridge({ SEND_AFTER_PAUSE: '1', STT_CMD: 'x' })]);
+  for (const b of [german, server]) {
+    assert.equal((await b.call('GET', 'health')).json.stt.sendAfterPause, false);
+    assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=0`, sound(1))).json, { off: true });
+  }
+});
+
+test('bridge: with Work IQ on, no sound is taken over an unencrypted connection', async () => {
+  const b = await bridge({ WORK_IQ: '1' }), looks = b.looks().length;
+  const wifi = (route, body) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: b.port, path: `/k/${KEY}/${route}`, method: 'POST', headers: { Host: `192.168.1.20:${b.port}` } }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve(JSON.parse(t))); });
+    req.on('error', reject); req.end(body);
+  });
+  assert.deepEqual(await wifi(`hear?id=${ID}&from=0`, sound(1)), { off: true });
+  assert.equal((await wifi('ask-audio', sound(1))).heard, '');
+  assert.equal(b.looks().length, looks, 'nobody listened to it');
+  const own = await b.call('POST', `hear?id=${OTHER}&from=0`, sound(1));
+  assert.equal(own.json.got, 32000, 'on this computer itself it works');
+});
+
+test('bridge: the interpreter hears with the better model where that knows both languages, and with Whisper where it does not', async () => {
+  const b = await bridge({ FAKE_SPEECH: 'what is' }), looks = b.looks().length;
+  const zh = (await b.call('POST', 'do/interpret-hear?mine=en&them=zh', sound(1))).json;
+  assert.deepEqual(zh, { heard: 'what is', side: 'me' });
+  assert.equal(b.looks().length, looks + 1, 'one look says the words and the language');
+  assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello', 'the stand-in for Whisper');
+  assert.equal(b.looks().length, looks + 1);
+});
+
+test('bridge: the standard model that is still being opened when the better one is here is not opened a second time', async () => {
+  const log = path.join(tmp, 'opening.jsonl');
+  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: log, FAKE_ASR_DELAY_MS: '1500' }, { model: true, whisper: true });
+  const opened = () => fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('"call":"pipeline"')).length;
+  const choose = (betterHearing) => b.call('POST', 'settings', { betterHearing });
+  const better = async () => { await choose(true); await ready(b, (stt) => stt.ok && stt.model === 'SenseVoice Small'); };
+  assert.equal(opened(), 1, 'at the start');
+  await better();                                                         // let go
+  await choose(false);
+  const opening = b.call('GET', 'health');                                 // the screen's look opens it again: it takes a while
+  for (let i = 0; i < 200 && opened() < 2; i++) await sleep(10);
+  await better();
+  assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello');
+  await opening;
+  assert.equal(opened(), 2);
+});
+
+test('bridge: Whisper is told My words before an English question, and only then', async () => {
+  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: path.join(tmp, 'told.jsonl') }), calls = () => fs.readFileSync(path.join(tmp, 'told.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.call === 'generate');
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello'); assert.equal(calls().length, 0, 'no words: as before');
+  for (const add of ['Priya', '杨幼萍', 'Siobhan', ...Array.from({ length: 30 }, (_, i) => `Name number ${i}`)]) await b.call('POST', 'pc/words', { add });
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello Priya');
+  assert.match(calls()[0].told, /^ Priya, Siobhan, Name number 0,/); assert.ok(calls()[0].told.length <= 100, 'a long list is cut');
+  await b.call('POST', 'settings', { language: 'zh' });
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello'); assert.equal(calls().length, 1);
+});
 });
