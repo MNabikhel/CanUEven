@@ -562,7 +562,8 @@ test("a reasoning model's thinking is not shown", async () => {
 
 test('show thinking: the reply arrives live, thinking first, and the final answer has no thinking in it', async () => {
   lm.requests.length = 0;
-  lm.stream = [[{ role: 'assistant', reasoning_content: 'The user asks about France.' }, 350], [{ content: 'Par' }, 350], [{ content: 'is.' }, 0]];
+  // well over the 300 ms in which one line at most goes to the page: a busy computer brings the pieces closer together
+  lm.stream = [[{ role: 'assistant', reasoning_content: 'The user asks about France.' }, 1000], [{ content: 'Par' }, 350], [{ content: 'is.' }, 0]];
   const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'capital of France?' }) });
   lm.stream = null;
   assert.equal(r.status, 200);
@@ -835,7 +836,7 @@ test("the model's Chinese answer is written in the characters chosen in Settings
     assert.equal((await choose('traditional')).status, 200);
     lm.reply = { content: '今天天气很好。' };
     assert.equal((await ask('今天天气怎么样？')).json.reply, '今天天氣很好。');
-    lm.stream = [[{ content: '今天天气' }, 350], [{ content: '很好。' }, 0]];
+    lm.stream = [[{ content: '今天天气' }, 1000], [{ content: '很好。' }, 0]];
     const streamed = lines((await ask('今天天气怎么样？', '?stream=1')).text);
     lm.stream = null;
     assert.deepEqual(streamed.filter((e) => e.answer).map((e) => e.answer), ['今天天氣', '今天天氣很好。']);
