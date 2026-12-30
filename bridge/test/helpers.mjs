@@ -61,6 +61,24 @@ export async function stopped(child) {
   const gone = new Promise((r) => { child.once('exit', r); }); child.kill(); await gone;
 }
 
+/** Does this program still run? On Linux one that has ended, but that nobody has asked about, still has its number: "Z". */
+export function runs(pid) {
+  try { process.kill(pid, 0); } catch (e) { return e.code === 'EPERM'; }
+  try { return !/^\d+ \(.*\) [ZX]/s.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch (e) { return process.platform !== 'linux' || e.code !== 'ENOENT'; }
+}
+/** Removes a folder in which programs ran. On Windows none can be removed while a program runs in it, also one that the ended program
+ *  had started. So they are waited for (programs: [{ pid, program }]). And rmSync's own maxRetries does not help there: Node.js tries
+ *  again only for a folder that said "not empty" first, and one that is in use says "busy" at once. */
+export async function cleared(dir, { programs = [], ms = 20000, rm = fs.rmSync } = {}) {
+  const pause = () => new Promise((r) => { setTimeout(r, 100); }), left = () => programs.filter((p) => runs(p.pid));
+  for (const end = Date.now() + ms; left().length && Date.now() < end;) await pause();
+  for (const end = Date.now() + ms; ; await pause()) {
+    try { rm(dir, { recursive: true, force: true }); return; } catch (e) {
+      if (!['EBUSY', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(e.code) || Date.now() >= end) throw Object.assign(e, { message: `${e.message}. Still running: ${left().map((p) => `${p.program} (${p.pid})`).join(', ') || 'none of the programs it started'}` });
+    }
+  }
+}
+
 /** Until restored, this file cannot be opened: what a virus scanner, a backup or an editor that holds it does on Windows. (Taking away
  *  the right to read it does nothing there, nor for an administrator elsewhere.) times: only so often, then it is free again. */
 export function held(t, file, { times = Infinity, code = 'EACCES' } = {}) {
