@@ -944,12 +944,12 @@ let questionWiped = null;                  // while a question is under way: eve
 /** Sends a question, or a change to an answer (again: 'more', 'shorter' ...), and shows what
  *  comes back as it comes. question: the words, when they are known already (typed). */
 async function ask(route, init, { question = '', again = '', whole = null } = {}) {
-  let before = card, cameUnder = null, ended = false, withWork = false, workLeft = false;     // cameUnder: the computer's mark when this question came in; withWork: Work IQ was on then. Not known until it says what it heard
+  let before = card, cameUnder = null, ended = false, wipedSince = false, withWork = false, workLeft = false;     // cameUnder: the computer's mark when this question came in; withWork: Work IQ was on then. Not known until it says what it heard
   cleared = false;
   // the answer from before goes. The question itself ends when it was asked before that too: the computer stops the model
   questionWiped = (work = false) => {
     if (card === before) card = null;
-    before = null; workLeft ||= work;
+    before = null; workLeft ||= work; wipedSince ||= !work;
     if (r?.tool?.wiped) return;                                             // its own answer is that everything is forgotten: that is carried out, and shown
     const unheard = problem && cameUnder === null && !work;                // it was stopped before the computer said what it had heard
     if (!again && !unheard && !(workLeft && withWork) && !(cameUnder !== null && Number(cameUnder) < Number(wipedSeen))) return;
@@ -968,7 +968,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     const onEvent = (ev) => {
       if (ended) return;
       if (ev.heard) {
-        replacing = ''; cameUnder = ev.wiped ?? wipedSeen ?? ''; withWork = ev.source === 'open';
+        replacing = ''; cameUnder = ev.wiped ?? ''; withWork = ev.source === 'open';
         if (wipedSeen !== null && Number(cameUnder) > Number(wipedSeen)) heardWiped(cameUnder); else if (Number(cameUnder) < Number(wipedSeen) || (workLeft && withWork)) questionWiped();
         if (ended) return;
         if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
@@ -994,6 +994,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   } catch (e) { problem = Object.assign(e, { asks }); }
   await endLive();                         // the glasses can take a moment here: what is forgotten meanwhile still ends this question
   questionWiped = null;
+  if (problem && cameUnder === null && wipedSince) ended = true;            // the same the other way round: forgotten first, then stopped or broken off, and still nothing said about it
   if (ended) { card = null; lastAsked = { q: '', turn: '' }; return { wiped: true }; }
   const wrote = card !== before && card?.fresh;
   if (problem) {
