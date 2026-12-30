@@ -410,6 +410,8 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   nothing (`bridge/test/real-work-iq-terms.mjs`, by hand). Nobody has accepted the terms, signed in or asked with them in the real program, nor seen the extra
   window on Windows. What only a company computer can show is listed in
   [work-iq.md](work-iq.md#what-was-tested).
+  On Windows a sign-in counts only when it ended well, not because its window closed: GitHub's Windows checks try that
+  with the stand-in, also through a `.cmd` file such as npx.
 - **Work IQ:** Microsoft's real program (version 1.0.1) was started on Linux up to the point where it needs
   a sign-in and its licence terms; CanUEven passed the refusal on and accepted nothing. Beyond that a
   stand-in returned made-up work information to a real LM Studio with Qwen3 1.7B (four of four as meant) and

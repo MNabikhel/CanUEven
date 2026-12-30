@@ -11,6 +11,10 @@
 // Every step waits for "My company allows this". What the program says when it fails can hold an address, an account or
 // an ID: it is read here for its kind, and only a sentence of CanUEven's own goes on, to the screen and to the log.
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { codeFrom, endAll } from './app/fetch-parts.mjs';
 import { shellLine, toolProgram } from './mcp.mjs';
 import { withoutSecrets } from './settings.mjs';
@@ -84,16 +88,24 @@ export function whyNotStarted(e) {
   return e?.slow || /did not start in time/.test(e?.message ?? '') ? 'slow' : 'silent';
 }
 
+const ODD = /[&|<>^%!"\r\n]/;                                          // what a Windows window could read as something else
 /** The program's command for another of its orders: [..., 'mcp'] -> [..., 'auth', 'login']. null: a command of the
  *  owner's own (WORK_IQ_CMD) whose last word is not "mcp", or that a Windows window could read as something else. */
 export function commandFor(command, order) {
   if (command?.at(-1) !== 'mcp' || command.length < 2) return null;
   const all = [...command.slice(0, -1), ...order];
-  return all.some((a) => /[&|<>^%!"\r\n]/.test(a)) ? null : all;
+  return all.some((a) => ODD.test(a)) ? null : all;
 }
 /** Windows: Microsoft's sign-in belongs to the window of the program that asks for it, so it needs one that can be seen.
- *  It closes by itself; after a failure it stays until a key is pressed, so that Microsoft's own words can be read. */
-export const signInLine = (command) => `start "Microsoft sign-in" /wait cmd /s /c "call ${shellLine(command)} || (pause & exit 1)"`;
+ *  It closes by itself; after a failure it stays until a key is pressed, so that Microsoft's own words can be read.
+ *  How the window ended says nothing: its exit code does not come back through "start /wait" (GitHub's Windows, Dec 30,
+ *  2026: a window that was ended after a failure gave 0). So only a sign-in that ended well writes the file `mark`. */
+export const signInLine = (command, mark) => `start "Microsoft sign-in" /wait cmd /s /c "call ${shellLine(command)} && echo ok>${shellLine([mark])} || (pause & exit 1)"`;
+/** Where that file goes: a new name each time. A folder whose name the window could misread gives way to the one CanUEven runs in. */
+export function markFor(folder = os.tmpdir()) {
+  const name = `canueven-signed-in-${randomBytes(8).toString('hex')}`;
+  return ODD.test(folder) ? name : path.join(folder, name);
+}
 
 /** command(): the program's command as it is now. note(sentence): for the log. running(): started for a step, or not. */
 export function workIqSetup({ command, note = () => {}, make = toolProgram, platform = process.platform, start = spawn, wait = WAIT }) {
@@ -125,13 +137,15 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
       return '';
     }),
     signin: async (mine) => {
-      const line = commandFor(command(), ['auth', 'login']), env = withoutSecrets();
-      const child = mine.child = platform === 'win32' ? start(signInLine(line), { shell: true, env, stdio: 'ignore', windowsHide: true })
+      const line = commandFor(command(), ['auth', 'login']), env = withoutSecrets(), mark = platform === 'win32' ? markFor() : '';
+      const child = mine.child = platform === 'win32' ? start(signInLine(line, mark), { shell: true, env, stdio: 'ignore', windowsHide: true })
         : start(line[0], line.slice(1), { env, stdio: 'ignore', detached: true });      // a group of its own, so that all of it can be ended
       let timer;
       const code = await new Promise((r) => { child.once('error', (e) => r(e?.code === 'ENOENT' ? 'npx' : 1)); child.once('exit', (c) => r(c ?? 1)); timer = setTimeout(() => { end(mine); r(1); }, wait.signin); timer.unref(); });
       clearTimeout(timer); mine.child = null;
-      if (code) return code === 'npx' ? 'npx' : 'window';
+      const good = mark ? fs.existsSync(mark) : !code;
+      if (mark) try { fs.rmSync(mark, { force: true }); } catch { /* held by a virus scanner: it holds nothing but "ok" */ }
+      if (!good) return code === 'npx' ? 'npx' : 'window';
       if (!mine.stopped) { step = 'check'; signed = true; }
       return '';
     },
