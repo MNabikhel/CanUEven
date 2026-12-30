@@ -80,3 +80,15 @@ test('... and what has two times in it stays one reminder', async () => {
   // a reminder that is not there is still named
   assert.deepEqual(notUsed('remind me at 1 pm and set a timer for ten minutes', { reply: '', tool: { kind: 'timer', do: 'start', seconds: 600 } }), ['remind me at 1 pm']);
 });
+
+test('"no, I said fifty" after the answer to "How long for the timer?" puts that timer right', async () => {
+  for (const [first, name] of [['set a timer', ''], ['set a tea timer', 'tea']]) {
+    await said(first, 'fifteen minutes', 'no I said fifty');
+    assert.deepEqual(g.tools.timers.map((t) => [t.label, t.seconds]), [[name, 3000]], first);
+  }
+  // what does not put it right leaves it alone
+  for (const after of ['another ten minute timer', 'how long is left', 'thanks', 'what time is it']) {
+    await said('set a timer', 'fifteen minutes', after);
+    assert.ok(g.tools.timers.some((t) => t.seconds === 900), after);
+  }
+});

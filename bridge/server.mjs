@@ -73,7 +73,7 @@ import { alongHeld } from './features/along.mjs';
 import { bringBesides, wakeWaiting } from './features/stage.mjs';
 import { carriedHeld, dropCarried } from './features/carried.mjs';
 import { deskBefore, deskAgain, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
-import { whereIs } from './features/said.mjs';
+import { whereIs, lengthOfTime, tidy } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
@@ -2600,7 +2600,10 @@ async function api(req, res, route, query) {
       }
       if (started.length) {
         if (instead) Object.assign(started[0], { instead, ...(corrected ? { corrected } : {}) });   // the page takes those away (glasses/timer.js)
-        if (lastAsked?.turn === turn) lastAsked.timers = started.flatMap((t) => t.timers ?? [t]).map(({ seconds, label }) => ({ seconds, label }));
+        // "fifteen minutes" after "How long for the tea timer?": the name is kept too, so that "no, I said fifty" is for the tea
+        const one = started.length === 1 && started[0].label, long = one ? tidy(text).replace(/^for /i, '') : '', all = long && lengthOfTime(long);
+        if (all && !all.from && all.to === long.length && lastAsked?.turn === turn) lastAsked.text = isChinese(text) ? `设一个${long}的${one}计时器` : `set a ${one} timer for ${long}`;
+        if (lastAsked?.turn === turn) lastAsked.timers = started.flatMap((t) => t.timers ?? [t]).map(({ seconds, label }) => ({ seconds, label: label ?? '' }));   // the page compares the name too
       }
       // an order and a question in one sentence (features/talk.mjs): the order is done, now the question
       let looked = false;
