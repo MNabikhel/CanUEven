@@ -285,15 +285,21 @@ test('while the certificates are read, which can take minutes on a company Mac, 
   assert.doesNotMatch(b.log, /NOT READY|Nothing has arrived/);
 });
 
-// the wait until it tries again, five minutes and longer, passes in half a second: that timer rings, and the clock is as much further
-const NEXT_TRY = "const clock = Date.now, wait = setTimeout; let ahead = 0; Date.now = () => clock() + ahead; globalThis.setTimeout = (f, ms, ...more) => (ms >= 300000 ? wait(() => { ahead += ms; f(...more); }, 500) : wait(f, ms, ...more));";
+// the wait until it tries again, five minutes and longer, is over when the check has written the file GO: the timer rings, and the
+// clock is as much further. No other wait is made shorter: cut to half a second, the look among the certificates came too late on a busy computer
+const NEXT_TRY = `import fs from 'node:fs'; const clock = Date.now, wait = setTimeout; let ahead = 0; Date.now = () => clock() + ahead;
+globalThis.setTimeout = (f, ms, ...more) => {
+  if (!(ms > 300000)) return wait(f, ms, ...more);                         // the next try comes after 301 s; 300 s are the limit of the look among the certificates
+  const look = setInterval(() => { if (fs.existsSync(process.env.GO)) { clearInterval(look); ahead += ms; f(...more); } }, 20);
+  return look;
+};`;
 
 test('it is tried again by itself, with no screen open and no question; a proxy that could not get there once is no refusal', { skip }, async () => {
-  const { port, refuse, asked } = await standInProxy();
+  const { port, refuse, asked } = await standInProxy(), go = at('next-try');
   refuse(CDN, 502);
-  const b = await bridge({}, { SYSTEM_CA: company.file, HTTPS_PROXY: `http://127.0.0.1:${port}` }, ['--import', `data:text/javascript,${encodeURIComponent(NEXT_TRY)}`]);
+  const b = await bridge({}, { SYSTEM_CA: company.file, HTTPS_PROXY: `http://127.0.0.1:${port}`, GO: go }, ['--import', `data:text/javascript,${encodeURIComponent(NEXT_TRY)}`]);
   await b.until(/server us\.aws\.cdn\.hf\.co, code PROXY_REFUSED, HTTP 502/);
-  refuse(''); asked.length = 0;
+  refuse(''); asked.length = 0; fs.writeFileSync(go, '');
   await b.until(/Speech-to-text: ready\./);
   assert.ok(asked.length); assert.equal(lines(b, 'NOT READY'), 1);
 });
