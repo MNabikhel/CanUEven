@@ -574,6 +574,7 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
     await page.route('**/health*', async (r) => { const real = await r.fetch(), h = await real.json(); await r.fulfill({ response: real, json: { ...h, ok: false, stt: { ...h.stt, error: undefined, ...stt } } }); });
     await page.reload(); await page.locator('#menu [data-go="home"]').evaluate((b) => b.click()); await line.waitFor();
     assert.match(await line.textContent(), locale === 'zh-CN' ? /huggingface\.co[^]*公司/ : /^The hearing is not readyThe speech model .*ask IT whether huggingface\.co is allowed/);
+    assert.doesNotMatch(await line.textContent(), /Typed questions|打字提问/, 'they need the AI that is not chosen yet');
     const top = (id) => page.locator(id).evaluate((e) => e.getBoundingClientRect().top), under = async (id) => assert.ok(await top(id) < await top('#home-hearing'), `${width}: below ${id}`);
     assert.equal(await page.locator('#home').getAttribute('data-state'), 'try first'); await under('#home-ways');
     for (const [button, part] of [['#home-ai', '#way-key'], ['#home-code', '#connect']]) { await page.locator(button).click(); await page.locator(part).waitFor(); await under(part); assert.equal(await line.count(), 1); }

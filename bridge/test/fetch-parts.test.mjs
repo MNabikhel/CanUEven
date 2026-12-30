@@ -127,14 +127,14 @@ test('a network that is in the way: everything the first start needs is named at
   for (const NPM_PACK of ['E403', 'SELF_SIGNED_CERT_IN_CHAIN', 'ECONNRESET', 'ENOTFOUND', 'EINTEGRITY']) {
     const [line, ...more] = c.run({ NPM_PACK }).out.split('\n').filter((l) => l.startsWith('For IT'));
     assert.equal(more.length, 0, NPM_PACK);
-    for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', 'us.aws.cdn.hf.co']) assert.ok(line?.includes(name), `${NPM_PACK}: ${name}`);
-    assert.match(line, /can change/, 'nobody promises the last name'); assert.doesNotMatch(line, /\*|github/i);
+    for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(line?.includes(name), `${NPM_PACK}: ${name}`);
+    assert.match(line, /change.*so far/, 'one server alone would not do for long, and nobody promises the names'); assert.doesNotMatch(line, /github/i);
   }
   for (const NPM_PACK of ['ENOSPC', 'EACCES', 'EBUSY', 'EODD']) assert.doesNotMatch(c.run({ NPM_PACK }).out, /For IT/, NPM_PACK);
   const guide = fs.readFileSync(path.join(bridgeDir, '..', 'docs', 'guide.md'), 'utf8'), company = guide.slice(guide.indexOf('### On a company computer'), guide.indexOf('### A window of its own'));
   const [needed, optional] = company.split('**Only if you want them:**');
-  for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', 'us.aws.cdn.hf.co']) assert.ok(needed.includes(`\`${name}\``), name);
-  for (const name of ['codeload.github.com', 'raw.githubusercontent.com', 'release-assets.githubusercontent.com', 'lmstudio.ai', 'api.openai.com', 'api.anthropic.com']) assert.ok(optional?.includes(`\`${name}\``), name);
+  for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(needed.includes(`\`${name}\``), name);
+  for (const name of ['codeload.github.com', 'raw.githubusercontent.com', 'release-assets.githubusercontent.com', 'lmstudio.ai', 'api.openai.com', 'api.anthropic.com', 'api.github.com', 'api.githubcopilot.com', 'registry.npmjs.org']) assert.ok(optional?.includes(`\`${name}\``), name);
 });
 
 test('a network that says no is found out with one small part, and npm is not set loose on all of them', () => {

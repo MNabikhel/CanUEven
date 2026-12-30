@@ -900,10 +900,22 @@ test('the speech model did not arrive: Home says so in every state, once, and ta
   assert.equal(at({ health: null, pc: pc() }).hearing, ''); assert.equal(at({ health: down('no model'), lm: null, pc: pc() }, bad).hearing, '', 'this very second it says that it is looking');
   // nor under "What is running", which can stand on the same screen
   const facts = (said) => setup.homeFacts({ health: { ...down('unreachable'), stt: bad }, pc: pc(), said }).find(([what]) => what === 'Hearing');
-  assert.deepEqual(facts(false), ['Hearing', error, false]); assert.deepEqual(facts(true), ['Hearing', 'Not ready', false]); assert.ok(chinese(inZh('Not ready')));
+  assert.deepEqual(facts(false), ['Hearing', error, false]); assert.deepEqual(facts(true), ['Hearing', 'Not ready. The reason is further down.', false], 'and where to look for it'); assert.ok(chinese(inZh('Not ready. The reason is further down.')));
   const home = screen('home'), line = home.match(/id="home-hearing"[^>]* hidden><h3>([^<]+)<\/h3><p class="soft"><\/p>/)?.[1] ?? '';
   assert.ok(chinese(inZh(line)), 'its words, in both languages');
   for (const id of ['home-try', 'where-from', 'fix', 'connect']) assert.ok(home.indexOf(`id="${id}"`) < home.indexOf('id="home-hearing"'), `below ${id}`);
+});
+
+test('no AI answers yet: the reason under the step does not say that typed questions work, in English and in Chinese', () => {
+  const messages = ['fetch failed', 'Forbidden access to file', 'Could not locate file', 'ENOSPC', 'EACCES', 'a web page', '(503)', 'the speech model could not be opened'];
+  const reasons = [...messages.flatMap((m) => [true, false].flatMap((isDefault) => [true, false].flatMap((button) => [true, false].map((proxy) => speechModelProblem(m, 'some/model', { isDefault, button, proxy }))))),
+    speechPartMessage(new Error('gone')), speechPartMessage(new SyntaxError('cut short')), speechPartMessage(new Error('x'), 'darwin', 'x64'), speechPartMessage(new Error('x'), 'darwin', 'x64', true)];
+  for (const error of new Set(reasons)) {
+    const at = (health) => setup.homeState({ now, pc: pc(), lm: { missing: true }, health: { ...health, stt: { ok: false, error } } }), quiet = at(down('unreachable')).hearing;
+    assert.match(error, /Typed questions on Try it still work\./); assert.doesNotMatch(quiet, /Typed questions|  | $/, quiet); assert.ok(quiet.length > 60, quiet);
+    const zh = inZh(quiet); assert.doesNotMatch(zh, /打字提问/); assert.equal(zh, inZh(error).replace('在“试一试”里仍然可以打字提问。', ''), 'the same Chinese, without that sentence'); assert.doesNotMatch(zh, /[a-z]{3,} [a-z]{3,} [a-z]{3,} [a-z]{3,} [a-z]{3,} [a-z]{3,} [a-z]{3,}/, zh);
+    assert.equal(at(good).lead, error, 'an AI answers: there it is true, and stays');
+  }
 });
 
 test('while no AI is chosen Home notices the glasses, and says what they can do and what questions need', () => {

@@ -53,7 +53,7 @@ export const ZH = {
   'another start is fetching them. Waiting for it...': '另一个启动窗口正在下载，请稍等……',
   'downloaded.': '已下载。',
   'already here, nothing to download': '已经有了，不用下载。',
-  'For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and the server it sends the files from, today us.aws.cdn.hf.co (the speech model). That last name can change.': '给 IT 部门看，第一次启动需要的全部网址，可以一次申请：nodejs.org（仅当电脑上没有 Node.js 时）、registry.npmjs.org（应用组件）、huggingface.co 以及它转去的下载服务器，目前是 us.aws.cdn.hf.co（语音模型）。最后这个名称可能会变。',
+  'For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and *.hf.co (the speech model; the servers its files come from change, so far us.aws.cdn.hf.co and us.gcp.cdn.hf.co).': '给 IT 部门看，第一次启动需要的全部网址，可以一次申请：nodejs.org（仅当电脑上没有 Node.js 时）、registry.npmjs.org（应用组件）、huggingface.co 和 *.hf.co（语音模型；发送文件的服务器会变，目前见过 us.aws.cdn.hf.co 和 us.gcp.cdn.hf.co）。',
 };
 
 export function startLanguage(locale = Intl.DateTimeFormat().resolvedOptions().locale) {

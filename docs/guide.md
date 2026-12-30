@@ -209,15 +209,18 @@ is allowed.
   allowed, the next one stops it:
   - `nodejs.org`, only if the computer has no Node.js
   - `registry.npmjs.org`, for the app's parts
-  - `huggingface.co`, and the server it hands the large files on to, for the speech model. On
-    December 30, 2026 that was `us.aws.cdn.hf.co`. Hugging Face can change it at any time. A rule for
-    every name under `hf.co` may cover a change, but nobody promises that.
+  - `huggingface.co` and `*.hf.co` (every name under `hf.co`), for the speech model. The servers its
+    files come from change: so far `us.aws.cdn.hf.co` and `us.gcp.cdn.hf.co` were seen. Nobody promises
+    that they stay under `hf.co`.
 
   **Only if you want them:** `github.com` and `codeload.github.com` (the ZIP of CanUEven itself),
   `raw.githubusercontent.com` and `codeload.github.com` (updates in the app), `github.com` and
   `release-assets.githubusercontent.com` (the window of its own), `lmstudio.ai` and
-  `installers.lmstudio.ai` (LM Studio, which then gets its models itself), and `api.openai.com` or
-  `api.anthropic.com` (ChatGPT or Claude with your own key).
+  `installers.lmstudio.ai` (LM Studio, which then gets its models itself), `api.openai.com` or
+  `api.anthropic.com` (ChatGPT or Claude with your own key), and `api.github.com` and the names under
+  `githubcopilot.com`, such as `api.githubcopilot.com` (GitHub Copilot). The programs for Copilot and
+  Work IQ come from `registry.npmjs.org` too. Work IQ also needs Microsoft's own addresses: your IT knows
+  which ones your company uses.
 - **Where the downloads come from**, for IT: the npm registry (the app's parts),
   huggingface.co (the speech model) and nodejs.org (only if the computer has no
   Node.js). Only when you ask for them in the app: GitHub (the window of its own, and

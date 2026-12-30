@@ -67,6 +67,8 @@ export const HOME_PARTS = {
   starting: [], 'try first': ['home-try'], loading: ['home-wait'], first: ['connect'], away: ['connect'], glasses: ['home-glass'], question: ['home-glass'], daily: ['home-build', 'works'],
   blocked: ['cannot'], 'no network': ['cannot'], 'no safe way': ['cannot'], fault: ['fix', 'works'], 'no model': ['fix', 'works'], stopped: ['home-wait'],
 };
+/** Why nothing can be heard ends with "Typed questions on Try it still work.": not true while no AI answers. zh: the same in its Chinese words (screens.js). */
+export const withoutTyped = (why, zh = false) => (zh ? why.replace('在“试一试”里仍然可以打字提问。', '') : why.replace(/ ?Typed questions on Try it still work\./, ''));
 /** What Home shows now: { state, title, lead, stuck, scan }. stuck: the lead says what needs putting right. Answers in English.
  *  scan: a phone that is connected can be read along until it has scanned the code again (#scan-again). Not where the code stands anyway, nor over what stops everything.
  *  code: the code for the phone stands there too, because the phone can come before the AI does.
@@ -74,7 +76,7 @@ export const HOME_PARTS = {
  *  health: null when CanUEven no longer answers. lm: what LM Studio is doing. getting: how far a download is, in words.
  *  before: a question on the glasses was answered on an earlier day, so a morning does not begin with the first one again. */
 export function homeState({ health: h, pc, setup, lm = null, getting = '', platform = pc?.platform, shortcut = false, before = false, openFor = 0, now = Date.now() }) {
-  const hearing = !h || h.stt.ok || h.stt.loading ? '' : h.stt.error ?? '';
+  const hearing = !h || h.stt.ok || h.stt.loading ? '' : withoutTyped(h.stt.error ?? '');
   const is = (state, title, lead = '', stuck = false) => ({ state, title, lead, stuck, hearing: state === 'starting' ? '' : hearing, scan: pc?.phoneWay === 'open' && ['glasses', 'question', 'daily'].includes(state) });
   if (!h) return is('stopped', 'CanUEven has stopped', startAgain(platform, shortcut));
   const { llm, stt } = h, own = !llm.cloud, tooBig = Boolean(llm.ok && own && llm.loaded === false && !llm.loading && lm?.model?.tooBig && lm.suggestion), none = !llm.ok && llm.code === 'no model' && Boolean(lm?.inUse);
@@ -133,14 +135,14 @@ const PHONE_WAY = {
 /** The same in one line for Settings. */
 export const phoneWay = (pc, now = Date.now()) => (pc?.phoneSeenAt && now - pc.phoneSeenAt < HERE_MS && PHONE_WAY[pc.phoneWay]) || 'No phone is connected now.';
 
-/** What is running, one fact a line: [[name, how it is, is it well]]. said: why nothing can be heard stands on Home already. */
+/** What is running, one fact a line: [[name, how it is, is it well]]. said: why nothing can be heard stands on Home already, as its last line. */
 export function homeFacts({ health: h, pc, setup, said = false, now = Date.now() }) {
   if (!h) return [];
   const { llm, stt, workIq } = h, at = (where) => (where === 'network' ? 'on another computer in your network' : `at ${where}, over the internet`);
   const here = Boolean(pc?.phoneSeenAt) && now - pc.phoneSeenAt < HERE_MS, shows = here && setup?.glasses === 'glasses';
   return [
     ['Model', !llm.ok ? 'Not ready' : `Ready, ${llm.cloud ? `at ${llm.provider}, over the internet` : llm.at && llm.at !== 'here' ? at(llm.at) : 'on this computer'}${llm.loaded === false && !llm.loading ? '. The first question will be slow while LM Studio loads it.' : ''}`, llm.ok],
-    ['Hearing', !stt.ok ? (said ? 'Not ready' : stt.error) : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
+    ['Hearing', !stt.ok ? (said ? 'Not ready. The reason is further down.' : stt.error) : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
     ...(workIq?.on ? [['Work IQ', workIq.error ? `The last question could not use it. ${workIq.error}` : `On. Questions about your work are looked up in Microsoft 365, through ${workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`, !workIq.error]] : []),
     ...(here ? [['Phone', pc.phoneWay === 'open' ? 'Connected, with an old code' : PHONE_WAY[pc.phoneWay] ?? 'Connected', !['open', 'old'].includes(pc.phoneWay)], ...(shows ? [['Glasses', 'Showing CanUEven', true]] : [])] : []),
   ];
