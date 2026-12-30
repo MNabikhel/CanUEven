@@ -273,7 +273,7 @@ test('one press has LM Studio download that model, shows how far it is, and load
   assert.equal(v.download.state, 'completed');
   assert.equal(v.suggestion, null);
   assert.deepEqual(v.model, { id: pick.id, loaded: true, name: pick.name, context: 16384, maxContext: 131072, sizeBytes: 2 * GB, canThink: true });
-  assert.match(log, new RegExp(`LM Studio was asked to download ${pick.id}`));
+  await until('the line about the download', () => log.includes(`LM Studio was asked to download ${pick.id}`));
 
   const again = await request('POST', 'lmstudio/download', { headers: json });
   assert.equal(again.status, 409, 'with a chat model there, nothing more is downloaded');
@@ -305,7 +305,7 @@ test('building an app gives the model the room by itself, once', async () => {
   assert.deepEqual(lm.seen.map((s) => s.url), ['/api/v1/models/unload', '/api/v1/chat', '/v1/chat/completions'], 'loaded again first, then built');
   assert.equal(lm.seen[1].asked.context_length, 16384);
   assert.equal(room(id), 16384);
-  assert.match(log, /in memory with room for 4096 tokens; loading it again with room for 16384, for building an app/);
+  await until('the line about the room', () => /in memory with room for 4096 tokens; loading it again with room for 16384, for building an app/.test(log));
 
   find(id).loaded_instances = []; loadNow(find(id), 4096);               // someone made it small again, on purpose
   lm.seen.length = 0;
@@ -399,10 +399,10 @@ test('a question that finds the model put away and cannot load it is told so in 
   find(id).loaded_instances = [];
   lm.noRoom = true;
   try {
-    const got = await ask('what is the capital of France');
+    const from = log.length, got = await ask('what is the capital of France');
     assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
     assert.doesNotMatch(got.json.error, /insufficient memory/);
-    assert.match(log, /LM Studio could not load the model \(.*insufficient memory.*\)/, 'the reason is in the window');
+    await until('the reason being in the window', () => /LM Studio could not load the model \(.*insufficient memory.*\)/.test(log.slice(from)));      // an earlier check left such a line too
     const h = await health();
     assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
   } finally {
