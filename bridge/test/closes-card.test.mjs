@@ -12,16 +12,19 @@ before(async () => { g = await together(); });
 after(async () => { await g?.close(); });
 /** For sentences that name December 24: a CanUEven whose clock says Tuesday, December 22, at noon, on every day of the year. */
 const NOON = new Date(2026, 11, 22, 12).getTime() - Date.now(), then = () => Date.now() + NOON;
-async function inDecember(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-closes-')), file = path.join(dir, 'ahead'); fs.writeFileSync(file, String(NOON));
-  const d = await together({ nodeArgs: ['--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href], env: { TEST_CLOCK_FILE: file } });
-  t.after(async () => { await d.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+// One bridge for the checks in December and one for those in the afternoon: each check gets a wearer who knows nothing of the one before.
+const bridges = {}, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-closes-'));
+after(async () => { for (const b of Object.values(bridges)) await b.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+const wearer = async (which, how) => (bridges[which] ? bridges[which].anew() : (bridges[which] = await together(how)));
+async function inDecember() {
+  const file = path.join(dir, 'ahead'); if (!bridges.december) fs.writeFileSync(file, String(NOON));
+  const d = await wearer('december', { nodeArgs: ['--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href], env: { TEST_CLOCK_FILE: file } });
   await d.call('pc/kept-switch', { on: true, encryptedOnly: false });
   return d;
 }
 /** Early afternoon there, at every hour here. An app has a clock of its own, so moving the bridge's is not enough. */
-const afternoon = () => 13 - new Date().getUTCHours();
-async function inTheAfternoon(t, off = afternoon()) { const d = await together({ env: { TZ: `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` } }); t.after(() => d.close()); return d; }
+const OFF = 13 - new Date().getUTCHours();
+const inTheAfternoon = () => wearer('afternoon', { env: { TZ: `Etc/GMT${OFF > 0 ? '-' : '+'}${Math.abs(OFF)}` } });
 const OFFER = 'My wife wants me to set a timer for twenty minutes', NO = ['no thanks', 'No, thank you.', 'cancel', 'cancel that', 'stop', 'not now', 'forget it', 'never mind', '不要', '不用了，谢谢', '取消', '别', '算了'];
 const running = () => g.tools.timers.map((t) => t.label);
 
@@ -141,9 +144,9 @@ test('typed on the computer: a yes to what the display asks says what to press a
   const asks = await say('remind me tomorrow at 3 pm to water the plants'); assert.match(asks.text, /Set this reminder/, JSON.stringify(asks).slice(0, 300));
   assert.match((await say('yes')).text, /^Press its button/);
 });
-// as on the glasses: the card leaves the display when the recording begins, and the words come a moment later
+// as on the glasses: the card leaves the display when the recording begins, and the words come once the computer has heard of that
 const spoken = async (text) => {
-  g.tools.away(); const { about, card, has, timers } = g.tools; await new Promise((r) => setTimeout(r, 150));
+  g.tools.away(); const { about, card, has, timers } = g.tools; await g.arrived();
   const got = await g.call('ask-text', { text }, { 'X-Tools': Buffer.from(JSON.stringify({ about, card, has, timers, hour12: false })).toString('base64') });
   const took = Boolean(got.tool) && g.tools.take(got.tool); await g.pass(); return { ...got, screen: took ? g.screen() : '' };
 };
@@ -207,8 +210,8 @@ test('a note not kept is dropped by a no, a double tap or the next sentence', as
   { const id = await offered('grey'); await g.doubleTap(); await g.pass(); await gone(id, 'a double tap'); }
   { const first = await offered('brown'), { id } = (await spoken('yes')).tool; assert.notEqual(id, first); await gone(first, 'the card before'); await spoken('why is the sky blue'); await gone(id, 'a yes, then a question'); }
 });
-test('"what are my reminders" names the one that runs today, also when there is one for another day', async (t) => {
-  const g = await inDecember(t);
+test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
+  const g = await inDecember();
   await g.say('remind me in two hours to take my pills');
   await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
   const got = await g.say('what are my reminders');
@@ -218,8 +221,8 @@ test('"close the focus tree" says that its reminder still comes, and does not cl
   await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
   assert.match((await g.say('close the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
 });
-test('"stop the focus tree" and "stop door run" really stop it, after a tap: no reminder, no line on the first screen; "undo" brings both back', async (t) => {
-  const g = await inTheAfternoon(t);                                         // late in the evening one of the reminders for 11:58 pm is over
+test('"stop the focus tree" and "stop door run" really stop it, after a tap: no reminder, no line on the first screen; "undo" brings both back', async () => {
+  const g = await inTheAfternoon();                                         // late in the evening one of the reminders for 11:58 pm is over
   const left = async () => { const { home, reminders } = await g.call('do/app-reminders'); return [home?.name ?? '', reminders.length]; };
   for (const [start, stop, name, many] of [['start a focus tree for 25 minutes', 'stop the focus tree', 'Focus Tree', 1], ['开始专注树25分钟', '停止专注树', '专注树', 1], ['we need to leave at 11:58 pm', 'stop door run', 'Door Run', 2], ['我们23:58走', '停止出门赛跑', '出门赛跑', 2]]) {
     await g.say(start); g.tools.close(); assert.deepEqual(await left(), [name, many], start);
@@ -240,15 +243,15 @@ test('"stop the focus tree" and "stop door run" really stop it, after a tap: no 
   const back = await g.say('take that back'); assert.match(back.reply, /^Taken back/); assert.match(back.screen, /25 minutes left/); assert.doesNotMatch(back.screen, /Seed kept/); assert.deepEqual(await left(), ['Focus Tree', 1]);
   assert.match((await g.say('stop door run')).reply, /^Door Run is closed\.$/, 'nothing of it runs');
 });
-test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async (t) => {
-  const g = await inDecember(t);                                             // in the evening it asks "AM or PM?" first, rightly
+test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
+  const g = await inDecember();                                             // in the evening it asks "AM or PM?" first, rightly
   for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
     const first = await g.say('Remind me to water the plants'); assert.match(first.reply, /When/i, first.reply);
     const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
   }
 });
-test('today\'s reminder is listed with the minute it was set for, a second more or less', async (t) => {
-  const g = await inDecember(t);
+test('today\'s reminder is listed with the minute it was set for, a second more or less', async () => {
+  const g = await inDecember();
   await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
   const due = Math.ceil(then() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
   for (const off of [-2000, -900, 0, 900]) {
@@ -259,8 +262,8 @@ test('today\'s reminder is listed with the minute it was set for, a second more 
 });
 
 // "Done", to the reminder of Promises: "OK." alone was believed, and the promise stayed open
-test('"done" to a reminder of Promises ticks it off with a tap, and is never only answered "OK."', async (t) => {
-  const off = afternoon(), d = await inTheAfternoon(t, off);
+test('"done" to a reminder of Promises ticks it off with a tap, and is never only answered "OK."', async () => {
+  const off = OFF, d = await inTheAfternoon();
   const inTwo = () => new Date(Date.now() + 2 * 60000 + off * 3600000), promise = async (who, at = inTwo()) => { const said = await d.say(`I promised ${who} to send the budget today at ${at.getUTCHours()}:${String(at.getUTCMinutes()).padStart(2, '0')}`); assert.match(said.reply, /Noted/); };
   const rings = async () => { await d.pass(8); assert.ok(await d.shows(/Tap: OK|轻点：知道了/), d.screen()); assert.equal(d.tools.open, 'app'); };
   const open = async (re, why) => assert.match((await d.say('what are my promises')).screen, re, why);

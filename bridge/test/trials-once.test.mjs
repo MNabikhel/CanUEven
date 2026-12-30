@@ -22,7 +22,7 @@ test('what is remembered is what the real trial says, for an app that works and 
   for (const code of [app("'Laps: ' + this.n"), app("'Laps: ' + this.count"), 'app({ start(g) { nothing.here(); } });']) {
     const trial = { code, about, lang: 'en', steps: ['tap', 'up', 'tap'] }, plain = JSON.parse(JSON.stringify(await real.tryApp(trial))), before = trials();
     assert.deepEqual(await once.tryApp(trial), plain); assert.equal(trials(), before + 1, 'really tried');
-    assert.deepEqual(await once.tryApp(trial), plain); assert.equal(trials(), before + 1, 'and then remembered');
+    assert.deepEqual(await once.tryApp(trial), plain); assert.deepEqual(await once.tryApp({ ...trial, about: { ...about, updated: 5, asked: 'a lap counter' } }), plain); assert.equal(trials(), before + 1, 'and then remembered, also when it was saved in between');
     assert.notDeepEqual(await once.tryApp({ ...trial, steps: [] }), await once.tryApp({ ...trial, steps: ['tap'], kept: { n: 4 } })); assert.equal(trials(), before + 3, 'other touches or other kept things: another trial');
   }
 });

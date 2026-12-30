@@ -64,24 +64,33 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
   /** The glasses with the page on them, new and empty. */
   const glasses = () => {
     const drawn = []; let clock = 1e6;
-    const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`), true), post: (name, body) => late(async () => { const got = await call(`do/${name}`, body ?? {}); if (g.loses === name) { await nap(1500); throw new Error('the answer was lost'); } return got; }), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
+    const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`), /^(?:stage|app-look|brief-more)\b/.test(route)), post: (name, body) => (g.loses === name ? losing(() => call(`do/${name}`, body ?? {})) : late(() => call(`do/${name}`, body ?? {}))), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
     const asked = [];
     // slow: { up, down } milliseconds, as a poor connection between the glasses and the computer
     const nap = (ms) => new Promise((r) => setTimeout(r, ms));
     // busy: every answer takes so many milliseconds longer, as on a computer that has much else to do
-    let waiting = 0;
+    let waiting = 0, kept = 0; const quiet = [], turn = () => new Promise((r) => { setImmediate(r); });
     const late = async (go, held = false) => {
       if (slow) { await nap(slow.up); const got = await go(); await nap(slow.down); return got; }
-      if (held) { if (busy) await nap(busy); return go(); }            // a question the computer may keep until there is news
+      if (held) { kept++; try { if (busy) await nap(busy); return await go(); } finally { kept--; } }      // a question the computer may keep until there is news
       waiting++;
-      try { if (busy) await nap(busy); return await go(); } finally { waiting--; }
+      try { if (busy) await nap(busy); return await go(); } finally { if (!--waiting) setImmediate(() => { if (!waiting) for (const go of quiet.splice(0)) go(); }); }
     };
-    // A second on the glasses is 30 ms here, and then what they asked the computer for is waited for: a busy computer takes
-    // longer than that, and the check would look at a screen that is still the old one. A slow connection is not waited for.
-    const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await nap(30); for (const end = Date.now() + 5000; waiting && Date.now() < end;) await nap(10); } };
+    // the computer has done it, and the glasses hear nothing of it until the check says that the answer is lost
+    const losing = async (go) => { await late(go); await new Promise((r) => { g.lost = r; }); throw new Error('the answer was lost'); };
+    // A second on the glasses goes by at once here, and then what they asked the computer for is waited for: a busy computer takes
+    // long, and the check would look at a screen that is still the old one. What the computer keeps until there is news is not
+    // waited for: one more question is put behind it instead, and what the computer had to say before that has come by then.
+    // A slow connection is not waited for: there a second is 30 ms.
+    const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); if (slow) await nap(30); else await arrived(); } };
+    const arrived = async () => {
+      await turn();
+      for (const end = Date.now() + 5000; waiting && Date.now() < end;) await new Promise((r) => { const late = setTimeout(r, end - Date.now()); quiet.push(() => { clearTimeout(late); r(); }); });
+      if (kept) { await fetch(`http://127.0.0.1:${port}/k/${KEY}/health`).then((r) => r.text(), () => ''); await turn(); }
+    };
     const g = {
-      /** The name of what the computer does while its answer gets lost, 1.5 s later. */
-      loses: '',
+      /** The name of what the computer does while its answer gets lost; the glasses find that out with lost(). */
+      loses: '', lost() {},
       tools, sent, answers, call, asked, log: () => out, base: `http://127.0.0.1:${port}`, key: KEY,
       screen: () => String(drawn.at(-1) ?? ''),
       /** The requests that would build or change an app. */
@@ -99,6 +108,8 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
       async doubleTap() { tools.close(); await settle(); return g.screen(); },
       async down() { tools.down?.(); await settle(); return g.screen(); },
       pass: settle,
+      /** Until what the glasses have sent has been answered. No time goes by on them. */
+      arrived,
       /** Until the screen says it, asking the computer as the glasses do. */
       async shows(re, ms = 20000) { for (const end = Date.now() + ms; !re.test(g.screen()) && Date.now() < end;) await settle(1); return re.test(g.screen()); },
       /** The computer's program ends and starts again; the page on the glasses stays as it is. */

@@ -5,13 +5,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as real from '../../glassapps/trial.mjs';
+import { checkAbout } from '../../glassapps/store.mjs';
 
 export const { trySaid } = real;
 const OPEN = /\bDate\b|\bIntl\b|\bMath\s*\.\s*random\b|toLocale|\bset(?:Timeout|Interval)\b|\.\s*(?:now|time|ask|use|choices|listen|has|remind|home)\s*\(|\[\s*['"`]/, SLOW = /took too long|half a second|does not come back|used up its memory/;
 const dir = process.env.TRIALS_DIR, known = new Map();
 export async function tryApp(trial) {
-  if (OPEN.test(trial.code)) return real.tryApp(trial);
-  const key = crypto.createHash('sha256').update(JSON.stringify({ ...trial, answers: undefined })).digest('hex'), file = dir && path.join(dir, `${key}.json`);
+  let about; try { about = checkAbout(trial.about ?? { name: 'App' }); } catch { /* the trial says so */ }      // all a trial reads of it: not when it was saved
+  if (!about || OPEN.test(trial.code)) return real.tryApp(trial);
+  const key = crypto.createHash('sha256').update(JSON.stringify({ ...trial, about, answers: undefined })).digest('hex'), file = dir && path.join(dir, `${key}.json`);
   if (!known.has(key) && file) try { known.set(key, fs.readFileSync(file, 'utf8')); } catch { /* not tried yet */ }
   if (known.has(key)) return JSON.parse(known.get(key));
   const got = await real.tryApp(trial), text = JSON.stringify(got);
