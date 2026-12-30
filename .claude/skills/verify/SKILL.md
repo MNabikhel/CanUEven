@@ -33,6 +33,9 @@ Run it in the background: it says once a minute how far it is and which files ar
 computer. On GitHub the log also has every file with its time, and why a check was left out.
 There, two or three machines share the files (`CHECKS_PART=1/2` and `2/2`, in the name of the run): it is every
 check only when all parts are green. For the same files here: `CHECKS_PART=1/2 npm test`.
+GitHub's runs have no browser for the checks: `try-first`, `phone-line` and the part of `one-model` about Home are
+left out there (`NOT CHECKED: no browser is here`), so a green run says nothing about them. The full `npm test` on a
+cloud computer runs them; `npm test -- try-first phone-line one-model` runs only these.
 The parts are equally long by `bridge/test/times.json`. When long files have become shorter, or parts on GitHub
 end minutes apart, write it anew: `npm test -- --times` (every check, with nothing else running).
 
@@ -139,6 +142,7 @@ tried when this was written; starting and rerunning were not.)
 
 ## 9. What to report
 The commit; which checks ran and their result (with failed and repeated runs); which parts were
-stand-ins (model, cloud, connectors, recordings, simulator); and what nobody tried (real glasses,
-a real LM Studio, a Mac or Windows PC by hand, a real sign-in). Keep README.md, "What was tested,
-and what was not", true.
+stand-ins (model, cloud, connectors, recordings, simulator); and what the change was not tried with (real
+glasses, a real LM Studio, a Mac or Windows PC by hand, a real sign-in). One person has tried CanUEven on
+real glasses, before 0.7.4. What worked there is not known: do not report anything as working on them.
+Keep README.md, "What was tested, and what was not", true.

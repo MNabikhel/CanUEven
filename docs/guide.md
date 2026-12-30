@@ -913,7 +913,7 @@ Outside the folder, and not under CanUEven's control:
 | LM Studio does not open: it is in the Task Manager, but no window comes | It may be running hidden, as CanUEven up to 0.7.0 started it. On Windows press **Ctrl+Shift+Esc**, choose LM Studio, press **End task**, then press **Start LM Studio's server** on CanUEven's Home screen: LM Studio opens with its window, and the answers come back. If it comes back hidden after every restart, switch off its start at login in LM Studio's own settings. If it has a button in the task bar and still shows nothing, its window can lie outside the screen: click that button, then press **Windows key + Up**. In CanUEven's **Settings**, leave **Open LM Studio's window** ticked. If LM Studio is installed in a place of your own choice, CanUEven does not find its program and still starts it hidden: write that place into the file `bridge/.env`, as `bridge/.env.example` shows at `LM_STUDIO_PROGRAM`, and start CanUEven again. |
 | Home: `Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.` | Your phone still uses a code from before an update. Press **Show the code for the phone** under that line and scan it. The line goes by itself. |
 | Answers are empty, strange or only marks | The model that is loaded in LM Studio may be made for something else, reading text in pictures for example. On Home, press **Always use one model** (or **Change**) and choose another one. A chat model that can also see pictures is fine. |
-| Home: `... did not load` | There was not enough memory. If another model is loaded in LM Studio, Home names it, and **Unload the other model** makes room: nothing is deleted. CanUEven never unloads a model for this by itself. Otherwise close some programs and press **Try again**, or choose a smaller model there. |
+| Home: `... did not load` | Most likely there was not enough memory. If another model is loaded in LM Studio, Home names it, and **Unload the other model** (or **models**) makes room: nothing is deleted. CanUEven never unloads a model for this by itself. Otherwise close some programs and press **Try again**, or choose a smaller model there. |
 | Home: `LM Studio no longer has ...` | The chosen model was deleted in LM Studio. Choose another one in the list under it and press **Use this model**. |
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
@@ -949,6 +949,7 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |
 | Glasses: `I heard nothing` | Speak after `Listening` appears, then tap. The microphone stops by itself after 30 seconds. |
 | Names or Mandarin are misheard | In Settings, under **Hears better**, press **Set it up for me**, and add names under **Names** on My things. |
+| Glasses: `No answer. Is the computer asleep?` Phone: `The computer does not answer. It may be asleep: wake it up.` | Wake the computer up. An answer that still comes is shown. If the computer is awake, look whether CanUEven is still running there and whether the phone is on the same Wi-Fi. [Every day after that](#every-day-after-that) says how to keep the computer awake. |
 | Glasses: `The computer took too long to answer` | It may still be loading the model, or the model is slow on this computer. Ask again in a moment. If it keeps happening, see **Answers are slow** below. |
 | Glasses: an answer ends with `...` | It was longer than the model may write. Swipe down on the last page for more, or ask for a shorter answer. |
 | The answer says the model used all its room for thinking | Do what it says: it names **Thinking** in Settings only when switching it off would help. Otherwise choose a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
@@ -968,12 +969,13 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `Work IQ is on, so this computer only answers over an encrypted connection` | Set up [From anywhere](#from-anywhere), then scan the code on Home again. |
 | A work question ends with `(not from Work IQ)` | The model did not look it up, so the answer is a guess. Ask again in other words, or choose a model that handles tools well (Qwen3 did in testing). |
 | Glasses: `The model tried to use Work IQ but wrote the request out as text` | Through LM Studio, that model does not handle tools well: choose another one in Settings, or use Microsoft's Work IQ program, where CanUEven reads such a request back. |
-| Answers are slow | In Settings, leave **Thinking** off. Use a smaller model. The first question after a model loads is the slowest. |
+| Answers are slow | In Settings, leave **Thinking** off. Use a smaller model. If more than one model is loaded in LM Studio, unload there the one you do not need. The first question after a model loads is the slowest. |
 | Mandarin is heard as English, or the other way round | Choose a single language in Settings. |
 
 ## What comes next
 
-1. **Try it on real glasses.** This is the main untested step.
+1. **Try it on real glasses, and write down what works.** One person has tried CanUEven with real G2 glasses, but whether the display,
+   the taps, the microphone and the answers worked is not known. This is still the main open step.
 2. **Everyday use.** Loading by code stops when the phone locks. The lasting route is to
    package the app and install it on the owner's phone as a beta tester (`evenhub pack`,
    then invite their email). That needs the bridge on a stable `https://` address: see
@@ -1037,8 +1039,8 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on each of them: for every pull request, a draft one too, and for every push to the default branch. Two or three machines share the check files out between them, so that it is quicker. The two Macs do so with a different Node.js each: a fault that needs a Mac and the other version is not seen. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
-`bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
-branch. Copies with a lower number are offered it when their owner presses **Look for
+`bridge/package-lock.json`, add an entry to `CHANGELOG.md`, bring the first lines of `docs/known-faults.md` and
+`docs/tested.md` up to that version, and push to the default branch. Copies with a lower number are offered it when their owner presses **Look for
 an update**; GitHub takes about five minutes after a push before the check sees
 it. `npm test` checks that the version in `package.json`, both places in
 `package-lock.json` and the first heading of `CHANGELOG.md` (`## <version>`) agree. If

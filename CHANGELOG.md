@@ -1,8 +1,60 @@
 # What changed in each version
 
-The version of your copy is shown at the bottom left of the app, and under
-**Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
+The version of your copy is shown under **Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
 see [Updating CanUEven](README.md#updating-canueven).
+
+## 0.7.4
+
+One person has now tried CanUEven with real G2 glasses, and it seemed broken to them: a vision model (one for pictures) was in
+use in LM Studio. The QR code also disappeared, and getting it back was confusing. We do not know which model it was, nor what
+worked on the glasses. The first three points are about that. It is still a beta.
+
+To install a downloaded update, close CanUEven, its small start window too, not only the page, and start it again. Then scan the
+code on Home: a page that is still open on your phone stays the old one until you do. If timers or lists are on it, wait two
+minutes after the start before you scan. Coming from 0.6.0 or older, read first what stands under 0.7.0.
+
+- **You choose the model that always answers.** If LM Studio has several, Home says which one answers. Press **Always use one
+  model** and choose: CanUEven then uses it whatever else is loaded, and loads it when it is needed. Before, unless you
+  had chosen one in Settings, the loaded one answered, even one made only for reading text in pictures. To have the old way back,
+  choose **Whichever is loaded**.
+- **When the model cannot answer, you read which one it is and what to do.** If it did not load, Home names the other models that
+  may be taking the memory, and a button unloads them. That happens only when you press it, and nothing is deleted.
+- **The QR code no longer goes without a word.** It hides after the scan. A line on Home now says so, and that you scan again when
+  the phone has locked. **Show the code for the phone** beside it brings the code back.
+- **"Forget what I said" forgets it.** CanUEven answered "OK.", but your next question still went to the AI together with the ones
+  before. "Forget what I asked" and "delete my questions" work too. Your timers and lists stay.
+- **A question you delete on the computer while it waits for its answer goes from the glasses too.** If you then stopped it, its
+  words could stay there until the next touch.
+- **Questions about privacy get the facts.** "Is my data private" is answered from your own settings, not by the AI. And before
+  you change to a cloud service with Work IQ on, the screen says that Work IQ will be switched off and that questions about your
+  work then go to that company too.
+- **Timers and reminders do what you said.**
+  - "Thanks, that's all" no longer stops the timer or reminder you just set.
+  - Two orders and a question in one sentence: both orders are done, and the answer stands under them.
+  - After "How long for the timer?", "no, I said fifty" corrects the timer instead of starting a second one.
+- **When the computer seems to be asleep, the glasses say so,** about 15 seconds after your question. Before, they said "still
+  working" for over a minute.
+- **Company networks.** On a computer without Node.js, a blocked first start now names everything IT has to allow. When the
+  network stops the speech model, Home has the same list, with **Copy the text for IT**. When a certificate is the reason why an
+  update cannot be looked for, Settings says that.
+- **The first minutes are clearer.** With LM Studio there but not ready, the chat on the computer says what is missing. Before, it
+  said that no AI was chosen.
+- **Apps.**
+  - Ready Together: looking back at the list of dishes no longer calls off the dinner and its reminders.
+  - After you change an app on the computer, its screen stays open, with **Undo**. If the change hides what the app had saved,
+    it says so there.
+  - "Log my blood pressure and show a graph" is now built for the glasses. Where an app may need a bigger screen, the screen
+    Apps asks first where you want to use it.
+- **Lists and captions.**
+  - A list you deleted no longer stays on the first screen as "all done", where it could hide a running timer.
+  - "Throw the shopping list away" empties the list, and asks first when more than one thing is on it. Before, it added "away"
+    to it.
+  - When you tick your way down to the end of a list, it goes back to what you left out above.
+  - Captions and Listen along say on every screen that a double tap ends them. What was said is gone then.
+
+Nobody has tried these changes on real glasses, with the real LM Studio, in a company network, or by hand on Windows or a Mac.
+They were checked on Linux with stand-ins for the AI, the phone and the glasses. More is in [what was tested](docs/tested.md),
+and what still goes wrong in [the known faults](docs/known-faults.md).
 
 ## 0.7.3
 

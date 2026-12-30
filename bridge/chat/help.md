@@ -269,15 +269,15 @@ zh: 常用端口被别的程序占了时，CanUEven 可能改用另一个端口�
 when: glasses!=now
 ask: the glasses show nothing; glasses stay dark; my glasses are blank; phone works but glasses do not; glasses not lighting up; nothing on the glasses; why do my glasses not answer
 问: 眼镜上什么都没有; 眼镜不亮; 眼镜黑屏; 手机连上了眼镜没有; 眼镜没有显示
-en: In the Even app, check that the glasses are connected, put them on, and scan the code on Home again. Nobody has tried CanUEven on real glasses yet.
-zh: 请在 Even 应用里看眼镜是否已连接，戴上眼镜，再扫一次主页上的码。CanUEven 还没有人在真眼镜上试过。
+en: In the Even app, check that the glasses are connected, put them on, and scan the code on Home again. So far one person has tried CanUEven on real glasses; what worked is not known.
+zh: 请在 Even 应用里看眼镜是否已连接，戴上眼镜，再扫一次主页上的码。目前只有一个人在真眼镜上试过 CanUEven，哪些部分能正常用，还不知道。
 place: home.trouble
 
 ## real-glasses
 ask: has it been tested on real glasses; does it work on the real g2; is it tested; which glasses work
 问: 在真眼镜上测过吗; 支持哪些眼镜; 真的能在 g2 上用吗
-en: It is made for Even Realities G2. Nobody has tried it on real glasses yet; it was tested with Even's simulator on Linux.
-zh: 它是为 Even Realities G2 做的。还没有人在真眼镜上试过，只在 Linux 上用 Even 的模拟器测过。
+en: It is made for Even Realities G2. So far one person has tried it on real glasses; what worked is not known. We test it with Even's simulator on Linux.
+zh: 它是为 Even Realities G2 做的。目前只有一个人在真眼镜上试过，哪些部分能正常用，还不知道。我们是在 Linux 上用 Even 的模拟器测试的。
 
 ## touchpad
 ask: how do i use the touchpad; how do i ask a question on the glasses; what does a double tap do; how do i stop an answer; how do i turn the page

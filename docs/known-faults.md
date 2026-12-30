@@ -1,11 +1,11 @@
-# Known faults of version 0.7.3
+# Known faults of version 0.7.4
 
 These are things we know go wrong. They were found by trying sentences on the app's own code and on the
 screens of the glasses as the code draws them (a few on the computer's page in a web browser), with a
 stand-in for the AI and made-up data. A "stand-in" is a small program that answers in place of the real
-thing. No real glasses were used. Only what is said below about sentences in your own words comes from a
+thing. The list was not made with real glasses. Only what is said below about sentences in your own words comes from a
 real AI, one small model; what others do is not known. The list was made for version 0.6.0 and gone through
-again for 0.7.0. For 0.7.1, 0.7.2 and 0.7.3 only what those versions changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
+again for 0.7.0. For 0.7.1 to 0.7.4 only what those versions changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
 
 **What helps most:** look at the screen after you ask for a change. Where "undo" does not bring something
 back, say or type the change again.
@@ -41,8 +41,10 @@ back, say or type the change again.
 - With no AI chosen, a wish for an app that fits none of the ready designs is answered "Building it now" or "Building your
   app". Nothing is built: the screen **Apps** says so. Choose an AI first.
 - "Change Promises: show the days in red" typed on Settings does not change the app. Say "change my Promises app: ...".
-- With LM Studio's server off, a question typed on **Home** is answered "No AI is chosen". Your choice is still there:
-  the headline above says what is really wrong, and what to start.
+- When LM Studio asks for a token, or the model you chose was deleted in LM Studio, a question typed on **Home** is answered
+  "No AI is chosen". Your choice is still there: the headline above says what is really wrong.
+- When Home says for a moment that CanUEven has stopped and you type "no" then, the chat can say "Nothing was done" while a
+  question such as "Delete ...?" stays open. Look at the display before you tap.
 - With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
 - With Traditional Chinese chosen, a timer that rings on the computer's page can say so in Simplified characters.
 
@@ -70,6 +72,10 @@ back, say or type the change again.
 
 The sentence goes to the AI instead, or nothing happens.
 
+- "Sorry, forget what I just said", "forget I asked", "forget what I said earlier" and 把我的问题删掉 ("delete my questions")
+  forget nothing, also when the answer sounds like it ("OK."). Say "forget what I said", "delete my questions" or "new conversation" (新对话):
+  the glasses then say "Earlier questions are forgotten."
+- "How much longer" in a focus session goes to the AI, which cannot know it. "How long is left" shows it.
 - 煮面八分钟 ("noodles, eight minutes", without the word for timing) makes a reminder, not a timer, so
   "cancel all timers" leaves it. The answer says so.
 - "Cancel my alarm for 9:30" with a timer called "catch bus 930" running: it is not stopped.
@@ -120,11 +126,10 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 - After CanUEven was closed and opened again, timers and lists that are still on the glasses are lost if you scan the
   code at once. Leave the page on the phone open and wait two minutes before you scan. The glasses say so if they are gone.
-- After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
+- After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again, and can still say
+  "Ready" until then. **Show the code for the phone**, under the title, brings the code at once.
 - When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
 - At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
-- While a model is being downloaded, a question typed on Home that needs the AI tells you to press the button on
-  Home, though the download is already running.
 - When a timer rings over the message "That needs an AI", the line with the touches is missing afterwards. The touches work.
 
 ## The apps that come along
@@ -145,7 +150,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   seconds. A tap in that moment notes the entry on the screen as done now.
 - **Last Time,** asked while it is closed: the answer is right, but a tap then opens the list on the newest entry.
 - Ready Together: "the potatoes are in" said twice, then a swipe up: it says "Taken back", but they stay started.
-- Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it.
+- Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it. After "I spent 12 on lunch", "no, 15"
+  counts as one more expense: open the app, swipe down until both are taken back, and say the right one.
 
 ## Making an app by talking
 
@@ -170,8 +176,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   screen brings it back, but saying "undo" does not.
 - A timer you try on the computer's first page, before an AI is ready: if the AI becomes ready while it runs, that
   page changes and you do not see there that the time is up (not tried again).
-- With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
-  second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
+- With a timer running, 不对，应该是四十分钟, 说错了，应该是四十分钟 ("wrong, it should be forty minutes") or 不对，是五十分钟 ("no, it is
+  fifty minutes") starts a second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
 - Timers and lists come back after a reload as long as CanUEven on the computer keeps running. With two pages open at
   once, or right after "forget everything", look once whether they are there.

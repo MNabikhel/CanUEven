@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="早上的眼镜画面：上午 9:12，下一件事是 10:30 给水管工打电话，还有 1 小时 18 分钟，今天的四个提醒排在一条线上（英文画面）"></p>
 
-<p align="center"><b>这是测试版（beta）。还没有人在真的眼镜上用过。</b> 图片来自程序本身（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
+<p align="center"><b>这是测试版（beta）。目前只有一个人在真的眼镜上试过，哪些部分能正常用，我们还不知道。</b> 图片来自程序本身（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
 
 - **一眼看到今天。** 说“今天下午五点提醒我买花”，眼镜就会显示下一件事和还剩多少时间。
 - **随身带上。** 在电脑上复制门禁码或一张短清单，在“主页”按 **Ctrl+V**（Mac 上按 **Cmd+V**）。它就出现在眼镜上，最晚保留到午夜。选好 AI 并连接眼镜后，“主页”就会提供这个功能。[详情（英文）](docs/glasses.md#take-it-along)
@@ -92,7 +92,7 @@ cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.z
 
 在“主页”上点“想问什么都行：选择一个 AI”。拿不准就选 LM Studio。
 
-- **LM Studio：免费，也最保护隐私。** 从 [lmstudio.ai](https://lmstudio.ai) 安装（它有自己的条款），打开一次，再到“主页”点按钮，下载它推荐的模型。只需下载一次，4 到 8 GB。
+- **LM Studio：免费，也最保护隐私。** 从 [lmstudio.ai](https://lmstudio.ai) 安装（它有自己的条款），打开一次，再到“主页”点按钮，下载它推荐的模型。只需下载一次，4 到 8 GB。如果 LM Studio 里有好几个模型，由已加载的那个回答。想固定用一个，就在“主页”点“固定用一个模型”。请选聊天模型，不要选只用来识别图片中文字的模型。
 - **ChatGPT 或 Claude：没有隐私。** 你需要 API 密钥，按问题付费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。
 - **GitHub Copilot：没有隐私。** 你需要付费订阅和一个 [Copilot 密钥](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read)。如果是你个人的订阅，GitHub 可能用你发送的内容训练它的 AI，除非你在 GitHub 那里关掉这一项。还没有人用真实的密钥试过。[请先读这里（英文）](docs/guide.md#use-github-copilot-instead-cloud)
 
@@ -101,13 +101,13 @@ cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.z
 你需要 G2 眼镜，以及装了 Even 应用的手机。手机和电脑要在同一个 Wi-Fi 上。
 
 1. 只需一次：用 Even 应用的账号登录 [hub.evenrealities.com](https://hub.evenrealities.com)。然后彻底关闭 Even 应用再打开。
-2. “主页”上还没有二维码？点那里的“我有眼镜：连接眼镜”。
-3. 在 Even 应用里：**Even Hub**、**Scan QR**，扫“主页”上的二维码。允许使用麦克风。在 iPhone 上，还要允许它查找本地网络上的设备。
+2. “主页”上还没有二维码？点那里的“我有眼镜：连接眼镜”或“显示手机用的二维码”，看到哪个就点哪个。
+3. 在 Even 应用里：**Even Hub**、**Scan QR**，扫“主页”上的二维码。扫描后二维码会收起，这是正常的。允许使用麦克风。在 iPhone 上，还要允许它查找本地网络上的设备。
 4. 眼镜上显示“轻点提问”。轻点，提问，再轻点。双击返回。
 
 连不上？[常见原因（英文）](docs/guide.md#if-something-doesnt-work)。
 
-**以后每天：** 双击 CanUEven 文件夹里的启动文件，再扫码。如果当时是粘贴一行命令启动的，这个文件夹就是你用户文件夹里的 `CanUEven-main`。在眼镜上问过第一个问题后，“主页”会提供一个快捷方式。电脑别睡眠，手机保持解锁并开着 Even 应用。
+**以后每天：** 双击 CanUEven 文件夹里的启动文件，再扫码。如果当时是粘贴一行命令启动的，这个文件夹就是你用户文件夹里的 `CanUEven-main`。在眼镜上问过第一个问题后，“主页”会提供一个快捷方式。电脑别睡眠，手机保持解锁并开着 Even 应用。如果手机锁屏了，请重新扫码。“主页”上没有二维码？点“显示手机用的二维码”。
 
 ### 随处使用
 
@@ -124,9 +124,10 @@ cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.z
 
 ## 测试过什么，没测过什么
 
-**还没有人试过：**
+**在真的眼镜上：** 有一个人用 G2 眼镜试过 CanUEven，但感到困惑：LM Studio 里正在使用一个视觉模型（能看图片的模型），让人觉得 CanUEven 坏了；二维码也不见了。我们不知道那是哪个模型，也不知道哪些部分能正常用：显示、轻点、麦克风，还是回答。从 0.7.4 版起，如果 LM Studio 里有好几个模型，“主页”会说明由哪个回答，也会说明怎样让二维码回来。这些改动还没有人在真的眼镜上试过。
 
-- 真的 G2 眼镜，或真手机上的 Even 应用
+**据我们所知，还没有人试过：**
+
 - 在 Mac 上从启动到得到语音提问的回答的全过程
 - ChatGPT 或 Claude 的付费密钥，或 GitHub Copilot 的真实密钥
 - 真实的日历或其他账号，或真实的微软登录
@@ -143,7 +144,7 @@ cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.z
 
 ## 更新 CanUEven
 
-打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven 再启动。你的东西都保留。[更多（英文）](docs/guide.md#updating-canueven)
+打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven（不只是浏览器里的页面，启动窗口也要关），再重新启动。你的东西都保留。[更多（英文）](docs/guide.md#updating-canueven)
 
 从 0.6.0 或更早的版本更新？出门前，每部手机都要重新扫描二维码；手机上的计时器和清单会随之结束。[先做什么（英文）](docs/guide.md#new-after-an-update-from-060-or-earlier)
 
