@@ -154,6 +154,8 @@ test('a free question on the line at the foot stays on Home and brings the choic
 test('the sentences are in view on a low window; a double click starts one timer of ten minutes; the keyboard keeps its place', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w, { width: 1366, height: 650 });
   await page.locator('#home-sentences button').first().waitFor(); await until('the foot is there', () => page.locator('#chat').isVisible());
+  // (while the page builds itself the foot is one line taller for a moment, half a second on a slow computer)
+  await until('sentence 1 in view', () => seen(page, '#home-sentences li:nth-child(1) button')); await page.waitForTimeout(700);
   for (const nth of [1, 2, 3]) assert.ok(await seen(page, `#home-sentences li:nth-child(${nth}) button`), `sentence ${nth}`);
   const box = await page.locator('#home-sentences button').first().boundingBox();
   await page.mouse.dblclick(box.x + 30, box.y + 20, { delay: 40 });
