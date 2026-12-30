@@ -44,6 +44,8 @@ test('two orders and a question in one sentence: both orders are done, and the q
     }
   }
   const zh = await said('定一个十分钟的计时器，三小时后提醒我吃药，还有秘鲁的首都是哪里'); assert.deepEqual(did(zh), ['timer 600', 'timer 吃药']); assert.match(zh.screen, /吃药[^]*An ordinary answer/);
+  // what the person wants to be reminded of stays in the reminder
+  for (const [say, all] of [['提醒我三小时后给妈妈打电话，顺便问她医生是谁', /给妈妈打电话.*问她医生是谁/], ['三小时后提醒我问老师考试地点，另外问他监考老师是谁', /问老师考试地点.*问他监考老师是谁/]]) { const r = await said(say); assert.match(names().join('|'), all, say); assert.doesNotMatch(r.reply, /An ordinary answer/, say); }
   // what cannot be done is said
   assert.match((await said(`set a ten minute timer and cancel my meeting and ${PERU}`)).screen, /Not done: cancel my meeting[^]*An ordinary answer/);
   // taken back are the orders; the answer can still be read

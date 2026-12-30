@@ -54,7 +54,8 @@ function pieces(text) {
     const to = m.index, next = to + m[0].length, before = text.slice(from, to), rest = text.slice(next), it = clean(rest.slice(0, 80)), s = simplified(it).toLowerCase();
     if (!it || !clean(before) || INSTEAD.test(rest) || NOT_SO.test(before)) continue;
     // "还有秘鲁的首都是哪里": this question asks at its end, and 还有 says that it is one more thing
-    const more = /还有|另外|顺便/u.test(m[0]) && /是(?:哪里|哪儿|谁)$/u.test(s);
+    // "顺便问她医生是谁" is what the person wants to be reminded of
+    const more = /还有|另外|顺便/u.test(m[0]) && /是(?:哪里|哪儿|谁)$/u.test(s) && !/^(?:再|也|去|要)*(?:问|告诉|跟|和|对|向|找|请|让|叫|打听|了解|确认|弄清|搞清|核对)/u.test(s);
     if (!more && !OPENS.test(s) && !(/[\u3400-\u9fff]/u.test(s) && ZH_OPENS.test(s.split(/[,.;!?，。；！？]/u)[0]))) continue;
     // "Friday, no, Saturday, Saturday's plans": said once more, not something else
     const ends = simplified(before).toLowerCase().replace(/[\s,.!?，。！？、]+$/u, ''), word = s.match(/^[a-z']{3,}|^[\u3400-\u9fff]{2}/)?.[0];
