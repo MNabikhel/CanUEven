@@ -146,6 +146,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - Timers and lists come back after a reload. With two pages open at once, or right after "forget everything", look
   once whether they are there.
 - A timer cannot be renamed by voice.
+- Steps ("walk me through changing a tyre") do not come back after the page on the phone is loaded again. Timers and lists
+  do. Ask for the steps once more.
 - A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
 - 把第一个计时器关掉 ("turn the first timer off") with one timer and one reminder says there is none, and changes nothing.
 - "Stop it." closes the open app, also when you said it to somebody else in the room.

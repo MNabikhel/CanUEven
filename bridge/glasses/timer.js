@@ -394,17 +394,18 @@ export default {
       /** For the result card: the timers of a misheard sentence go; and these are the ones of the last request now. */
       misheard, requested(ids) { asked = timers.filter((t) => ids.includes(t.id)); },
       /** For the copy that the next page takes back (carried.js). One that rings and was not stopped is still in it. */
-      carries: () => timers.filter((t) => !t.held).map(({ id, label, detail, remind, seconds, from, at, end, pausedAt }) => ({ id, label, detail, remind, seconds, from, at, end, pausedAt })),
+      carries: () => timers.filter((t) => !t.held).map(({ id, label, detail, remind, seconds, from, at, end, pausedAt }) => ({ id, label, detail, remind, seconds, from, at, end, pausedAt, lang })),
       /** From where the numbers go on: no page of this phone gives one that the page before it gave (carried.js). */
       numbers(from) { nextId = Math.max(nextId, from); },
       /** They are back, and run on. Answers those that were up meanwhile, with their names: they are said, and do not ring. */
       carried(back) {
-        const up = [];
+        const up = [], spoke = back.find((t) => Object.hasOwn(WORDS, t?.lang ?? ''))?.lang;
+        if (spoke && !timers.length) lang = spoke;                            // they go on in the language they were set in
         for (const t of back) {
           if (![t?.id, t?.seconds, t?.from, t?.end].every(Number.isFinite)) continue;
           const id = timers.some((each) => each.id === t.id) ? nextId : t.id;
           nextId = Math.max(nextId, id + 1);
-          const it = { ...t, id, label: String(t.label ?? ''), detail: String(t.detail ?? ''), pausedAt: Number(t.pausedAt) || 0, rang: 0 };
+          const { lang: _, ...as } = t, it = { ...as, id, label: String(t.label ?? ''), detail: String(t.detail ?? ''), pausedAt: Number(t.pausedAt) || 0, rang: 0 };
           if (!it.pausedAt && left(it) <= 0) { ranOut.add(id); up.push({ ...it, name: lasts(it) }); } else timers.push(it);
         }
         return up.sort((a, b) => a.end - b.end);

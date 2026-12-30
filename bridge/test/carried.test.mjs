@@ -49,6 +49,14 @@ async function open(phone, { seen = wiped, free = () => true, due = null, at = '
 }
 const minutes = (n, label = '') => ({ kind: 'timer', do: 'start', lang: 'en', seconds: n * 60, label });
 
+test('a timer that was set in Chinese goes on in Chinese on the next page, also when it rings', async () => {
+  for (const [lang, up, stop, left] of [['zh', /时间到/, /轻点：停止/, /轻点：暂停/], ['zh-Hant', /時間到/, /輕點：停止/, /輕點：暫停/], ['en', /Time's up/, /Tap: stop/, /Tap: pause/]]) {
+    const phone = aPhone(), one = await open(phone, { lang }); one.tools.take({ ...minutes(10, '面'), lang }); await one.pass(8);
+    const two = await open(phone, { lang }); assert.deepEqual(two.names(), ['面']); two.tools.take({ kind: 'timer', do: 'show' }); await two.pass(2); assert.match(two.screen(), left, lang);
+    await two.pass(600); assert.match(two.screen(), up, lang); assert.match(two.screen(), stop, lang);
+  }
+});
+
 test('a page that is loaded again has the timers, the reminder and the lists of the one before, with the time that is really left', async () => {
   const phone = aPhone(), one = await open(phone);
   one.tools.take(minutes(10, 'tea')); one.tools.take({ kind: 'timer', do: 'start', lang: 'en', timers: [{ seconds: 7200, label: 'call Sam', at: clock + 7200_000, clock: 16 * 60 }] });
