@@ -45,8 +45,8 @@ function copy(parts, { deps = '4' } = {}) {
       const r = spawnSync(process.execPath, [...before, 'app/fetch-parts.mjs', ...args], { cwd: base, env: env(more), encoding: 'utf8', timeout: 60000, killSignal: 'SIGKILL' });
       return { code: r.status, out: r.stdout + r.stderr };
     },
-    begin(more = {}) {
-      const child = spawn(process.execPath, ['app/fetch-parts.mjs', 'start', '4'], { cwd: base, env: env(more), stdio: ['ignore', 'pipe', 'pipe'] });
+    begin(more = {}, before = []) {
+      const child = spawn(process.execPath, [...before, 'app/fetch-parts.mjs', 'start', '4'], { cwd: base, env: env(more), stdio: ['ignore', 'pipe', 'pipe'] });
       const p = { child, out: '', code: undefined };
       running.add(child);
       for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (t) => { p.out += t; });
@@ -103,6 +103,13 @@ test("each of npm's codes becomes one plain sentence, and no folder name is show
   }
   assert.equal(codeFrom('npm ERR! code EBUSY\r\n'), 'EBUSY', 'an older npm writes it differently');
   assert.equal(codeFrom('npm error code /Users/someone'), '');
+  // npm has one code for two things, and its text tells them apart; a download that stops halfway has a code of its own
+  const unnamed = (text) => reason(codeFrom(`npm error code FETCH_ERROR\nnpm error errno FETCH_ERROR\nnpm error ${text}\n`)).join(' ');
+  assert.match(unnamed('network timeout at: https://registry.npmjs.org/ms'), expected.ETIMEDOUT);
+  assert.match(unnamed('Response timeout while trying to fetch https://registry.npmjs.org/ms (over 120000ms)'), expected.ETIMEDOUT);
+  assert.match(unnamed('invalid json response body at https://registry.npmjs.org/ms reason: Unexpected token \'<\', "<html>" is not valid JSON'), /What arrived was not the app parts[^]*sign in if it asks/);
+  assert.match(unnamed('something else'), /\(code FETCH_ERROR\)$/);
+  assert.match(reason(codeFrom('npm error code EIDLETIMEOUT\nnpm error Idle timeout reached for host `registry.npmjs.org:443`\n')).join(' '), expected.ETIMEDOUT);
 
   const c = copy();
   for (const [NPM, sentence] of [['code E403', /The download was refused/], ['code EODD', /\(code EODD\)/], ['silent', /could not find the internet/], ['full', /The disk is full/], ['no-record', /did not finish/]]) {
@@ -115,6 +122,21 @@ test("each of npm's codes becomes one plain sentence, and no folder name is show
   assert.equal(c.run().code, 0, 'the next start fetches again');
 });
 
+test('a network that is in the way: everything the first start needs is named at once, not one wall after the other', () => {
+  const c = copy();
+  for (const NPM_PACK of ['E403', 'SELF_SIGNED_CERT_IN_CHAIN', 'ECONNRESET', 'ENOTFOUND', 'EINTEGRITY']) {
+    const [line, ...more] = c.run({ NPM_PACK }).out.split('\n').filter((l) => l.startsWith('For IT'));
+    assert.equal(more.length, 0, NPM_PACK);
+    for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(line?.includes(name), `${NPM_PACK}: ${name}`);
+    assert.match(line, /change.*so far/, 'one server alone would not do for long, and nobody promises the names'); assert.doesNotMatch(line, /github/i);
+  }
+  for (const NPM_PACK of ['ENOSPC', 'EACCES', 'EBUSY', 'EODD']) assert.doesNotMatch(c.run({ NPM_PACK }).out, /For IT/, NPM_PACK);
+  const guide = fs.readFileSync(path.join(bridgeDir, '..', 'docs', 'guide.md'), 'utf8'), company = guide.slice(guide.indexOf('### On a company computer'), guide.indexOf('### A window of its own'));
+  const [needed, optional] = company.split('**Only if you want them:**');
+  for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(needed.includes(`\`${name}\``), name);
+  for (const name of ['codeload.github.com', 'raw.githubusercontent.com', 'release-assets.githubusercontent.com', 'lmstudio.ai', 'api.openai.com', 'api.anthropic.com', 'api.github.com', 'api.githubcopilot.com', 'registry.npmjs.org']) assert.ok(optional?.includes(`\`${name}\``), name);
+});
+
 test('a network that says no is found out with one small part, and npm is not set loose on all of them', () => {
   for (const [code, sentence] of [['E403', /refused[\s\S]*not this computer[\s\S]*ask IT to allow registry\.npmjs\.org/], ['E407', /refused/], ['E451', /refused/], ['ECONNREFUSED', /could not be reached/], ['ENOTFOUND', /could not find/], ['SELF_SIGNED_CERT_IN_CHAIN', /security check/]]) {
     const c = copy(), r = c.run({ NPM_PACK: code });
@@ -125,6 +147,7 @@ test('a network that says no is found out with one small part, and npm is not se
   assert.equal(c.run().code, 0);
   assert.match(c.flags(), / --maxsockets=100 --fetch-retries=5 /, 'more connections than parts, so npm cannot loop');
   assert.match(c.tried()[0], /^npm pack ms@[\d.]+ --dry-run --prefer-online --maxsockets=100 --fetch-retries=3 /);
+  for (const asked of [c.flags(), c.tried()[0]]) assert.match(asked, / --fetch-timeout=120000 /, 'silence ends after two minutes, not after five');
 });
 
 test('in a terminal one line says how much has arrived', () => {
@@ -132,6 +155,28 @@ test('in a terminal one line says how much has arrived', () => {
   fs.writeFileSync(terminal, 'process.stdout.isTTY = true;');
   const { out } = copy().run({}, ['start', '4'], ['--import', pathToFileURL(terminal).href]);
   assert.match(out, /\r  App parts:   \d+ MB so far \r +\r  App parts:   downloaded\.\n$/);
+});
+
+test('in a terminal, when nothing has arrived for a minute the line says so, and stops saying so when something arrives', async () => {
+  const terminal = path.join(tmp, 'terminal-fast.mjs');                    // a clock on which a minute takes a second
+  fs.writeFileSync(terminal, 'process.stdout.isTTY = true; const now = Date.now, start = now(); Date.now = () => start + (now() - start) * 60;');
+  const c = copy(), go = c.at('go'), one = c.begin({ NPM: 'waits', GO: go }, ['--import', pathToFileURL(terminal).href]);
+  const still = /\r  App parts:   0 MB so far, nothing has arrived for a minute, still trying $/;
+  try {
+    await until('the line', () => still.test(one.out));
+    assert.match(one.out, /\r  App parts:   0 MB so far \r/, 'not from the first moment');
+    fs.writeFileSync(c.at('.local', c.local().find((name) => /^parts-\d+$/.test(name)), 'more'), Buffer.alloc(3e6));
+    await until('the count going on', () => /still trying \r {79}\r  App parts:   3 MB so far (?!,)/.test(one.out));
+  } finally { fs.writeFileSync(go, ''); }
+  assert.equal(await one.end, 0, one.out);
+  const [last, wiped] = one.out.match(/\r([^\r]+)\r( +)\r  App parts:   downloaded\.\n$/).slice(1);
+  assert.ok(wiped.length >= last.length && wiped.length < 80, `"${last}" is wiped, on one line of a window`);
+
+  // a network that is silent from the start: npm is still at the one small part that is asked for first
+  const d = copy(), go2 = d.at('go'), two = d.begin({ NPM_PACK: 'waits', GO: go2 }, ['--import', pathToFileURL(terminal).href]);
+  try { await until('the line at the first small part', () => still.test(two.out)); } finally { fs.writeFileSync(go2, ''); }
+  assert.equal(await two.end, 0, two.out);
+  assert.match(two.out, /still trying \r {79}\r/, 'wiped before the next line');
 });
 
 test('two starts at once: the second waits, and npm runs once', async () => {

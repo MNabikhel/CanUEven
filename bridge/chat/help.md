@@ -301,8 +301,8 @@ zh: 录到的是静音。轻点一下，在它听的时候说话，再点一下�
 when: hearing=trouble
 ask: huggingface blocked; speech model failed; getting the speech model; speech is not ready; typing works but talking does not; speech model download failed; huggingface is blocked
 问: 语音模型下载失败; 语音还没准备好; 打字可以说话不行
-en: The speech model is not there yet or did not load. CanUEven tries again by itself; typing works meanwhile. If the network refused it, ask IT to allow huggingface.co, then start CanUEven again.
-zh: 语音模型还没下载好或没有载入。CanUEven 会自己再试，打字提问照常可用。如果被网络拒绝，请让 IT 允许 huggingface.co，再重新启动 CanUEven。
+en: The speech model is not there yet or did not load. CanUEven tries again by itself; typing works meanwhile. The start window says why. If it names a server: ask IT to allow it, then start again.
+zh: 语音模型还没下载好或没有载入。CanUEven 会自己再试，打字提问照常可用。启动窗口会写明原因。如果提到某个服务器，请让 IT 允许它，再重新启动。
 
 ## misheard
 ask: it mishears me; wrong words; it writes nonsense; it never gets my name right; it hears chinese when i speak english; improve the hearing; it does not understand me

@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
-  likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
+  likeliest, lanInterfaces, noNetwork, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
   openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
@@ -43,10 +43,12 @@ import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, 
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
-import { say } from './app/say.mjs';
+import { say, startLanguage } from './app/say.mjs';
+import { wordsIn } from './glasses/language.js';
+import { ZH as SCREEN_ZH, FORMS as SCREEN_FORMS } from './panel/settings-words.js';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource, proxyInWay } from './update.mjs';
-import { netFetch } from './proxy.mjs';
+import { speechFetch } from './speech-get.mjs';
 import { makeSeal } from './sealed.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
@@ -1219,7 +1221,8 @@ const speechModels = new Map();            // model name -> promise of { hear, l
 // seconds, and a blocked download on a company network can be recorded each time. Memory only.
 // A network that said no is not asked again at all, not for a spoken question either: only after the
 // next start, or when "Hears better" is chosen anew or "Try again" is pressed.
-const speechRetry = retryLater({ waitMs: 5 * 60 * 1000 });
+// It is tried again also when nobody looks at a screen or asks: the start window says so. Each time after twice the pause, an hour at most.
+const speechRetry = retryLater({ waitMs: 5 * 60 * 1000, again: (name) => { if (cfg.sttMode === 'built-in' && cfg.sttModel === name) builtInAsr(name).catch(() => {}); } });
 const heldBack = (name, force) => { const e = speechRetry.blocked(name); return e && (!force || e.refused) ? e : null; };
 const downloadStarts = new Map();          // model name -> promise that resolves if its download begins
 const downloading = new Map();             // models being downloaded right now -> how much is here, 0 to 1 (null: not known)
@@ -1244,38 +1247,67 @@ function letStandardGo() {
   const standard = speechModels.get(WHISPER);
   standard?.then(() => { if (cfg.sttModel === MODEL.name && speechModels.get(WHISPER) === standard) speechModels.delete(WHISPER); }, () => {});
 }
-let proxyMet = '';                                        // what the proxy did to the last download: the library drops it
-/** The download of a speech model goes through the computer's proxy, where one is set (proxy.mjs). */
-const speechGet = (name) => async (input, init) => {
-  try {
-    const r = await netFetch(input, init);
+const connections = new Map();             // model name -> its fetch, which knows what stopped it: the library drops that
+/** The download of a speech model goes through the computer's proxy, where one is set (proxy.mjs), and trusts what the
+ *  operating system trusts (speech-get.mjs). */
+function speechGet(name) {
+  // (the one that hears better gives a silent connection up after a minute by itself)
+  const get = speechFetch({ onQuiet: name === MODEL.name ? null : (quiet) => { if (downloading.has(name)) sayQuiet(name, quiet); } });
+  connections.set(name, get);
+  return async (input, init) => {
+    const r = await get(input, init);
     if (r.ok && downloading.get(name) === null) downloading.set(name, 0);  // it is really on its way
     return r;
-  } catch (e) { proxyMet = e.proxyKind ?? proxyMet; throw e; }
-};
+  };
+}
+/** In the start window: a line for a person, in the computer's language, and one that can be sent to IT. The same cause
+ *  is said once, however often it is tried again; "ready" is said in any case (sayHeard). */
+const causesSaid = new Map();              // model name -> the causes that stand in the window already
+function saidBefore(name, cause) {
+  const said = causesSaid.get(name) ?? new Set(), before = said.has(cause);
+  causesSaid.set(name, said.add(cause));
+  return before;
+}
+const forIt = (server, code, lang) => console.log(`  ${say('For IT or a helper: server {0}, code {1}, Node.js {2}. Needed: huggingface.co and *.hf.co', lang).replace('{0}', server).replace('{1}', code).replace('{2}', process.versions.node)}`);
+/** Nothing arrived for a minute, and it can take four more until that counts as failed. */
+function sayQuiet(name, { server, looking }) {
+  if (saidBefore(name, `quiet ${looking || server}`)) return;
+  const lang = startLanguage();
+  if (looking) return console.log('\n' + say('CanUEven is looking among the certificates this computer trusts. On a company computer that can take some minutes.', lang));
+  console.log('\n' + say('Nothing has arrived from {0} for a minute. CanUEven waits a few minutes more, and says here what comes of it.', lang).replace('{0}', server));
+  return forIt(server, 'NOTHING_YET', lang);
+}
+function sayWhyNot(name, plain, met, raw) {
+  if (saidBefore(name, met ? [met.kind, met.server, met.from, met.code, met.lookUp].join(' ') : plain.message)) return;
+  // the library's own words ("fetch failed") say nothing to a person: they go to this window only
+  if (!met && raw) console.log(`The speech model download failed: ${raw}`);
+  const lang = startLanguage();
+  console.log('\n' + say('Speech-to-text: NOT READY. {0}', lang).replace('{0}', () => wordsIn(lang, SCREEN_ZH, SCREEN_FORMS)(plain.message)));
+  if (met) forIt(met.from ? `${met.from} > ${met.server}` : met.server, met.code, lang);
+}
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {
   const before = heldBack(name, force);
   if (before) throw before;                                               // it failed a moment ago: not again on every status check
   const mb = megabytes(name);
-  console.log(`Downloading the speech model ${name} from huggingface.co (one time${mb ? `, about ${mb} MB` : ''})...`);
+  if (!causesSaid.has(name)) console.log(`Downloading the speech model ${name} from huggingface.co (one time${mb ? `, about ${mb} MB` : ''})...`);
   downloading.set(name, null);
   started();
-  proxyMet = '';
   try { return await get(); } catch (e) {
     downloading.delete(name);
     if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
-    // the library's own words ("fetch failed") say nothing to a person: they go to this window only
-    if (!e?.notOpened) console.log(`The speech model download failed: ${withoutPaths(e?.message ?? e)}`);
-    const why = [e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), proxyKind = e?.proxyKind ?? e?.cause?.proxyKind ?? proxyMet;
-    const plain = e?.notOpened ? e : Object.assign(new Error(speechModelProblem(why, name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind, button: name === MODEL.name })), { refused: isRefusal(why, proxyKind) });
+    // here: a file could not be written or opened. The connection has nothing to do with that
+    const why = [e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), here = e?.notOpened || Boolean(e?.syscall && !e.cause), met = here ? null : connections.get(name)?.met ?? null;
+    const proxyKind = here ? '' : met?.proxyKind ?? '';
+    const plain = e?.notOpened ? e : Object.assign(new Error(speechModelProblem(why, name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay(`https://${met?.handed ? met.server : 'huggingface.co'}`), proxyKind, button: name === MODEL.name, met, offline: await noNetwork() })), { refused: !here && (met?.kind === 'refused' || isRefusal(why, proxyKind)) });
     speechRetry.failed(name, plain);
-    console.log(`Speech-to-text: NOT READY. ${plain.message}`);
+    sayWhyNot(name, plain, met, e?.notOpened ? '' : withoutPaths(e?.message ?? e));
     throw plain;
   }
 }
 let stillComing = false;                                                   // the start window said a part was on its way
 function sayHeard() {
+  causesSaid.clear();
   console.log('Speech-to-text: ready.');
   if (stillComing) console.log(say('The speech model is here. CanUEven is ready.'));
   stillComing = false;
@@ -1413,7 +1445,7 @@ async function whisper(name, force, started) {
         for (const file of damaged) {                                     // those files only: what is good stays
           try { fs.rmSync(path.join(whisperFolder, file), { force: true }); } catch { /* in use: said below */ }
         }
-      } else if (missing.length && fs.existsSync(whisperFolder)) console.log('A part of the speech model is not on this computer. Fetching what is missing...');
+      } else if (missing.length && !causesSaid.has(name) && fs.existsSync(whisperFolder)) console.log('A part of the speech model is not on this computer. Fetching what is missing...');
       const now = whisperFiles();
       if (now.damaged.length || !now.missing.length) throw cannot(e);     // a download changes nothing: the library opens the files that are here
       clearHalfDownloads();
@@ -1967,10 +1999,10 @@ async function applySettingsNow(input, overtaken) {
   if (cfg.sttModel !== MODEL.name) {
     betterChoice?.abort(new Error('the choice was taken back'));          // taken back: out of memory, and chosen again it is tried at once
     if (!downloading.has(MODEL.name)) speechModels.delete(MODEL.name);    // a download stops by itself (betterSpeech); there is never a second one next to it
-    speechRetry.clear(MODEL.name);
+    speechRetry.clear(MODEL.name); causesSaid.delete(MODEL.name);
   }
   else if (cfg.sttMode === 'built-in') {
-    if (input.setUpHearing === true) speechRetry.clear(MODEL.name);       // pressed for: also a network that said no is asked once more
+    if (input.setUpHearing === true) { speechRetry.clear(MODEL.name); causesSaid.delete(MODEL.name); }   // pressed for: also a network that said no is asked once more
     builtInAsr(MODEL.name).catch(() => {});                               // chosen: the download starts now, not at the first question
   }
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
@@ -2793,18 +2825,22 @@ server.on('error', async (e) => {
   // goes through CanUEven's own data folder, not the network: whatever holds the port is sent
   // nothing, so a program that is not CanUEven never sees the bridge key.
   const wantsScreen = !inOwnWindow && env.OPEN_BROWSER !== '0';          // OPEN_BROWSER=0: the person chose no browser
-  if (await runningCopyAnswers(paths.local, PORT, wantsScreen ? 'show' : 'here')) {
+  if (await runningCopyAnswers(paths.local, PORT, 'here')) {
     if (inOwnWindow) {                                                     // the window's start screen recognises these words
       console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
       process.exit(1);
     }
-    // A new version was installed at this start, but the copy that answered may be the old one. It
-    // took the note, so it is CanUEven and may be asked. Opened twice at once, it is the new one.
+    // A new version was installed, at this start or by unpacking the ZIP over this folder, but the copy that
+    // answered may be the old one. It took the note, so it is CanUEven and may be asked. Opened twice at once,
+    // it is the new one. Without an answer it counts as the old one only right after an update.
     const itsVersion = () => fetch(new URL('update', startPage.replace('localhost', '127.0.0.1')), { signal: AbortSignal.timeout(3000) }).then((r) => r.json()).then((v) => v.version, () => '');
-    if (env.CANUEVEN_UPDATED === '1' && await itsVersion() !== VERSION) {
-      console.error('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.');
+    const runs = await itsVersion();
+    if (runs !== VERSION && (runs || env.CANUEVEN_UPDATED === '1')) {
+      console.error(say('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.'));
       process.exit(1);
     }
+    // Only now: an old copy would put its own page over the words above, and that looks as if all were well.
+    if (wantsScreen) await runningCopyAnswers(paths.local, PORT, 'show');
     let key;                                                               // the running copy's: it may have saved it after this start looked
     try { key = env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(`CanUEven is already running. ${e.message}`); process.exit(1); }
     if (!key) {
@@ -2863,7 +2899,7 @@ export const ready = new Promise((resolve) => {
     const coming = cfg.sttMode === 'built-in' && [WHISPER, MODEL.name].includes(cfg.sttModel) && !standardHere()
       && !(cfg.sttModel === MODEL.name && modelHere(path.join(paths.models, MODEL.folder), MODEL)) ? megabytes(cfg.sttModel) : 0;
     stillComing = coming > 0;
-    console.log(runningText({ opened, screen: startPage, ways, localOnly: LOCAL_ONLY, workIq, coming }));
+    console.log(runningText({ opened, screen: startPage, ways, localOnly: LOCAL_ONLY, workIq, coming, folder: path.join(here, '..') }));
     atOnce?.();
     const h = await health();
     // LM Studio being asked to start its server just now (by start.mjs) is not something to press a button for

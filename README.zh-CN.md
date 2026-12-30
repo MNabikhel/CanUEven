@@ -15,11 +15,11 @@
 **最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。**  
 最高等級的隱私只有 LM Studio。使用 ChatGPT、Claude 或任何其他網路服務時，請當作你說的話沒有任何隱私。
 
-<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>下载（ZIP）</b></a> · <a href="#开始使用">怎么开始</a> · <a href="docs/guide.md">使用指南（英文）</a></p>
+<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip"><b>下载（ZIP）</b></a> · <a href="#开始使用">怎么开始</a> · <a href="docs/guide.md">使用指南（英文）</a></p>
 
 ## 没有眼镜也能试
 
-1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)并解压到你自己的用户文件夹。如果是工作单位的电脑，请先问 IT 部门。
+1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)并解压到你自己的用户文件夹。如果是工作单位的电脑，请先问 IT 部门。
 2. 双击 `windows-start.bat`，Mac 上双击 `mac-start.command`。第一次启动要几分钟。如果系统不让打开，请看[开始使用](#开始使用)，Linux 也在那里。
 3. 浏览器会打开“主页”。点三句话中的一句，或输入你自己的话。这些不需要眼镜、账号，也不需要 AI。
 
@@ -44,24 +44,26 @@
 
 你需要 G2 眼镜、装了 Even 应用的手机、一台电脑，约 1.5 GB 可用空间，外加放 AI 模型的空间。**用公司电脑？[请先读这里](docs/guide.md#on-a-company-computer)。**
 
+已经有 CanUEven？不用重新下载：在 CanUEven 里打开“设置”，在“更新”里获取最新版本。
+
 <details open>
 <summary><b>Windows</b></summary>
 
-1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)，然后“全部解压缩”到你自己的用户文件夹（不要放在“文档”或“桌面”，它们常常会同步到网上）。
+1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)，然后“全部解压缩”到你自己的用户文件夹（不要放在“文档”或“桌面”，它们常常会同步到网上）。
 2. 双击 `windows-start.bat`。如果 Windows 提示已保护你的电脑：点“更多信息”，再点“仍要运行”。如果是工作单位的电脑：请到此为止，先问 IT 部门。没有这个按钮？看[指南](docs/guide.md#step-2-start-canueven)。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>
-<details>
-<summary><b>Mac</b>（Apple 芯片，macOS 14 或更新）：点击展开</summary>
+<details open>
+<summary><b>Mac</b>（Apple 芯片，macOS 14 或更新）</summary>
 
-1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)并解压到你自己的用户文件夹（不要放在“文稿”或“桌面”）。
+1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)并解压到你自己的用户文件夹（不要放在“文稿”或“桌面”）。
 2. 双击 `mac-start.command`。如果 Mac 不让打开：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。如果是工作单位的电脑：请到此为止，先问 IT 部门。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>
 <details>
 <summary><b>Linux</b>：点击展开</summary>
 
-1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)并解压到你自己的用户文件夹。
+1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)并解压到你自己的用户文件夹。
 2. 右键点 `linux-start.sh`，选“作为程序运行”（或输入 `bash linux-start.sh`）。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>

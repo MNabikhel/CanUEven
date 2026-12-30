@@ -505,6 +505,8 @@
   <section class="screen" id="home">
     <h1 id="headline" tabindex="-1" aria-live="polite">Starting...</h1>
     <p class="lead" id="lead">Checking the model and the hearing.</p>
+    <!-- the reason stands last (#home-hearing), below what a laptop's screen shows: this line at the top leads to it -->
+    <p id="hearing-line" style="margin-top:12px" hidden><button type="button" class="text" id="hearing-why">The hearing is not ready. Why?</button></p>
     <!-- the settings file was held when CanUEven started (settings.mjs): what stands below are the usual settings -->
     <div class="near" id="settings-held" role="status" hidden><p>CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.</p></div>
     <!-- a phone still uses a code from before 0.7.0: the code opens right under this, and it goes once the new one was scanned -->
@@ -615,6 +617,8 @@
         </div>
       </div>
     </div>
+    <!-- nothing can be heard, and something else comes first: the whole reason, last, where it moves nothing; a line at the top leads here (#hearing-line) -->
+    <div class="near" id="home-hearing" role="status" style="max-width:34em" hidden><h3 tabindex="-1">The hearing is not ready</h3><p class="soft"></p></div>
   </section>
 
   <!-- ================= Try it: without the glasses; the sentences come from glasses/sayings.js (panel/look.js) ================= -->

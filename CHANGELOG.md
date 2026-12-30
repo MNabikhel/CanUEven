@@ -4,6 +4,41 @@ The version of your copy is shown at the bottom left of the app, and under
 **Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
 see [Updating CanUEven](README.md#updating-canueven).
 
+## 0.7.2
+
+A small version for the first start: where the speech model did not arrive, in a company network for example, nobody could
+tell why, and a second try could get stuck. It is still a beta. If you have 0.7.0 or 0.7.1, you need not scan the code again.
+
+- **The start window says exactly why the speech model did not arrive,** and Home says it too. Before, both said that
+  huggingface.co could not be reached, whatever the reason was. Now they tell apart: no network at all, huggingface.co not
+  reached, the server it hands the file on to not reached (with its name, so that IT can allow it), a certificate
+  that is not known, a refusal, a proxy that says no or cannot get there, and a web page in place of the file. Under it, the start window has one short line for IT or
+  for somebody who helps you, with the name of the server and a code. The same reason is not said twice. When nothing
+  arrives for a minute, it says that too.
+- **Home says it before an AI is chosen, too,** and while LM Studio is not answering. One line at the top leads to the reason,
+  and goes by itself once the speech model is here.
+- **IT is asked once.** Where a network blocks the first start, the start window names everything it needs in one line. The
+  guide has the same list, and what is optional.
+- **It is tried again by itself,** also when no page of CanUEven is open: after five minutes, then less and less often, at
+  least once an hour. A network that said no is not asked again.
+- **The speech model can arrive in networks that check encrypted connections.** Such a company signs them with a
+  certificate of its own, which your browser knows and CanUEven did not. For the two speech models, and nothing else,
+  CanUEven now also trusts the certificates your computer trusts. They are always checked, and a network that says no
+  is still not gone around. This needs Node.js 22.15 or newer; with an older one it says so.
+- **The start window says how to start CanUEven the next time:** which folder to open and which file to start.
+- **It notices when the old version is still open.** If you unpacked a new version while the old one was running, the start
+  window said only "already running". Now it asks you to close CanUEven and start it again. The page of the old version
+  no longer comes up in front of that.
+- **A download that stands still ends.** Node.js and each try for the app parts are given up after about two minutes in which
+  nothing arrives. While the app parts are coming, the window says so after one minute. The reason is right in more cases: a network
+  that does not answer, a download that stops halfway, a sign-in page.
+- **The ZIP is now called CanUEven-main.zip,** and in the README the steps for a Mac are open from the start.
+- **"Only over an encrypted connection" holds for one more sentence.** With it on, "move my reminder to ten" still showed the
+  words of a saved reminder over the same Wi-Fi. Now it says why they are not shown, and the reminder stays as it is.
+
+This was tried with stand-ins on Linux, not on a Mac, on Windows or in a company network. Whether the speech
+model arrives in yours we cannot promise. If it does not, the start window now says why.
+
 ## 0.7.1
 
 A small version with repairs. It is still a beta: nobody has used it on real glasses yet. If you have 0.7.0, you need

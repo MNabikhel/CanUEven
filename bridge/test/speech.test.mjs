@@ -246,7 +246,7 @@ test('a file that the download does not bring: speech is not said to be ready, a
   assert.doesNotMatch(b.log, /Speech-to-text: ready\./);
   const { ZH } = await import('../panel/settings-words.js');              // the computer's screens say it in Chinese too
   assert.ok(ZH['a part of it did not arrive']);
-  for (let i = 0; i < 2; i++) assert.match((await sttOf(b)).error, /^The speech model \(about 77 MB\).*that did not work: a part of it did not arrive\. Connect to the internet, and CanUEven tries again/);
+  for (let i = 0; i < 2; i++) assert.match((await sttOf(b)).error, /^The speech model \(about 77 MB\).*that did not work: a part of it did not arrive\. CanUEven tries again/);
   assert.equal(downloads(b).length, 1, 'not at every status check');
   await request(b.port, 'POST', k('ask-audio'), { body: tone });          // a spoken question tries at once
   assert.equal(downloads(b).length, 2);

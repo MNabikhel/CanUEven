@@ -297,21 +297,57 @@ export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b
 
 /** Did a network say no to a download? Then it is not asked again until the next start. */
 const NOT_ALLOWED = /Forbidden access|Unauthorized access|\b40[137]\b/;
-export const isRefusal = (message, proxyKind = '') => proxyKind === 'refused' || (!proxyKind && NOT_ALLOWED.test(String(message ?? '')));
+export const isRefusal = (message, proxyKind = '') => ['refused', 'sign-in'].includes(proxyKind) || (!proxyKind && NOT_ALLOWED.test(String(message ?? '')));
 const onceAllowed = (button) => (button ? 'Once it is allowed, press Try again in Settings, under Hearing.' : 'Once it is allowed, start CanUEven again.');
+const AGAIN = 'CanUEven tries again in a few minutes or when you ask a spoken question.';
+const NEVER = 'CanUEven never goes on without this check.';
+/** What stopped the download, and what to do next. met: from speech-get.mjs. at: the server to name. */
+function connectionProblem(met, { at, proxy, button, offline }) {
+  // the large files come from more than one server under hf.co (two were seen within an hour), so one name would not do for long
+  const { kind, code, handed, from } = met, allow = at.endsWith('.hf.co') ? '*.hf.co' : at, ask = `On a company computer, ask IT whether ${allow} is allowed.`;
+  // sent on to a server that is not one of Hugging Face's: the one to allow is the one that sent it there
+  if (from) return [`${from} sent the download on to ${at}, a server that CanUEven does not know, and the file did not come from there`, 'Probably this network put its own sign-in page or block page there. '
+    + (isRefusal('', met.proxyKind) || kind === 'refused' ? `On a company computer, ask IT whether ${from} is allowed. ${onceAllowed(button)}`
+      : `Open any website in your browser and sign in if it asks, and ${AGAIN} On a company computer, ask IT whether ${from} is allowed.`)];
+  if (kind === 'refused') return [handed ? `huggingface.co hands the file on to ${at}, and there the download was refused (a company network may block it)` : 'the download was refused (a company network may block it)', `${ask} ${onceAllowed(button)}`];
+  if (kind === 'page') return [`this network showed a web page instead of the file from ${at}, as a sign-in page or a block page does`, `Open any website in your browser and sign in if it asks, and ${AGAIN} ${ask}`];
+  if (kind === 'busy') return [`${at} is too busy right now`, 'Leave CanUEven open: it tries again in a few minutes or when you ask a spoken question.'];
+  if (kind === 'cut') return [`the download from ${at} broke off on the way`, `${AGAIN} If it breaks off every time: ${ask.replace('On', 'on')}`];
+  if (kind === 'invalid') return [`the certificate shown for ${at} is not in order (out of date, for example, or made for another server)`, `Check that the date and time on this computer are right. On a company computer, ask IT. ${NEVER} ${AGAIN}`];
+  if (kind === 'unknown') return [`the certificate shown for ${at} is not known to this computer's Node.js, the program that runs CanUEven`, 'Company networks that check encrypted connections often use a certificate of their own. '
+    + (met.lookUp === 'late' ? `CanUEven is still looking among the certificates this computer trusts: on a company computer that can take some minutes. ${AGAIN} ${NEVER}`
+      : met.lookUp ? `CanUEven also looked among the certificates this computer trusts, and it is not there: ask IT. Once this computer trusts it, start CanUEven again. ${NEVER}`
+      : `This Node.js is too old to look among the certificates this computer trusts: install the LTS version from https://nodejs.org, then start CanUEven again. On a company computer, ask IT first. ${NEVER}`)];
+  if (offline && !handed) return ['this computer is not connected to any network', `Connect to the internet, and ${AGAIN}`];
+  const reason = handed ? `huggingface.co answered, but it hands the file on to ${at}, and that server could not be reached` : 'huggingface.co could not be reached from this computer';
+  if (proxy) return [reason, `${PROXY} On a company computer, ask IT whether this computer may reach ${at} without the proxy. ${AGAIN}`];
+  if (handed) return [reason, `The internet works here, so a company network or a security program probably blocks that server: ask IT to allow ${allow} as well. ${AGAIN}`];
+  // these say nothing about whether there is any internet; with the others somebody did answer, and hung up
+  return [reason, /^(?:ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN|ETIMEDOUT|UND_ERR_(?:CONNECT|HEADERS)_TIMEOUT)$/.test(code)
+    ? `Open any website in your browser. If none opens, connect to the internet. If others open, this network probably blocks huggingface.co: on a company computer, ask IT to allow it. ${AGAIN}`
+    : `Something on the way ended the connection, probably this network or a security program: on a company computer, ask IT to allow huggingface.co. ${AGAIN}`];
+}
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
  *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder.
- *  button: Settings has "Try again" for this model. */
-export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false, proxyKind = '', button = false } = {}) {
-  if (proxyKind) return proxyWords(proxyKind, 'huggingface.co') + (proxyKind === 'refused' ? ` ${onceAllowed(button)}` : '');
-  const text = String(message ?? '');
+ *  button: Settings has "Try again" for this model. met: what stopped the connection, where one was stopped (speech-get.mjs).
+ *  offline: this computer is on no network at all. */
+export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false, proxyKind = '', button = false, met = null, offline = false } = {}) {
+  const at = met?.handed ? met.server : 'huggingface.co', text = String(message ?? '');
   const full = /ENOSPC|EDQUOT/.test(text);
+  if (!met?.from && proxyKind === 'sign-in') return `The proxy on this network asks for a name and a password before it lets CanUEven reach ${at}, so nothing was sent. CanUEven does not go around it: ask IT how this computer signs in there. ${onceAllowed(button)}`;
+  if (!met?.from && proxyKind === 'no way') return `The proxy on this network answered, but no connection to ${at} came about through it. The proxy or this network may block that server: on a company computer, ask IT to allow it. ${AGAIN}`;
+  if (!met?.from && proxyKind) return proxyWords(proxyKind, at) + (proxyKind === 'refused' ? ` ${onceAllowed(button)}` : '');
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
   const refused = !noWay && /\b(?:EACCES|EPERM|EROFS)\b/.test(text);          // the folder, or a program that guards it; not a connection a firewall refused
+  if (met) {
+    const [reason, next] = connectionProblem(met, { at, proxy, button, offline });
+    return `The speech model${isDefault ? ` (about ${mb} MB)` : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. ${next} Typed questions on Try it still work.`;
+  }
   const page = /\bweb page\b/.test(text);                                        // see isWebPage
   const no = isRefusal(text);
   const busy = /\((?:429|5\d\d)\)|\b(?:429|5\d\d) from the server|Internal server error|Bad gateway|Service unavailable|Gateway timeout|Request timeout/i.test(text);
+  const [gone, goOn] = connectionProblem({ kind: 'gone', code: 'ENOTFOUND' }, { at, proxy, offline });
   const reason = full ? 'the disk is full'
     : page ? 'this network showed a web page instead, as a sign-in page or a block page does'
     : refused ? 'this computer did not let CanUEven save it in its folder'
@@ -319,7 +355,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77,
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
         : busy ? 'huggingface.co is too busy right now'
         : noWay
-          ? 'huggingface.co could not be reached from this computer'
+          ? gone
           : withoutPaths(text).replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
   const wrongName = !isDefault && /Could not locate file/.test(text) && !full;
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
@@ -328,9 +364,8 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77,
       : page ? 'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. '
     : no ? `On a company computer, ask IT whether huggingface.co is allowed. ${onceAllowed(button)} `
     : busy ? 'Leave CanUEven open: it tries again in a few minutes or when you ask a spoken question. '
-    : noWay && proxy ? `${PROXY} On a company computer, ask IT whether this computer may reach huggingface.co without the proxy. CanUEven tries again in a few minutes or when you ask a spoken question. `
-      : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
-        + 'On a company computer, ask IT whether huggingface.co is allowed. ';
+    : noWay ? `${goOn} `
+      : `${AGAIN} On a company computer, ask IT whether huggingface.co is allowed. `;
   return `The speech model${isDefault ? ` (about ${mb} MB)` : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `
     + `${next}Typed questions on Try it still work.`;
 }
@@ -426,17 +461,23 @@ export const isBatchFile = (program, platform = process.platform) => platform ==
  *  recorded as a blocked download). blocked(name) gives the remembered error until waitMs
  *  has passed, then null; one that is marked refused (a network that said no) for good, until clear().
  *  last(name) gives it also after the wait, as long as nothing has worked since. */
-export function retryLater({ waitMs, now = Date.now }) {
-  const failures = new Map();              // name -> { error, until }
+export function retryLater({ waitMs, now = Date.now, again = null }) {
+  const failures = new Map();              // name -> { error, until, times, timer }
   return {
-    failed(name, error) { failures.set(name, { error, until: now() + waitMs }); },
+    failed(name, error) {
+      const was = failures.get(name), times = (was?.times ?? 0) + 1;
+      clearTimeout(was?.timer);
+      const timer = again && !error.refused && !error.notOpened ? setTimeout(again, Math.min(waitMs * 2 ** (times - 1), Math.max(waitMs, 3600000)) + 1000, name) : null;
+      timer?.unref?.();
+      failures.set(name, { error, until: now() + waitMs, times, timer });
+    },
     blocked(name) {
       const f = failures.get(name);
       if (f?.error.refused || (f && now() < f.until && f.until - now() <= waitMs)) return f.error;    // further off: the clock was set back
       return null;
     },
     last: (name) => failures.get(name)?.error ?? null,
-    clear(name) { failures.delete(name); },
+    clear(name) { clearTimeout(failures.get(name)?.timer); failures.delete(name); },
   };
 }
 
@@ -971,6 +1012,8 @@ export function defaultRouteAddress() {
     try { sock.connect(9, '192.0.2.1', (failed) => { if (failed) return done(null); /* no network at all */ try { done(sock.address().address); } catch { done(null); } }); } catch { done(null); }
   });
 }
+/** Is this computer on no network at all, by cable or Wi-Fi? Nothing is sent to find out. */
+export const noNetwork = async () => !(await defaultRouteAddress()) && !Object.values(os.networkInterfaces()).flat().some((a) => !a.internal && /^[23]/.test(a.address) && a.family === 'IPv6');
 
 /** True for a connection whose name says it is a private VPN such as Tailscale
  *  (tailscale0, utunN on a Mac, "Tailscale" on Windows), ZeroTier or WireGuard. Such an

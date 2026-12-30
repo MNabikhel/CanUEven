@@ -7,6 +7,7 @@ import { ZH as SHARED, FORMS as SHARED_FORMS } from './words.js';
 import { ZH as MORE, FORMS as MORE_FORMS } from './settings-words.js';
 import { ZH as PRIVACY } from '../glasses/privacy.js';
 import { wordsIn, inPlace, pageLanguage, keepLanguage } from '../glasses/language.js';
+import { withoutTyped } from './setup.js';
 
 export const MENU = { Home: '主页', 'Try it': '试一试', Apps: '应用', 'My things': '我的内容', Connectors: '连接', Settings: '设置' };
 export const ZH = {
@@ -33,7 +34,7 @@ export const ZH = {
   'Getting a model': '正在下载模型', 'It is used as soon as it is here.': '下载好就会用上。',
   'Almost ready': '马上就好', 'The model is loading.': '模型正在加载。', 'LM Studio is starting.': 'LM Studio 正在启动。',
   'One thing is missing: a model': '还缺一个模型', 'A model is missing': '缺一个模型', 'Download one here.': '在这里下载一个。', 'This model is too large': '这个模型太大了', 'The download did not work': '下载没有成功',
-  'LM Studio is not answering': 'LM Studio 没有回应', 'Its server is off. The glasses wait until it is back.': '它的服务器没有开。恢复之前，眼镜会等待。', 'LM Studio asks for a token': 'LM Studio 需要令牌', 'The AI is not answering': 'AI 没有回应', 'The hearing is not ready': '语音识别还没有就绪',
+  'LM Studio is not answering': 'LM Studio 没有回应', 'Its server is off. The glasses wait until it is back.': '它的服务器没有开。恢复之前，眼镜会等待。', 'LM Studio asks for a token': 'LM Studio 需要令牌', 'The AI is not answering': 'AI 没有回应', 'The hearing is not ready': '语音识别还没有就绪', 'The hearing is not ready. Why?': '语音识别还没有就绪，为什么？',
   'Connect your glasses': '连接你的眼镜', 'This computer is ready.': '这台电脑已经准备好。', 'Ready for the glasses': '等待连接眼镜', 'The page stops when the phone locks. Scan the code again.': '手机锁屏后页面会停止。请再扫描一次二维码。',
   'Put your glasses on': '戴上眼镜', 'The phone is connected. Your glasses light up when CanUEven is open on it.': '手机已连接。在手机上打开 CanUEven 后，眼镜会亮起来。', 'Ask your first question': '问第一个问题', 'Tap the touchpad, ask “Why is the sky blue?”, and tap again.': '轻点触控板，问“天空为什么是蓝色的？”，再轻点一次。', 'The last question did not work': '上一个问题没有成功',
   Ready: '就绪', 'Tap the touchpad to talk, tap again to send.': '轻点触控板说话，再轻点发送。',
@@ -66,7 +67,7 @@ export const ZH = {
   'Connected on the same Wi-Fi, with an old code. Not encrypted: others on this network may be able to read along. Scan the code on Home again.': '已通过同一个 Wi-Fi 连接，用的是旧二维码。没有加密：这个网络上的其他人可能看得到内容。请重新扫描主页上的二维码。',
   'Connected on the same Wi-Fi. Hidden from people who only listen, not from someone who tampers with the network.': '已通过同一个 Wi-Fi 连接。只是监听的人看不到内容，但篡改网络的人仍然可以。',
   'Connected over an encrypted connection, with an old code that will stop working. Scan the code on Home again.': '已通过加密连接连上，但用的是旧二维码，它以后会失效。请再扫一次“主页”上的码。',
-  'Connected over an encrypted connection.': '已通过加密连接连上。', 'No phone is connected now.': '现在没有手机连接。', 'Connected.': '已连接。', 'Showing CanUEven': '正在显示 CanUEven', 'Not ready': '还没有就绪',
+  'Connected over an encrypted connection.': '已通过加密连接连上。', 'No phone is connected now.': '现在没有手机连接。', 'Connected.': '已连接。', 'Showing CanUEven': '正在显示 CanUEven', 'Not ready': '还没有就绪', 'Not ready. The reason is further down.': '还没有就绪，原因在下面。',
   'Ready, on this computer': '就绪，在这台电脑上', 'Ready, by a program you set up': '就绪，由你设置的程序识别', 'by a program you set up': '由你设置的程序识别', 'Ready, on another computer in your network': '就绪，在你网络里的另一台电脑上', 'on this computer': '在这台电脑上', 'on another computer in your network': '在你网络里的另一台电脑上', "Microsoft's Work IQ program": 'Microsoft 的 Work IQ 程序',
   // Home: the code
   'Once: sign in at': '只需一次：请登录 ', 'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连接同一个 Wi-Fi。', 'In the Even app, open': '在 Even 应用里打开 ', 'Even Hub': 'Even Hub', ', tap': '，点 ', '.': '。', 'and scan this code.': '，扫描这个二维码。', 'Scan QR': 'Scan QR',
@@ -125,6 +126,8 @@ export const FORMS = {
   'On. Questions about your work are looked up in Microsoft 365, through {p}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".': '已打开。关于工作的问题会通过 {p} 在 Microsoft 365 里查找。每个回答的结尾都会注明是否来自 Work IQ。',
   'Something went wrong (code {n}). Close this page and use the one the start file opens.': '出错了（代码 {n}）。请关闭这个页面，用启动文件打开的那个页面。',
 };
+// why nothing can be heard, as Home says it while no AI answers either (homeState in setup.js)
+for (const list of [ZH, FORMS]) for (const [en, zh] of Object.entries(list)) if (withoutTyped(en) !== en) list[withoutTyped(en)] ??= withoutTyped(zh, true);
 export const HEARD = { English: '英语', Mandarin: '普通话', 'English or Mandarin': '英语和普通话', 'any language': '任何语言' };
 
 // The way from the phone's camera to the Even app, and the connections of this computer
