@@ -35,7 +35,7 @@ const has = (what) => !STATE || fs.existsSync(path.join(STATE, what)), remember 
 if (process.argv.includes('accept-eula')) { note('ORDER accept-eula'); remember('accepted'); process.exit(0); }
 if (process.argv.includes('login')) {
   const how = process.env.FAKE_WORKIQ_LOGIN || 'ok';
-  note(`ORDER login ${process.pid}`);
+  note(`ORDER login ${process.pid} ${process.ppid}`);                       // on Windows the second is the window it runs in
   console.log('Signed in as jordan.reyes@example.com');
   if (how === 'wait') await new Promise((r) => { setTimeout(r, 120000); });
   if (how === 'ok') remember('signed');

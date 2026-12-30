@@ -131,22 +131,33 @@ test('what Microsoft answers with a refusal is said as its kind, never in its wo
   assert.deepEqual(((v) => [v.step, v.why])(await b.does('check')), ['signin', WHY.signin], 'not signed in: the sign-in is next');
 });
 
+const gone = async (pid) => { for (let i = 0; i < 100; i++) { try { process.kill(pid, 0); } catch { return true; } await sleep(50); } return false; };
+const loginOf = async (b) => { for (let i = 0; i < 200; i++) { const line = b.calls().find((l) => l.startsWith('ORDER login')); if (line) { const [pid, window] = line.split(' ').slice(2).map(Number); return { pid, window }; } await sleep(50); } throw new Error(`no sign-in: ${b.calls()}`); };
 test('a sign-in that is given up or fails: said, tried again, and the next step stays shut', async () => {
-  const b = await bridge({ login: 'fail' }); await b.does('terms');
-  assert.deepEqual(((v) => [v.step, v.why])(await b.does('signin')), ['signin', WHY.window]);
+  const b = await bridge({ login: 'fail' }), windows = process.platform === 'win32'; await b.does('terms');
+  // Windows: after a failure the window stays until a key is pressed or it is closed, so that Microsoft's words can be
+  // read (signInLine; the page says so). Nobody presses a key here: the window is ended, as its X does.
+  const waits = async () => {
+    await b.press('signin'); const { pid, window } = await loginOf(b); assert.ok(await gone(pid)); await sleep(1500);
+    assert.equal((await b.ask('GET', 'workiq')).json.doing, 'signin', 'it waits for its reader'); return window;
+  };
+  if (windows) process.kill(await waits()); else await b.press('signin');
+  assert.deepEqual(((v) => [v.step, v.why])(await b.settled()), ['signin', WHY.window]);
+  if (!windows) return;
+  fs.rmSync(path.join(b.dir, 'calls.log')); const window = await waits();     // tried again; and Stop takes a window that waits away
+  assert.deepEqual((({ step, doing, why }) => [step, doing, why])((await b.press('stop', {})).json), ['signin', '', '']);
+  assert.ok(await gone(window), 'no window is left');
 });
 
-const gone = async (pid) => { for (let i = 0; i < 100; i++) { try { process.kill(pid, 0); } catch { return true; } await sleep(50); } return false; };
-const pidOf = async (b) => { for (let i = 0; i < 200; i++) { const line = b.calls().find((l) => l.startsWith('ORDER login')); if (line) return Number(line.split(' ')[2]); await sleep(50); } throw new Error(`no sign-in: ${b.calls()}`); };
 test('Stop ends the sign-in and everything it started, and so does closing CanUEven', async () => {
   const b = await bridge({ login: 'wait' }); await b.does('terms');
   assert.equal((await b.press('signin')).json.doing, 'signin');
   assert.equal((await b.press('check')).json.doing, 'signin', 'one step at a time');
-  const pid = await pidOf(b);
+  const { pid } = await loginOf(b);
   assert.deepEqual((({ step, doing, why }) => [step, doing, why])((await b.press('stop', {})).json), ['signin', '', '']);
   assert.ok(await gone(pid), 'the program is gone');
   const c = await bridge({ login: 'wait' }); await c.does('terms'); await c.press('signin');
-  const other = await pidOf(c); await stopped(c.child);
+  const { pid: other } = await loginOf(c); await stopped(c.child);
   if (process.platform !== 'win32') assert.ok(await gone(other), 'closed with CanUEven');       // a kill on Windows leaves a program no time for anything
 });
 
