@@ -239,7 +239,7 @@ first. **Captions** show what is said two to four seconds later. A tap asks "wha
 question somebody asked you follows by itself, in their words. It is picked by simple rules, not by a
 model, so read it: it can be the wrong one. Without a clear question you see the words themselves.
 The bottom line says what a touch does: swipe up for all the words, down at their end for the question
-again, tap to go back. After two minutes it goes away by itself. The top line says "MIC ON" while the
+again, tap to go back, double tap to end (what was said is gone then). After two minutes it goes away by itself. The top line says "MIC ON" while the
 microphone is on, for 30 minutes at most. It does not know who is speaking, and several voices at once
 come out badly. What others say is never sent to a cloud service.
 

@@ -14,7 +14,7 @@ import captions, { captionsRequest, worthHolding, looped, lastAsked, readMissed,
 import { makePhrases, BYTES_A_SECOND, MOST_WAITING } from '../glasses/phrases.js';
 import { LONGEST_ON, QUIET_OFF } from '../glasses/captions.js';
 import { makeTools } from '../glasses/index.js';
-import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { LINES, LINE_WIDTH, pixelsOf, widthOf } from '../glasses/text.js';
 import { freePort } from './fixtures/port.mjs';
 
 // ---- what is asked for --------------------------------------------------------------------
@@ -297,9 +297,9 @@ test('listening along sends nothing until a tap; then the last half minute is wr
   await g.say('An hour ago.', 5000); await g.hear(70000, ROOM); await g.say('Can you come at five?'); await g.say('Can you come at five?');
   assert.equal(g.posts.length, 0, 'nothing has left the phone'); assert.equal(g.screen.split('\n').filter(Boolean).length, 2, 'an almost empty display'); assert.match(g.screen, ON);
   assert.match(g.screen, /Tap: what was I asked\?/); g.tools.tap(); assert.match(g.screen, /Writing out/); await settle(); assert.match(g.screen, ON); assert.ok(g.micOn);
-  const words = g.drawn.findIndex((d) => /Can you come at five/.test(d)); assert.match(g.drawn[words], /Tap: back$/, 'the words come first'); assert.ok(g.drawn.length > words + 1, 'and the question after them');
+  const words = g.drawn.findIndex((d) => /Can you come at five/.test(d)); assert.match(g.drawn[words], /Tap: back   Double tap: end$/, 'the words come first'); assert.ok(g.drawn.length > words + 1, 'and the question after them');
   const sent = g.posts.filter((p) => p.body.length).reduce((n, p) => n + p.body.length, 0) / BYTES_A_SECOND; assert.ok(sent < 10, `${sent} s: only speech, only the last minute`);
-  assert.match(g.screen, /What you were asked\nCan you come at five\?\n/); assert.match(g.screen, /Tap: back   Up: all words$/); assert.equal(g.posts.filter((p) => p.name === 'captions-asked').length, 1);
+  assert.match(g.screen, /What you were asked\nCan you come at five\?\n/); assert.match(g.screen, /Tap: back   Up: all words   Double tap: end$/); assert.equal(g.posts.filter((p) => p.name === 'captions-asked').length, 1);
   g.tools.tap(); assert.match(g.screen, /Tap: what was I asked/); assert.ok(g.micOn);
   await g.hear(70000, ROOM); g.posts.length = 0; g.tools.tap(); await settle(); assert.equal(g.posts.length, 0); assert.match(g.screen, /No speech was heard/);
 });
@@ -404,10 +404,10 @@ test('what others say is not handed to the screen reader of the phone, where it 
 test('no answer from the computer is said as such, never as "there was no question"', async () => {
   let dead = true; const g = setUp({ answer: { 'captions-asked': () => { if (dead) throw new Error("Can't reach the computer."); return { words: 'Can you come at five?', after: '', places: [] }; } } });
   await g.begin(true); await g.say('Can you come at five?'); g.tools.tap(); await settle(); assert.ok(g.micOn);
-  assert.doesNotMatch(g.screen, /question/); assert.match(g.screen, /did not answer[\s\S]*Can you come at five\?\nTap: try again   Down: back$/);
+  assert.doesNotMatch(g.screen, /question/); assert.match(g.screen, /did not answer[\s\S]*Can you come at five\?\nTap: try again   Down: back   Double tap: end$/);
   g.tools.tap(); await settle(); assert.match(g.screen, /did not answer/, 'asked again, and still nothing'); dead = false; g.tools.tap(); await settle(); assert.match(g.screen, /What you were asked\nCan you come at five/);
   const c = setUp(); await c.begin(true); await c.say('I still need the report.'); c.tools.tap(); await settle();
-  assert.match(c.screen, /^● MIC ON[\s\S]*\nI still need the report\.\nTap: back$/, 'no clear question: the words themselves'); assert.doesNotMatch(c.screen, /answer|question/);
+  assert.match(c.screen, /^● MIC ON[\s\S]*\nI still need the report\.\nTap: back   Double tap: end$/, 'no clear question: the words themselves'); assert.doesNotMatch(c.screen, /answer|question/);
   const m = setUp(); await m.begin(); await m.say('The bus is late.'); m.down = true; m.tools.tap(); await settle(); assert.match(m.screen, /The bus is late\.\nThe computer did not answer/);
 });
 test('a phone clock that is set back changes no time limit', async () => {
@@ -462,7 +462,7 @@ test('one or two early words are not shown, and words that were shown do not van
 test('listening along writes the newest words first and does not move them when older ones come', async () => {
   const g = setUp(); await g.begin(true); for (let i = 0; i < 6; i++) await g.say('x', 5000);
   let n = 0; const waiting = []; g.answerHear = () => new Promise((ok) => { waiting.push(ok); n++; });
-  g.tools.tap(); await settle(); assert.equal(n, 1); waiting[0]('The newest words.'); await settle(); const at = g.screen.split('\n').indexOf('The newest words.'); assert.ok(at > 0, g.screen); assert.match(g.screen, /Tap: back$/);
+  g.tools.tap(); await settle(); assert.equal(n, 1); waiting[0]('The newest words.'); await settle(); const at = g.screen.split('\n').indexOf('The newest words.'); assert.ok(at > 0, g.screen); assert.match(g.screen, /Tap: back   Double tap: end$/);
   waiting[1]('Older words.'); await settle(); assert.equal(g.screen.split('\n').indexOf('The newest words.'), at); assert.equal(g.screen.split('\n').indexOf('Older words.'), at - 1);
 });
 test('"nothing has been said yet" makes way when somebody speaks, and rooms and times come before plain counts on the top line', async () => {
@@ -502,7 +502,7 @@ const after = async (make, touches) => { const g = await make(); for (const x of
 
 test('one tap: the question, in the words that were heard', async () => {
   const g = await tapped({ words: Q, after: 'By Friday at 3.' });
-  assert.match(g.screen, /^● MIC ON {3}What you were asked\nDo you remember/); assert.equal(flat(g), `${Q} By Friday at 3.`); assert.equal(foot(g), 'Tap: back   Up: all words');
+  assert.match(g.screen, /^● MIC ON {3}What you were asked\nDo you remember/); assert.equal(flat(g), `${Q} By Friday at 3.`); assert.equal(foot(g), 'Tap: back   Up: all words   Double tap: end');
 });
 test('every touch in every state of listening along does what the table in captions.js says', async () => {
   const states = {
@@ -518,13 +518,13 @@ test('every touch in every state of listening along does what the table in capti
   const EMPTY = /^[^\n]*\n+Tap: what was I asked\?/, SAME = null;
   for (const [state, line, tap, up, down] of [
     ['almost empty', 'Tap: what was I asked?   Double tap: end', /Hello\./, SAME, SAME],
-    ['writing', 'Tap: back', EMPTY, SAME, SAME],
-    ['silent', 'Tap: try again   Down: back', /Hello\./, SAME, EMPTY],
-    ['no speech', 'Tap: back', EMPTY, SAME, SAME],
-    ['words', 'Tap: back', EMPTY, SAME, SAME],
-    ['question failed', 'Tap: try again   Down: back', SAME, SAME, EMPTY],
-    ['question alone', 'Tap: back   Up: all words', EMPTY, /Listen along[^]*on the\s+office\?\nTap: back   Down: the question$/, SAME],
-    ['words over a question', 'Tap: back   Down: the question', EMPTY, SAME, /What you were asked/],
+    ['writing', 'Tap: back   Double tap: end', EMPTY, SAME, SAME],
+    ['silent', 'Tap: try again   Down: back   Double tap: end', /Hello\./, SAME, EMPTY],
+    ['no speech', 'Tap: back   Double tap: end', EMPTY, SAME, SAME],
+    ['words', 'Tap: back   Double tap: end', EMPTY, SAME, SAME],
+    ['question failed', 'Tap: try again   Down: back   Double tap: end', SAME, SAME, EMPTY],
+    ['question alone', 'Tap: back   Up: all words   Double tap: end', EMPTY, /Listen along[^]*on the\s+office\?\nTap: back   Down: the question   Double tap: end$/, SAME],
+    ['words over a question', 'Tap: back   Down: the question   Double tap: end', EMPTY, SAME, /What you were asked/],
   ]) {
     const [make, touches] = states[state], was = await after(make, touches);
     if (line instanceof RegExp) assert.match(foot(was), line, state); else assert.equal(foot(was), line, state);
@@ -534,9 +534,28 @@ test('every touch in every state of listening along does what the table in capti
     }
   }
 });
+test('every screen with the microphone on names the double tap that ends it, in three languages, and the line fits', async () => {
+  const REQUEST = { words: Q, after: '' }, NONE = { words: '', after: '' }, LONGER = Array.from({ length: 6 }, (_, i) => `Sentence number ${i} is long enough to fill more than one single line on the display of the glasses, and then it goes on for another line or two.`);
+  for (const [lang, end] of [['en', 'Double tap: end'], ['zh', '点两下：结束'], ['zh-Hant', '點兩下：結束']]) {
+    const live = async (more = {}, said = ['Hello.']) => { const g = setUp({ answer: more }); await g.begin(false, lang); for (const x of said) await g.say(x, 5000); return g; }, seen = [];
+    const look = (g, name) => { const line = g.screen.split('\n').at(-1); seen.push(name); assert.ok(g.micOn, name); assert.ok(line.endsWith(`   ${end}`), `${lang}, ${name}: ${line}`); assert.ok(pixelsOf(line) <= 552, `${lang}, ${name}: ${pixelsOf(line)} dots`); };
+    { const g = await live({}, LONGER); look(g, 'captions'); g.tools.up(); look(g, 'read back'); }
+    { const g = await live({ 'captions-missed': () => new Promise(() => {}) }); g.tools.tap(); await settle(); look(g, 'summing up'); }
+    { const g = await live({ 'captions-missed': { lines: ['The review moved'], here: true } }); g.tools.tap(); await settle(); look(g, 'what was missed'); }
+    { const g = await live({}, []); g.tools.tap(); await settle(); look(g, 'nothing said yet'); }
+    { const g = setUp(); await g.begin(true, lang); look(g, 'along'); g.tools.tap(); await settle(); look(g, 'no speech'); }
+    { const g = setUp(); await g.begin(true, lang); await g.say('Hello.'); g.answerHear = () => new Promise(() => {}); g.tools.tap(); await settle(); look(g, 'writing out'); }
+    { const g = setUp(); await g.begin(true, lang); await g.say('Hello.'); g.fail = 3; g.tools.tap(); await settle(); await g.pass(4000); look(g, 'the computer is silent'); }
+    { const g = await tapped(REQUEST, { lang }); look(g, 'the question'); g.tools.up(); look(g, 'words over it'); }
+    { const g = await tapped(REQUEST, { lang, said: LONGER }); g.tools.up(); look(g, 'many words over it'); g.tools.up(); look(g, 'further up'); }
+    { const g = await tapped(NONE, { lang }); look(g, 'words alone'); }
+    { const g = await tapped(() => { throw new Error('no'); }, { lang, said: LONGER }); look(g, 'question failed'); g.tools.up(); look(g, 'question failed, further up'); }
+    assert.equal(seen.length, 16);
+  }
+});
 test('all words are read page by page, and down at their end leads back to the question', async () => {
   const said = Array.from({ length: 6 }, (_, i) => `Sentence number ${i} is long enough to fill more than one single line on the display of the glasses, and then it goes on for another line or two.`), g = await tapped({ words: 'Is that so?', after: '' }, { said });
-  g.tools.up(); assert.match(g.text, /number 5/); assert.equal(foot(g), 'Tap: back   Up: more   Down: the question'); g.tools.up(); assert.equal(foot(g), 'Tap: back   Swipe: move'); for (let i = 0; i < 9; i++) g.tools.up(); assert.match(g.text, /^Sentence number [0-3]/);
+  g.tools.up(); assert.match(g.text, /number 5/); assert.equal(foot(g), 'Tap: back   Up: more   Down: the question   Double tap: end'); g.tools.up(); assert.equal(foot(g), 'Tap: back   Swipe: move   Double tap: end'); for (let i = 0; i < 9; i++) g.tools.up(); assert.match(g.text, /^Sentence number [0-3]/);
   let n = 0; while (/Listen along/.test(g.screen) && n++ < 9) g.tools.down(); assert.ok(n > 1 && n < 9); assert.match(flat(g), /Is that so\?/);
 });
 test('older pieces: a first or a later question is put in place, an earlier one never is, and only what can help is asked again', async () => {
