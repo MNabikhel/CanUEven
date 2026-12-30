@@ -190,7 +190,8 @@ In LM Studio's server settings, leave **Serve on Local Network** switched **off*
 CanUEven talks to LM Studio on the same computer, so nothing else needs to reach it.
 
 To send the glasses pictures and ask about them, pick a model that can see (marked Vision in
-LM Studio). The Gemma 4 models CanUEven offers can.
+LM Studio). The Gemma 4 models CanUEven offers can. The model you choose answers all your other
+questions too, so do not take one that is made only for reading text in pictures.
 
 Using an OpenAI or Anthropic key instead of a local model? Skip this step: open
 **Settings**, choose the service and paste the key. See

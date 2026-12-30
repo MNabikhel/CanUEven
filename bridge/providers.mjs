@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { pickModel, chatModels, modelFacts, shortName, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
 import { proxyInWay, PROXY } from './update.mjs';
 import { netFetch, proxyWords } from './proxy.mjs';
-import { memoryHere, wantedContext, lmStudioState } from './lmstudio.mjs';
+import { memoryHere, wantedContext, lmStudioState, suggestedOf } from './lmstudio.mjs';
 import { copilot } from './copilot.mjs';
 import { dataPaths } from './settings.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
@@ -670,12 +670,14 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   }
 
   /** Can the model that would answer see pictures? can: true, false, or null when the server does not
-   *  say. model: its name. other: the name of another model on this computer that can, or ''. */
+   *  say. model: its name. other: the name of another one on this computer that can, or ''. Only one that CanUEven
+   *  suggests: whoever chooses it gets every answer from it, and one that can see may be made for reading text only. */
   async function sees() {
     const { native, picked } = await chosen();
     const llms = (native?.models ?? []).filter((m) => m.type === 'llm'), key = modelFacts(native, picked.id)?.key;
     const mine = llms.find((m) => m.key === (key ?? picked.id.replace(/@[^@]*$/, ''))), can = mine?.capabilities?.vision ?? null;
-    const other = can === false ? llms.find((m) => m.capabilities?.vision && fitsMemory(m.size_bytes, memory)) : null;
+    const able = can === false ? llms.filter((m) => m.capabilities?.vision && fitsMemory(m.size_bytes, memory)) : [];
+    const good = suggestedOf(able.map((m) => m.key), memory || undefined), other = able.find((m) => m.key === good);
     return { can, model: mine?.display_name || picked.id, other: other ? other.display_name || other.key : '' };
   }
 
