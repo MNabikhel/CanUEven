@@ -183,12 +183,11 @@ function turn(budget, fn) {
   } catch (e) { tell({ t: 'broken', message: String(e?.message ?? e).slice(0, 200) }); process.exit(1); }   // the engine itself gave up: nothing in it can be trusted to go on
   turnMs = clock() - t;
   if (closing) { asked = asked.filter((m) => m.t === 'remind' || m.t === 'home' || m.t === 'log'); }
-  if (screen !== undefined) { tell({ t: 'show', screen }); screen = undefined; }
-  if (changed) { tell({ t: 'save', changed }); changed = null; }
-  for (const m of asked) tell(m);
-  asked = [];
-  if (late) tell({ t: 'late' });
-  if (closing) tell({ t: 'close' });
+  // All of a turn goes out as one message, and what is kept is first in it: whoever sees the new screen and closes the app at once
+  // loses nothing of what it stands for, a reminder or the line on the first screen neither.
+  const all = [...(changed ? [{ t: 'save', changed }] : []), ...(screen !== undefined ? [{ t: 'show', screen }] : []), ...asked, ...(late ? [{ t: 'late' }] : []), ...(closing ? [{ t: 'close' }] : [])];
+  changed = null; screen = undefined; asked = [];
+  if (all.length) tell({ t: 'turn', all });
   return !late;
 }
 let inside;
