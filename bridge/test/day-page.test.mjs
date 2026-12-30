@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn, mic, runPage } from './page.mjs';
+import { ZH } from '../glasses/phone.js';
 
 // It is about noon where these checks run, whatever the hour: late in the evening "in two hours" is another day, and rightly not shown.
 const west = new Date().getUTCHours() - 12; process.env.TZ = `Etc/GMT${west < 0 ? west : `+${west}`}`;
@@ -175,4 +176,70 @@ test('the computer goes to sleep during a question: "still working" is not said 
     page.opts.health = [{ say: ${JSON.stringify(HEALTH)} }]; await page.until('there again', () => /^still working/.test(foot()));
     page.tap(); await page.until('stopped', () => /Stopped/.test(page.last()));
   }`);
+});
+
+// ---- a computer that sleeps answers nothing at all, and one that is busy still answers the page's own small request (look, app.html) ----
+const ASLEEP = 'The computer does not answer. It may be asleep: wake it up. If an answer still comes, it is shown here.';
+/** The page with a computer that a step can put to sleep: page.opts.asleep, then no request gets an answer until it is awake. lateMs: how long the small request takes. */
+const sleeper = (steps, more = {}) => run(`async (page) => {
+  const real = globalThis.fetch, foot = () => page.screen().bottom, status = () => document.getElementById('st').textContent;
+  const aborted = (init) => new Promise((_, no) => init?.signal?.addEventListener('abort', () => no(new DOMException('This operation was aborted', 'AbortError'))));
+  globalThis.fetch = async (route, init) => {
+    if (page.opts.asleep || (String(route) === 'health' && page.opts.slowHealth)) await Promise.race([aborted(init), (async () => { while (page.opts.asleep || page.opts.slowHealth) await page.wait(100); })()]);
+    if (String(route) === 'do/seen' && page.opts.lateMs) await Promise.race([aborted(init), page.wait(page.opts.lateMs)]);
+    if (String(route) !== 'do/seen') return real(route, init);
+    page.all.push({ method: 'looked', data: {} }); return new Response('{}');
+  };
+  const watch = async (seconds) => { for (let i = 0; i < seconds * 4; i++) { await page.wait(250); for (const said of [foot(), status()]) if (/asleep|No connection|睡眠/.test(said)) return { at: i / 4, foot: foot(), status: status() }; } return null; };
+  const speak = async () => { page.tap(); await page.until('listening', () => /Listening|正在听/.test(page.last())); page.audio([1]); page.tap(); await page.until('thinking', () => /Thinking|正在想/.test(page.last())); };
+  await page.until('the day', () => /Budget/.test(page.last()));
+  await (${steps})({ page, foot, status, watch, speak });
+}`, { beatMs: 30000, ...more });
+
+test('a computer that fell asleep: glasses and phone say so within a quarter of a minute, take it back when it wakes, and the answer is shown', async () => {
+  const r = await sleeper(async ({ page, foot, status, watch, speak }) => {
+    page.opts.asleep = true; await speak();
+    const said = await watch(60);
+    if (!said || said.at < 8 || said.at > 15) throw new Error(JSON.stringify(said));
+    await page.until('the glasses', () => foot() === 'No answer. Is the computer asleep?   Tap: stop');
+    if (!/^The computer does not answer\. It may be asleep/.test(status())) throw new Error(status());
+    await page.wait(30000); if (!/asleep/.test(foot()) || !/asleep/.test(status())) throw new Error('it stays while it is so: ' + foot());
+    if (page.sent('ask-audio') !== 0) throw new Error('the question has not arrived yet');
+    page.opts.askDelayMs = 9000; page.opts.asleep = false;
+    await page.wait(7500); if (!/^still working/.test(foot()) || status() !== 'Sending your question...') throw new Error(foot() + ' | ' + status());
+    await page.until('the answer', () => /Four\./.test(page.last()));
+    if (page.sent('ask-audio') !== 1) throw new Error('asked once');
+  });
+  assert.equal(r.elements.st.textContent, 'Answered.');
+});
+
+test('a computer that is awake is never called asleep: a model that loads for minutes, pauses in an answer, a slow reply to the small request', async () => {
+  for (const [name, more] of Object.entries({
+    'a silent model, and a health check that hangs with it': { then: { ask: 'hang', slowHealth: true } },
+    'busy with the speech for seconds': { then: { ask: 'hang', lateMs: 4500 } },
+    'pauses between the pieces': { asks: [[[{ heard: 'why is the sky blue' }, 20000], [{ thinking: 'Light' }, 30000], [{ answer: 'It is' }, 40000], [{ answer: 'It is the light.' }, 40000], [{ done: true, heard: 'why is the sky blue', reply: 'It is the light.' }, 40000]]] },
+  })) {
+    const r = await sleeper(async ({ page, foot, watch, speak }) => { Object.assign(page.opts, page.opts.then); await speak(); const said = await watch(170); if (said) throw new Error(JSON.stringify(said)); if (page.opts.ask && !/^still working/.test(foot())) throw new Error(foot()); }, more);
+    assert.ok(r.calls.filter((c) => c.method === 'looked').length > 5, `${name}: it was looked at`);
+    assert.equal(r.stopped, undefined, name);
+  }
+});
+
+test('asleep in the middle of an answer, with Chinese words, and without glasses', async () => {
+  await sleeper(async ({ page, foot, status, watch, speak }) => {
+    await speak(); await page.until('the words', () => /It is/.test(page.last())); page.opts.asleep = true;
+    const said = await watch(30); if (!said || said.at < 8) throw new Error(JSON.stringify(said));
+    await page.until('the glasses', () => foot() === 'No answer. Is the computer asleep?   Tap: stop'); if (!/It is/.test(page.last())) throw new Error('what came stays');
+    page.opts.asleep = false; await page.until('taken back', () => !/asleep/.test(foot() + status())); await page.wait(15000); await page.until('the end', () => /the light/.test(page.last())); if (/asleep/.test(foot())) throw new Error(foot());
+  }, { asks: [[[{ heard: 'why is the sky blue' }, 0], [{ answer: 'It is' }, 100], [{ done: true, heard: 'why is the sky blue', reply: 'It is the light.' }, 26000]]] });
+  await sleeper(async ({ page, foot, watch, speak }) => { page.opts.asleep = true; await speak(); await watch(30); await page.until('the glasses', () => foot() === '没有回应。电脑睡眠了吗？   轻点：停止'); },
+    { health: [{ say: { ...HEALTH, stt: { ok: true, languages: ['zh'], chinese: 'simplified' } } }] });
+  const r = await runPage({ evenApp: false, askMs: 60000, steps: async (page) => {
+    const status = () => document.getElementById('st').textContent; await page.wait(500);
+    globalThis.fetch = (route, init) => new Promise((_, no) => init?.signal?.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError'))));
+    const asked = window.askText('set a timer for ten minutes'); await page.wait(15000); if (!/asleep/.test(status())) throw new Error(status());
+    await asked; if (!/^Can't reach the computer/.test(status()) || document.getElementById('lens').textContent !== 'No connection.') throw new Error('not the model: ' + status());
+  } });
+  assert.deepEqual(r.errors, []);
+  assert.ok(ASLEEP in ZH, 'the phone says it in Chinese too');
 });
