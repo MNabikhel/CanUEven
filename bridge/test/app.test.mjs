@@ -1262,6 +1262,19 @@ test('glasses: the lowest line under a message is told what a tap and a double t
   tools.tap(); assert.equal(tools.open, 'list', 'the tap brings the list back');
 });
 
+test('glasses: a message said over a list names the way back while its question is only just ending, and the tap takes it', async () => {
+  const r = await runPage({ tool: LIST, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('show my list'); await page.until('the list', () => page.drawn().at(-1).includes('eggs'));
+    page.opts.tool = { kind: 'timer', do: 'stop', all: true, lang: 'en' }; await askText('cancel all timers');
+    await page.until('the message', () => page.drawn().at(-1).startsWith('No timer is running.')); await page.wait(700);
+    if (!/Tap: back {3}Double tap: back$/.test(page.drawn().at(-1))) throw new Error(page.drawn().at(-1));
+    page.tap(); await page.until('the list again', () => page.drawn().at(-1).includes('eggs')); await page.wait(200);
+    if (page.calls('audioControl').length) throw new Error('the microphone came on');
+  } });
+  assert.equal(r.failed, null);
+});
+
 test('glasses: on the first screen a swipe up changes nothing, a swipe down asks for the apps, and a double tap leaves the app', async () => {
   const r = await runPage({ steps: async (page) => {
     await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));

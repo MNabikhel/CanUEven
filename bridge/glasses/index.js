@@ -147,10 +147,10 @@ const SET_BACK = 2000;                     // ms: a smaller step back is the clo
  *  draw(text, full, picture, drawn, voice): put this on the display; picture, drawn and voice are the same as shapes, as pictures or as a sign with words, or null. say(text): read it out (a screen reader on the phone).
  *  home(under): nothing is open any more: show the page's own screen, or the text a tool that
  *  took over had covered (under). current(): the text on the display now.
- *  free(): may a tool take the display by itself now? now(): the time in milliseconds.
+ *  free(): may a tool take the display by itself now? soon(): the same, once the question that is just being answered is over. now(): the time in milliseconds.
  *  talks(): does the page's own screen say that a tap talks? Then it does, whatever waits behind.
  *  Anything else (get, post, ask, hear, deaf) is handed to the tools as it is. */
-export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
+export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, soon = free, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
   let ticked = now();                      // the time at the last tick
@@ -338,8 +338,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (open) { show(); aloud(); } return true;
     },
     /** What a tap and a double tap would do on a message of a tool, as does() and close() above carry them out:
-     *  back: to what a question was asked over; forgets: a double tap is taken by a picture in use. */
-    get onMessage() { const back = Boolean(!open && waits() && free()); return { back, forgets: !back && free() && notes().some((n) => n.ends) }; },
+     *  It is drawn while its question is only just ending, so soon() is asked. back: to what a question was asked over; forgets: a double tap is taken by a picture in use. */
+    get onMessage() { const back = Boolean(!open && waits() && soon()); return { back, forgets: !back && soon() && notes().some((n) => n.ends) }; },
     /** Would closing, or a tap, go back to a tool that a question was asked over? */
     get waiting() { return Boolean(!open && waits()); },
     /** A question was called off: the tool it was asked over is back. False when there is none. */
