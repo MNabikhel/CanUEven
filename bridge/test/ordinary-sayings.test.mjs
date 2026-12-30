@@ -167,6 +167,17 @@ test('"forget what I said" forgets it: the next question goes to the model witho
   }
 });
 
+test('"forget what I told you" right after a note was kept asks about that note', async () => {
+  g = await g.anew(); await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  for (const say of ['forget what I said', 'forget what I told you', 'forget what I just told you', 'forget I said that', '忘掉我说的话', '把我说的话忘掉']) {
+    g = await g.anew(); await g.say('remember that my locker code is 4711'); await g.tap(); assert.match(g.screen(), /Kept/, say);
+    await g.say(say); assert.match(g.screen(), /(?:Forget this\?|忘掉这个吗？)[^]*locker code is 4711/, say); await g.tap();
+  }
+  // with no note just kept it is the conversation, as before
+  g = await g.anew(); await g.say('who wrote Hamlet?'); assert.match((await g.say('forget what I told you')).reply, /^Earlier questions are forgotten/);
+  await g.call('pc/kept-switch', { on: false });
+});
+
 test('a clear question about privacy gets the written answer, also in the middle of a conversation', async () => {
   for (const say of ['is this conversation private', 'is my data private?', 'does anything leave this computer?', 'where does my voice go?', 'are you sending this to OpenAI?', 'who gets my questions?', '我说的话会传出去吗？', '我的資料會傳到網上嗎？', '有東西會離開這台電腦嗎？']) {
     const { reply, tool } = await said('who wrote Hamlet?', say);
