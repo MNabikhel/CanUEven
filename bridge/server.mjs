@@ -212,7 +212,8 @@ const TOKEN = oldKey || newToken();
 /** Is it certain that nothing of a person is held, here or on a phone? Only on the very first start, before anything was asked and
  *  before any phone or glasses page came. Not certain is the rule: a phone keeps timers and lists that nobody can count from here. */
 let untouched = !oldKey && ![paths.token, paths.seal, paths.kept, paths.apps].some((f) => fs.existsSync(f));
-const TOUCHES_NOTHING = /^(?:settings(?:\/models)?|start-lm-studio|lmstudio\/\w+|copilot\/\w+|workiq\/\w+|update\/\w+|holding\/told)$/;
+// pc/desk, pc/along: how an open page of this computer looks for texts, every few seconds
+const TOUCHES_NOTHING = /^(?:pc\/(?:desk|along)|settings(?:\/models)?|start-lm-studio|lmstudio\/\w+|copilot\/\w+|workiq\/\w+|update\/\w+|holding\/told)$/;
 let seal;
 try { seal = makeSeal({ file: paths.seal, token: TOKEN, wasThere: Boolean(oldKey), given: Boolean(env.BRIDGE_TOKEN), log: (line) => log(line) }); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }   // the code for the phone
 /** A folder that cannot be written (or a full disk) is said in plain words, with the

@@ -220,6 +220,7 @@ test('with a real server: "nothing here" is certain only on the first start, unt
   for (const [i, touch] of touches.entries()) {
     const s = await start(); assert.equal(await s.nothing(), true, `${i}: a first start`);
     for (const route of ['panel', 'pc', 'pc/setup', 'health', 'chat', 'pc/own-apps']) await s.ask(route);
+    for (const route of ['pc/desk', 'pc/along']) assert.equal((await s.ask(route, {})).status, 200, route);      // the open page asks these by itself
     await s.ask('settings/models', { provider: 'openai', apiKey: '' }); assert.equal(await s.nothing(), true, `${i}: looking, and trying a key, leaves nothing`);
     await touch(s); assert.equal(await s.nothing(), false, String(i));
     await stop();
