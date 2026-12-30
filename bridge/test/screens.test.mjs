@@ -381,6 +381,14 @@ function homeChoice({ post = async () => ({}), lm = {}, health = {}, askToLeave 
   return { page, els, events, row, run: (code) => vm.runInContext(code, page), type(text) { page.$('home-key').value = text; page.$('home-key').oninput(); } };
 }
 
+test('what is wrong with a pasted key is brought into sight, once and not at every letter', () => {
+  const h = homeChoice(), note = h.page.$('home-key-note'), seen = []; note.hidden = true; note.scrollIntoView = (how) => seen.push([note.textContent.slice(0, 32), how.block]);
+  h.type('sk-made-up'); assert.deepEqual(seen, []);
+  h.type('AIzaMadeUp'); h.type('AIzaMadeUp1'); assert.deepEqual(seen, [['CanUEven does not recognise this', 'nearest']]);
+  h.type(''); h.type('github_pat_madeup'); assert.equal(seen.length, 2);
+  assert.match(read('panel.html'), /#home-key-note \{ scroll-margin-bottom: 220px; \}/, 'above the line at the foot, not behind it');
+});
+
 test('a key on Home: whose it is, the screen before the company, one request, and nothing left behind', async () => {
   const sent = [], asked = []; let answer = async () => ({ provider: 'openai' }), leave = false;
   const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); }, askToLeave: async (to) => { asked.push(to); return leave; } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;

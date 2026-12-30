@@ -439,12 +439,13 @@ function forgetHomeKey() {
 addEventListener('pagehide', forgetHomeKey);
 for (const p of ['anthropic', 'openai']) $(`keys-${p}`).href = KEYS_AT[p];
 $('home-key').oninput = () => {
-  const key = homeKey();
+  const key = homeKey(), quiet = $('home-key-note').hidden;
   const stray = /[^\x00-\x7e]/.test(key);                     // a curly quote from a chat, say: before the key it hides whose it is
   note('home-key-note', stray ? 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.'
     : /^github_pat_/.test(key) ? 'This is a key for GitHub Copilot. Open Settings and choose GitHub Copilot there.'
     : whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
   drawHomeKey();
+  if (quiet && !$('home-key-note').hidden) $('home-key-note').scrollIntoView?.({ block: 'nearest' });    // it may come below the window. Once, not at every letter
 };
 $('home-key').onkeydown = (e) => { if (typedEnter(e) && whoseKey(homeKey())) $('home-key-use').click(); };   // else what is wrong stands under the field
 $('home-key-use').onclick = async () => {
