@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { standIns, ran } from './fixtures/stand-ins.mjs';
 import { cleanEnv, stillRunning } from './helpers.mjs';
@@ -21,6 +21,16 @@ const stubs = path.join(tmp, 'stubs');
 standIns(stubs, ['npm']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, ok) { for (let i = 0; !ok(); i++) { if (i > 300) throw new Error(`waited half a minute for: ${what}`); await sleep(100); } }
+
+/** Runs Node.js with these arguments, and says how it ended and what it wrote. Not spawnSync: all the other checks would stand still meanwhile. */
+function ends(args, how) {
+  const child = spawn(process.execPath, args, { ...how, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000, killSignal: 'SIGKILL' });
+  let out = '', err = '';
+  running.add(child);
+  child.stdout.setEncoding('utf8').on('data', (t) => { out += t; });
+  child.stderr.setEncoding('utf8').on('data', (t) => { err += t; });
+  return new Promise((r) => child.once('close', (code) => { running.delete(child); r({ code, out: out + err, stdout: out }); }));
+}
 
 /** A copy of CanUEven with this step in it. parts: the files that are in node_modules already. */
 function copy(parts, { deps = '4' } = {}) {
@@ -41,10 +51,7 @@ function copy(parts, { deps = '4' } = {}) {
     read: (f) => { try { return fs.readFileSync(at(...f.split('/')), 'utf8'); } catch { return null; } },
     local: () => fs.readdirSync(at('.local')).sort(),
     /** One start; before: Node.js options, such as a file to load first. */
-    run(more = {}, args = ['start', '4'], before = []) {
-      const r = spawnSync(process.execPath, [...before, 'app/fetch-parts.mjs', ...args], { cwd: base, env: env(more), encoding: 'utf8', timeout: 60000, killSignal: 'SIGKILL' });
-      return { code: r.status, out: r.stdout + r.stderr };
-    },
+    run: (more = {}, args = ['start', '4'], before = []) => ends([...before, 'app/fetch-parts.mjs', ...args], { cwd: base, env: env(more) }),
     begin(more = {}, before = []) {
       const child = spawn(process.execPath, [...before, 'app/fetch-parts.mjs', 'start', '4'], { cwd: base, env: env(more), stdio: ['ignore', 'pipe', 'pipe'] });
       const p = { child, out: '', code: undefined };
@@ -58,46 +65,50 @@ function copy(parts, { deps = '4' } = {}) {
 const HERE = '  App parts:   already here, nothing to download\n';
 const OLD = { 'one/index.js': 'old', 'one/package.json': '{"version":"0.9.0"}' };
 
-// Each check has a copy of its own, so they run side by side. The first one waits a quarter of a minute for its program,
-// and the others are done meanwhile.
+// For a program that waits a second between two looks, fifteen times: up to three seconds pass 25 times as fast.
+const fast = path.join(tmp, 'fast.mjs'), quickly = ['--import', pathToFileURL(fast).href];
+fs.writeFileSync(fast, 'const wait = setTimeout; globalThis.setTimeout = (f, ms, ...more) => wait(f, ms <= 3000 ? ms / 25 : ms, ...more);');
+
+// Each check has a copy of its own, so they run side by side.
 describe('the step that brings the parts', { concurrency: 4 }, () => {
-test('a turn left behind before the computer was switched off does not block, although its number belongs to another program now', async () => {
+test('a turn left behind before the computer was switched off does not block, although its number belongs to another program now', { timeout: 120000 }, async () => {
   const c = copy();
   c.write({ '.local/parts-busy': String(process.pid) });                  // this program runs, and never touches the file
-  const r = c.begin();
+  const r = c.begin({}, quickly);
   assert.equal(await r.end, 0, r.out);
+  assert.match(r.out, /another start is fetching them/, 'it looked for a while first');
   assert.equal(c.npm(), 1);
 });
 
-test('the parts are fetched once, into a folder of their own, and the next start downloads nothing', () => {
+test('the parts are fetched once, into a folder of their own, and the next start downloads nothing', async () => {
   const c = copy();
-  let r = c.run();
+  let r = await c.run();
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out, '  App parts:   not here yet, downloading them into this folder (one time, can take a few minutes)...\n  App parts:   downloaded.\n', 'without a terminal: a line at the start and one at the end');
   assert.equal(c.asked(), 'npm install --no-audit --no-fund --omit=dev', 'without the parts of the window');
   assert.deepEqual([c.read('node_modules/one/index.js'), fs.existsSync(c.at('node_modules', '@electron'))], ['new', false]);
   assert.equal(c.read('node_modules/linux-setting'), process.platform === 'linux' ? 'skip' : 'not set', 'no graphics-card files on Linux');
   assert.deepEqual(c.local(), ['deps-4'], 'nothing else stays');
-  r = c.run();
+  r = await c.run();
   assert.deepEqual([r.code, r.out, c.npm()], [0, HERE, 1]);
 
   fs.rmSync(c.at('.local', 'deps-4'));
-  r = c.run();
+  r = await c.run();
   assert.deepEqual([r.code, r.out, c.npm(), c.local()], [0, HERE, 1, ['deps-4']], 'the right parts without the marker (an update that broke off there): only the marker is written');
   fs.rmSync(c.at('node_modules'), { recursive: true });
-  assert.deepEqual([c.run().code, c.npm()], [0, 2], 'parts that were deleted are fetched again');
+  assert.deepEqual([(await c.run()).code, c.npm()], [0, 2], 'parts that were deleted are fetched again');
 
   const own = copy();
-  own.run({ ONNXRUNTIME_NODE_INSTALL: 'chosen' });
+  await own.run({ ONNXRUNTIME_NODE_INSTALL: 'chosen' });
   assert.equal(own.read('node_modules/linux-setting'), 'chosen', "a person's own choice stands");
 });
 
-test('parts fetched by an earlier version are used as they are', () => {
+test('parts fetched by an earlier version are used as they are', async () => {
   const c = copy(OLD);
-  assert.deepEqual([c.run().out, c.npm()], [HERE, 0]);
+  assert.deepEqual([(await c.run()).out, c.npm()], [HERE, 0]);
 });
 
-test("each of npm's codes becomes one plain sentence, and no folder name is shown", () => {
+test("each of npm's codes becomes one plain sentence, and no folder name is shown", async () => {
   const expected = {
     ENOSPC: /^The disk is full\. Free about 1 GB, then /, ENOTFOUND: /could not find the internet/, EAI_AGAIN: /could not find the internet/,
     ECONNREFUSED: /registry\.npmjs\.org.* could not be reached/, ECONNRESET: /registry\.npmjs\.org.* could not be reached/, ETIMEDOUT: /registry\.npmjs\.org.* could not be reached/,
@@ -124,59 +135,60 @@ test("each of npm's codes becomes one plain sentence, and no folder name is show
 
   const c = copy();
   for (const [NPM, sentence] of [['code E403', /The download was refused/], ['code EODD', /\(code EODD\)/], ['silent', /could not find the internet/], ['full', /The disk is full/], ['no-record', /did not finish/]]) {
-    const r = c.run({ NPM });
+    const r = await c.run({ NPM });
     assert.equal(r.code, 1, NPM);
     assert.match(r.out, sentence);
     assert.doesNotMatch(r.out, /someone|npm (error|warn)|node_modules/, "none of npm's own text");
     assert.deepEqual([fs.existsSync(c.at('node_modules')), c.local()], [false, []], 'nothing half-done is left');
   }
-  assert.equal(c.run().code, 0, 'the next start fetches again');
+  assert.equal((await c.run()).code, 0, 'the next start fetches again');
 });
 
-test('a network that is in the way: everything the first start needs is named at once, not one wall after the other', () => {
+test('a network that is in the way: everything the first start needs is named at once, not one wall after the other', async () => {
   const c = copy();
   for (const NPM_PACK of ['E403', 'SELF_SIGNED_CERT_IN_CHAIN', 'ECONNRESET', 'ENOTFOUND', 'EINTEGRITY']) {
-    const [line, ...more] = c.run({ NPM_PACK }).out.split('\n').filter((l) => l.startsWith('For IT'));
+    const [line, ...more] = (await c.run({ NPM_PACK })).out.split('\n').filter((l) => l.startsWith('For IT'));
     assert.equal(more.length, 0, NPM_PACK);
     for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(line?.includes(name), `${NPM_PACK}: ${name}`);
     assert.match(line, /change.*so far/, 'one server alone would not do for long, and nobody promises the names'); assert.doesNotMatch(line, /github/i);
   }
-  for (const NPM_PACK of ['ENOSPC', 'EACCES', 'EBUSY', 'EODD']) assert.doesNotMatch(c.run({ NPM_PACK }).out, /For IT/, NPM_PACK);
+  for (const NPM_PACK of ['ENOSPC', 'EACCES', 'EBUSY', 'EODD']) assert.doesNotMatch((await c.run({ NPM_PACK })).out, /For IT/, NPM_PACK);
   const guide = fs.readFileSync(path.join(bridgeDir, '..', 'docs', 'guide.md'), 'utf8'), company = guide.slice(guide.indexOf('### On a company computer'), guide.indexOf('### A window of its own'));
   const [needed, optional] = company.split('**Only if you want them:**');
   for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(needed.includes(`\`${name}\``), name);
   for (const name of ['codeload.github.com', 'raw.githubusercontent.com', 'release-assets.githubusercontent.com', 'lmstudio.ai', 'api.openai.com', 'api.anthropic.com', 'api.github.com', 'api.githubcopilot.com', 'registry.npmjs.org']) assert.ok(optional?.includes(`\`${name}\``), name);
 });
 
-test('a network that says no is found out with one small part, and npm is not set loose on all of them', () => {
+test('a network that says no is found out with one small part, and npm is not set loose on all of them', async () => {
   for (const [code, sentence] of [['E403', /refused[\s\S]*not this computer[\s\S]*ask IT to allow registry\.npmjs\.org/], ['E407', /refused/], ['E451', /refused/], ['ECONNREFUSED', /could not be reached/], ['ENOTFOUND', /could not find/], ['SELF_SIGNED_CERT_IN_CHAIN', /security check/]]) {
-    const c = copy(), r = c.run({ NPM_PACK: code });
+    const c = copy(), r = await c.run({ NPM_PACK: code });
     assert.deepEqual([r.code, c.npm(), c.tried().length, fs.existsSync(c.at('node_modules')), c.local()], [1, 0, 1, false, []], code);
     assert.match(r.out, sentence);
   }
   const c = copy();
-  assert.equal(c.run().code, 0);
+  assert.equal((await c.run()).code, 0);
   assert.match(c.flags(), / --maxsockets=100 --fetch-retries=5 /, 'more connections than parts, so npm cannot loop');
   assert.match(c.tried()[0], /^npm pack ms@[\d.]+ --dry-run --prefer-online --maxsockets=100 --fetch-retries=3 /);
   for (const asked of [c.flags(), c.tried()[0]]) assert.match(asked, / --fetch-timeout=120000 /, 'silence ends after two minutes, not after five');
 });
 
-test('in a terminal one line says how much has arrived', () => {
+test('in a terminal one line says how much has arrived', async () => {
   const terminal = path.join(tmp, 'terminal.mjs');
   fs.writeFileSync(terminal, 'process.stdout.isTTY = true;');
-  const { out } = copy().run({}, ['start', '4'], ['--import', pathToFileURL(terminal).href]);
+  const { out } = await copy().run({}, ['start', '4'], ['--import', pathToFileURL(terminal).href]);
   assert.match(out, /\r  App parts:   \d+ MB so far \r +\r  App parts:   downloaded\.\n$/);
 });
 
 test('in a terminal, when nothing has arrived for a minute the line says so, and stops saying so when something arrives', async () => {
   const terminal = path.join(tmp, 'terminal-fast.mjs');                    // a clock on which a minute takes a second
   fs.writeFileSync(terminal, 'process.stdout.isTTY = true; const now = Date.now, start = now(); Date.now = () => start + (now() - start) * 60;');
-  const c = copy(), go = c.at('go'), one = c.begin({ NPM: 'waits', GO: go }, ['--import', pathToFileURL(terminal).href]);
+  const c = copy(), go = c.at('go'), one = c.begin({ NPM: 'waits', GO: go }, [...quickly, '--import', pathToFileURL(terminal).href]);
   const still = /\r  App parts:   0 MB so far, nothing has arrived for a minute, still trying $/;
   try {
     await until('the line', () => still.test(one.out));
     assert.match(one.out, /\r  App parts:   0 MB so far \r/, 'not from the first moment');
-    fs.writeFileSync(c.at('.local', c.local().find((name) => /^parts-\d+$/.test(name)), 'more'), Buffer.alloc(3e6));
+    fs.writeFileSync(c.at('more'), Buffer.alloc(3e6));                     // whole at once: the count would show a part of it first
+    fs.renameSync(c.at('more'), c.at('.local', c.local().find((name) => /^parts-\d+$/.test(name)), 'more'));
     await until('the count going on', () => /still trying \r {79}\r  App parts:   3 MB so far (?!,)/.test(one.out));
   } finally { fs.writeFileSync(go, ''); }
   assert.equal(await one.end, 0, one.out);
@@ -184,7 +196,7 @@ test('in a terminal, when nothing has arrived for a minute the line says so, and
   assert.ok(wiped.length >= last.length && wiped.length < 80, `"${last}" is wiped, on one line of a window`);
 
   // a network that is silent from the start: npm is still at the one small part that is asked for first
-  const d = copy(), go2 = d.at('go'), two = d.begin({ NPM_PACK: 'waits', GO: go2 }, ['--import', pathToFileURL(terminal).href]);
+  const d = copy(), go2 = d.at('go'), two = d.begin({ NPM_PACK: 'waits', GO: go2 }, [...quickly, '--import', pathToFileURL(terminal).href]);
   try { await until('the line at the first small part', () => still.test(two.out)); } finally { fs.writeFileSync(go2, ''); }
   assert.equal(await two.end, 0, two.out);
   assert.match(two.out, /still trying \r {79}\r/, 'wiped before the next line');
@@ -230,36 +242,36 @@ test('closing the window (or Ctrl+C) stops npm too', { skip: windows && 'Windows
   assert.ok(!c.local().includes('parts-busy'));
 });
 
-test('broken off between the two moves at the very end: the parts from before come back, or the new ones stay', () => {
+test('broken off between the two moves at the very end: the parts from before come back, or the new ones stay', async () => {
   const moved = (files) => Object.fromEntries(Object.entries({ '.package-lock.json': '{}', ...files }).map(([f, t]) => [`.local/parts-before/${f}`, t]));
   let c = copy();
   c.write({ ...moved(OLD), '.local/deps-4': '' });
-  assert.deepEqual([c.run().code, c.npm(), c.read('node_modules/one/index.js'), c.local()], [0, 0, 'old', ['deps-4']]);
+  assert.deepEqual([(await c.run()).code, c.npm(), c.read('node_modules/one/index.js'), c.local()], [0, 0, 'old', ['deps-4']]);
   c = copy();
   c.write({ ...moved(OLD), '.local/deps-3': '' });
-  assert.equal(c.run({ NPM: 'code ENOTFOUND' }).code, 1);
+  assert.equal((await c.run({ NPM: 'code ENOTFOUND' })).code, 1);
   assert.equal(c.read('node_modules/one/index.js'), 'old', 'offline, with a version that needs other parts: the old ones are still not lost');
-  c.run();
+  await c.run();
   assert.deepEqual([c.read('node_modules/one/index.js'), c.local()], ['new', ['deps-4']], 'the marker of the parts from before is gone');
 });
 
-test('broken off after the new parts were in place: the next start clears up, and the window is not lost', () => {
+test('broken off after the new parts were in place: the next start clears up, and the window is not lost', async () => {
   const electron = (dir, files) => Object.fromEntries(Object.entries({ 'package.json': '{"version":"45.7.0"}', ...files }).map(([f, t]) => [`${dir}/electron/${f}`, t]));
   const program = { 'dist/program': 'the window' }, name = { 'path.txt': 'program' };
   for (const [when, old, now] of [['before the window moved over', { ...program, ...name }, {}], ['half way through that', name, program], ['after it', {}, { ...program, ...name }]]) {
     const c = copy({ ...OLD, 'one/index.js': 'new' });
     c.write({ '.local/parts-before/.package-lock.json': '{}', ...electron('.local/parts-before', old), ...electron('node_modules', now), '.local/npm-cache/_cacache/x': '', '.local/parts-999999999/x': '' });
-    const r = c.run();
+    const r = await c.run();
     assert.deepEqual([r.out, r.code, c.npm(), c.local()], [HERE, 0, 0, ['deps-4']], when);
     assert.deepEqual([c.read('node_modules/one/index.js'), c.read('node_modules/electron/dist/program'), c.read('node_modules/electron/path.txt')], ['new', 'the window', 'program'], when);
   }
   const c = copy(OLD);
   c.write({ '.local/parts-before/x': '', [`.local/parts-${process.pid}/x`]: '' });
-  assert.equal(c.run().out, HERE);
+  assert.equal((await c.run()).out, HERE);
   assert.ok(fs.existsSync(c.at('.local', 'parts-before')), 'not while another start is still at work');
 });
 
-test('where nothing may be saved: a start says so instead of waiting for ever, and one that needs nothing goes on', () => {
+test('where nothing may be saved: a start says so instead of waiting for ever, and one that needs nothing goes on', async () => {
   // What Windows and a read-only disk answer, played by a file that is loaded first.
   const refuse = (name, code, windows) => {
     const file = path.join(tmp, `refuse-${name}.mjs`);
@@ -271,50 +283,50 @@ import crypto from 'node:crypto';
   };
   const said = /^\nCanUEven may not save in this folder\. Move the CanUEven folder into your own user folder, then start it there\.\n$/;
   for (const how of [['parts-busy', 'EPERM', true], ['.local', 'EPERM', true], ['.local', 'ENOENT', false]]) {
-    const r = copy().run({}, ['start', '4'], refuse(...how));
+    const r = await copy().run({}, ['start', '4'], refuse(...how));
     assert.match(r.out, said, how.join(' '));
     assert.equal(r.code, 1);
   }
   const c = copy();
-  c.run();
+  await c.run();
   fs.rmSync(c.at('.local', 'deps-4'));
-  let r = c.run({}, ['start', '4'], refuse('deps-4', 'EROFS', false));
+  let r = await c.run({}, ['start', '4'], refuse('deps-4', 'EROFS', false));
   assert.deepEqual([r.out, r.code], [HERE, 0], 'whole parts, and only the marker cannot be written');
   c.write({ '.local/deps-4': '', '.local/parts-before/x': '' });
-  r = c.run({}, ['start', '4'], refuse('parts-busy', 'EROFS', false));
+  r = await c.run({}, ['start', '4'], refuse('parts-busy', 'EROFS', false));
   assert.deepEqual([r.out, r.code], [HERE, 0], 'nor does something left over stop a start');
 });
 
-test("npm's copies of downloads go when they are of no more use, and Microsoft's Work IQ program in the same folder stays", () => {
+test("npm's copies of downloads go when they are of no more use, and Microsoft's Work IQ program in the same folder stays", async () => {
   for (const [NPM, left] of [['works', false], ['code ENOSPC', false], ['code ECONNRESET', true]]) {
     const c = copy();
     c.write({ '.local/npm-cache/_cacache/x': '' });
-    c.run({ NPM });
+    await c.run({ NPM });
     assert.equal(fs.existsSync(c.at('.local', 'npm-cache')), left, NPM);
     c.write({ '.local/npm-cache/_cacache/x': '', '.local/npm-cache/_npx/work-iq': 'program' });
     fs.rmSync(c.at('node_modules'), { recursive: true, force: true });
-    c.run({ NPM });
+    await c.run({ NPM });
     assert.deepEqual([c.read('.local/npm-cache/_npx/work-iq'), fs.existsSync(c.at('.local', 'npm-cache', '_cacache'))], ['program', left], NPM);
   }
 });
 
-test('an update that was cut off, without internet: the parts stay, and the start goes on so that the version before comes back', () => {
+test('an update that was cut off, without internet: the parts stay, and the start goes on so that the version before comes back', async () => {
   const c = copy(OLD, { deps: '3' });
   c.write({ '.local/update/ready.json': '{}' });
-  const r = c.run({ NPM: 'silent' });
+  const r = await c.run({ NPM: 'silent' });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /This computer could not find the internet\.\n +CanUEven goes on with the parts that are here\.\n$/);
   assert.deepEqual([c.read('node_modules/one/index.js'), c.local()], ['old', ['deps-3', 'update']], 'and is not marked as having the new parts');
 
   const none = copy();
   none.write({ '.local/update/ready.json': '{}' });
-  assert.equal(none.run({ NPM: 'silent' }).code, 1, 'without any parts there is nothing to go on with');
+  assert.equal((await none.run({ NPM: 'silent' })).code, 1, 'without any parts there is nothing to go on with');
   const plain = copy(OLD, { deps: '3' });
-  assert.equal(plain.run({ NPM: 'silent' }).code, 1, 'nor without an update that waits: these parts are for another version');
+  assert.equal((await plain.run({ NPM: 'silent' })).code, 1, 'nor without an update that waits: these parts are for another version');
   assert.equal(plain.read('node_modules/one/index.js'), 'old');
 });
 
-test('what npm of an earlier version had set aside goes back to its place, so that this version still runs and can be updated', () => {
+test('what npm of an earlier version had set aside goes back to its place, so that this version still runs and can be updated', async () => {
   const lock = { packages: Object.fromEntries(['one', 'two', '@s/three'].map((n) => [`node_modules/${n}`, { version: '1.0.0' }])) };
   const v = (version) => JSON.stringify({ version });
   const c = copy({
@@ -322,56 +334,56 @@ test('what npm of an earlier version had set aside goes back to its place, so th
     'two/package.json': v('1.0.0'), 'two/index.js': 'good', '.two-AbCd1234/package.json': v('0.9.0'), '@s/.three-AbCd1234/package.json': v('1.0.0'), '.four-AbCd1234/README.md': '',
   }, { deps: '3' });
   c.write({ '.local/update/ready.json': '{}' });
-  assert.equal(c.run({ NPM: 'code ENOTFOUND' }).code, 0);
+  assert.equal((await c.run({ NPM: 'code ENOTFOUND' })).code, 0);
   assert.deepEqual(fs.readdirSync(c.at('node_modules')).sort(), ['.bin', '.package-lock.json', '@s', 'one', 'two']);
   assert.deepEqual([c.read('node_modules/one/index.js'), c.read('node_modules/two/index.js'), fs.readdirSync(c.at('node_modules', '@s'))], ['before', 'good', ['three']]);
 
   // Also when the marker says that all is well: the update that goes on after this step compares the
   // parts before and after, and must not take the repair for damage (it would remove the marker).
   const d = copy({ '.package-lock.json': JSON.stringify(lock), '.one-AbCd1234/package.json': v('1.0.0'), '.one-AbCd1234/index.js': 'before' });
-  assert.deepEqual([d.run().out, d.read('node_modules/one/index.js')], [HERE, 'before']);
+  assert.deepEqual([(await d.run()).out, d.read('node_modules/one/index.js')], [HERE, 'before']);
 });
 
-test('parts made for another kind of computer are fetched again; without internet they are kept', () => {
+test('parts made for another kind of computer are fetched again; without internet they are kept', async () => {
   const made = (cpu, os = [process.platform]) => ({ ...OLD, '.package-lock.json': JSON.stringify({ packages: { 'node_modules/one': {}, 'node_modules/x': { os, cpu } } }) });
   const other = process.arch === 'arm64' ? 'x64' : 'arm64';
   for (const [parts, answer] of [[made([process.arch]), false], [made([other]), true], [made([process.arch], ['!other']), false], [made([process.arch], [`!${process.platform}`]), true], [{ '.package-lock.json': '' }, false]]) {
     assert.equal(forOtherComputer(copy(parts).at('node_modules')), answer);
   }
   const c = copy(made([other]));
-  let r = c.run({ NPM: 'silent' });
+  let r = await c.run({ NPM: 'silent' });
   assert.deepEqual([r.code, c.read('node_modules/one/index.js')], [0, 'old'], r.out);
-  r = c.run();
+  r = await c.run();
   assert.match(r.out, /made for another kind of computer/);
   assert.equal(c.read('node_modules/one/index.js'), 'new');
-  assert.equal(c.run().out, HERE);
+  assert.equal((await c.run()).out, HERE);
 });
 
-test('the window stays with an update of the parts: its program moves over, and is not fetched again', () => {
+test('the window stays with an update of the parts: its program moves over, and is not fetched again', async () => {
   const c = copy({ ...OLD, 'electron/package.json': '{"version":"45.7.0"}', 'electron/path.txt': 'program', 'electron/dist/program': 'the window' }, { deps: '3' });
-  assert.equal(c.run().code, 0);
+  assert.equal((await c.run()).code, 0);
   assert.equal(c.asked(), 'npm install --no-audit --no-fund');
   assert.deepEqual([c.read('node_modules/one/index.js'), c.read('node_modules/electron/dist/program'), c.read('node_modules/electron/path.txt')], ['new', 'the window', 'program']);
   const empty = copy({ ...OLD, 'electron/dist/left': '' }, { deps: '3' });
-  empty.run();
+  await empty.run();
   assert.match(empty.asked(), /--omit=dev$/, 'an empty folder, left by a download that broke off, is not the window');
 });
 
-test('npmInstall in update.mjs answers true or false, and fetches the same parts only once', () => {
+test('npmInstall in update.mjs answers true or false, and fetches the same parts only once', async () => {
   const c = copy(OLD, { deps: '' });
-  const ask = (more, options = '') => {
-    const r = spawnSync(process.execPath, ['-e', `import('./update.mjs').then((m) => console.log('answer', m.npmInstall(process.cwd()${options})))`], { cwd: c.base, env: c.env(more), encoding: 'utf8' });
-    return [r.stdout.match(/answer (\w+)/)?.[1], r.stdout + r.stderr];
+  const ask = async (more, options = '') => {
+    const r = await ends(['-e', `import('./update.mjs').then((m) => console.log('answer', m.npmInstall(process.cwd()${options})))`], { cwd: c.base, env: c.env(more) });
+    return [r.stdout.match(/answer (\w+)/)?.[1], r.out];
   };
-  const [no, said] = ask({ NPM: 'code ENOSPC' });
+  const [no, said] = await ask({ NPM: 'code ENOSPC' });
   assert.deepEqual([no, said, c.read('node_modules/one/index.js')], ['false', '  App parts:   The disk is full. This needs about 1 GB of free space.\nanswer false\n', 'old'], 'the caller says how it goes on');
-  assert.deepEqual([ask()[0], c.npm(), c.read('node_modules/one/index.js')], ['true', 2, 'new']);
-  assert.deepEqual([ask()[0], c.npm()], ['true', 2], 'an update that is carried on after it broke off');
-  assert.deepEqual([ask({}, ', { withWindow: true }')[0], c.npm(), c.asked()], ['true', 3, 'npm install --no-audit --no-fund']);
-  assert.doesNotMatch(ask({ NPM: 'silent' }, ', { withWindow: false }')[1], /Warning/, 'no warning from Node.js');
+  assert.deepEqual([(await ask())[0], c.npm(), c.read('node_modules/one/index.js')], ['true', 2, 'new']);
+  assert.deepEqual([(await ask())[0], c.npm()], ['true', 2], 'an update that is carried on after it broke off');
+  assert.deepEqual([(await ask({}, ', { withWindow: true }'))[0], c.npm(), c.asked()], ['true', 3, 'npm install --no-audit --no-fund']);
+  assert.doesNotMatch((await ask({ NPM: 'silent' }, ', { withWindow: false }'))[1], /Warning/, 'no warning from Node.js');
 });
 
-test('an update uses again the parts that are here; without a list of them, or with a part that is damaged, npm fetches those', () => {
+test('an update uses again the parts that are here; without a list of them, or with a part that is damaged, npm fetches those', async () => {
   const PARTS = { 'kept/package.json': '{"version":"1.0.0"}', 'kept/index.js': 'kept', 'hurt/package.json': '{"version":"1.0.0"}', 'hurt/index.js': 'was longer' };
   for (const listed of [true, false]) {
     const c = copy(PARTS, { deps: '' });
@@ -381,7 +393,7 @@ test('an update uses again the parts that are here; without a list of them, or w
       sums: Object.fromEntries(Object.entries(PARTS).map(([f, t]) => [f, crypto.createHash('sha1').update(f === 'hurt/index.js' ? 'was longer!' : t).digest('base64')])),
     }) });
     const before = fs.statSync(c.at('node_modules', 'kept', 'index.js')).ino;
-    const r = c.run({}, ['fetch', c.base]);
+    const r = await c.run({}, ['fetch', c.base]);
     assert.equal(r.code, 0, r.out);
     assert.equal(c.npm(), 1);
     assert.equal(c.read('node_modules/kept/index.js'), listed ? 'kept' : null, 'a whole part is there for npm to keep (this stand-in adds its own and removes nothing)');
@@ -390,22 +402,23 @@ test('an update uses again the parts that are here; without a list of them, or w
   }
 });
 
-test('without internet, what is here is tried once, not a second time from an empty folder', () => {
+test('without internet, what is here is tried once, not a second time from an empty folder', async () => {
   const c = copy({ 'kept/package.json': '{}' }, { deps: '' });
   const stamp = crypto.createHash('sha256').update(c.read('node_modules/.package-lock.json')).digest('hex');
   c.write({ '.local/parts.json': JSON.stringify({ lock: stamp, first: 0, files: { 'kept/package.json': 2 }, sums: { 'kept/package.json': crypto.createHash('sha1').update('{}').digest('base64') } }) });
-  assert.equal(c.run({ NPM: 'code ENOTFOUND' }, ['fetch', c.base]).code, 1);
+  assert.equal((await c.run({ NPM: 'code ENOTFOUND' }, ['fetch', c.base])).code, 1);
   assert.equal(c.npm(), 1);
-  assert.equal(c.run({ NPM: 'code ESOMETHING' }, ['fetch', c.base]).code, 1);
+  assert.equal((await c.run({ NPM: 'code ESOMETHING' }, ['fetch', c.base])).code, 1);
   assert.equal(c.npm(), 3, 'another failure may come from what was used again');
 });
 
-test('what an old download of Node.js left behind goes; one that may still run stays', () => {
+test('what an old download of Node.js left behind goes; one that may still run stays', async () => {
   const c = copy(OLD);
   c.write({ '.local/node-new-1/node.zip': '', '.local/node-new-2/node.zip': '', '.local/node/npm.cmd': '' });
   const long = new Date(Date.now() - 2 * 3600e3);
   for (const name of ['node-new-1', 'node']) fs.utimesSync(c.at('.local', name), long, long);
-  c.run();
+  fs.utimesSync(c.at('.local', 'node-new-2'), new Date(), new Date());     // now by the clock of this check: the disk may have another
+  await c.run();
   assert.deepEqual(c.local(), ['deps-4', 'node', 'node-new-2']);
 });
 
