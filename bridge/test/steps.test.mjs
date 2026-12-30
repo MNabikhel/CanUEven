@@ -536,8 +536,10 @@ test('a question about a step goes to the model with that step, and nothing of i
 test('what is asked after the first step is answered beside the rest of the steps, which still arrive', HELD, async (t) => {
   t.after(() => Object.assign(lm, { wait: null, other: '' }));
   const about = { kind: 'steps', title: 'Tyre', need: [], steps: ['Park.'], at: 1, since: await mark() }, later = held(t, 2);
-  // While the model holds the steps, or it never comes; and at once: the best of five tries counts, a busy computer can be slow for one
-  const beside = async (text, on) => { for (let n = 1; ; n++) { const from = performance.now(), got = await ask(text, on, 'onephone1'); if (performance.now() - from < 3000) return got.tool?.answer ?? got.reply; assert.ok(n < 5, 'it is held back each time'); } };
+  // While the model holds the steps, or it never comes; and at once, measured by how long this computer takes for a question when nothing is being written
+  const timed = async (text, on) => { const from = performance.now(), got = await ask(text, on, 'onephone1'); return [got.tool?.answer ?? got.reply, performance.now() - from]; };
+  Object.assign(lm, { wait: null, other: 'Santiago.' }); const [, usual] = await timed('What is the capital of Chile?', null);
+  const beside = async (text, on) => { const [said, took] = await timed(text, on); assert.ok(took < 4000 + 5 * usual, `held back: ${took} ms, and ${usual} ms without steps`); return said; };
   Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Turn.\n', '4. Lower.\n', '5. Drive.\n'], wait: later.wait, other: 'Lima.' });
   const { tool } = await ask('Walk me through changing a tyre', null, 'onephone1');
   assert.equal(await beside('What is the capital of Peru?', about), 'Lima.', 'with the steps on the display');
