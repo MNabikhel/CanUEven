@@ -477,19 +477,19 @@ const fake = http.createServer((req, res) => {
 fake.keepAliveTimeout = 120000;                                             // as a real one: after Node's own 5 s, a bridge that a busy computer held up would ask on a connection just closed
 const until = async (what, ms = 60000) => { for (const end = Date.now() + ms; ;) { const got = await what(); if (got) return got; assert.ok(Date.now() < end, 'it did not come to that'); await new Promise((r) => setTimeout(r, 20)); } };
 const HELD = { timeout: 120000 };                                            // for a check that holds the model: what waits for the model there would wait for ever
-/** The bridge, with this folder for its data; its `said` is all it prints. */
-function start(folder, at, env = {}) {
-  const child = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
-    DATA_DIR: folder, SETTINGS_FILE: path.join(folder, 'settings.env'), PORT: String(at), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x', ...env }) });
-  child.said = ''; for (const out of [child.stdout, child.stderr]) out.on('data', (d) => { child.said += d; });
+/** The bridge, with this folder for its data; its `said` is all it prints, and `port` is where it answers. */
+async function start(folder, env = {}) {
+  const port = await freePort(), child = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
+    DATA_DIR: folder, SETTINGS_FILE: path.join(folder, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x', ...env }) });
+  child.port = port; child.said = ''; for (const out of [child.stdout, child.stderr]) out.on('data', (d) => { child.said += d; });
   return child;
 }
 // not kept open: the checks above take longer than the bridge keeps a quiet connection, and the first question would go into a closed one
-const up = (child, at) => until(() => { assert.equal(child.exitCode, null, `the bridge did not start:\n${child.said}`); return fetch(`http://127.0.0.1:${at}/k/${KEY}/health`, { headers: { Connection: 'close' } }).then((r) => r.ok, () => false); });
+const up = (child) => until(() => { assert.equal(child.exitCode, null, `the bridge did not start:\n${child.said}`); return fetch(`http://127.0.0.1:${child.port}/k/${KEY}/health`, { headers: { Connection: 'close' } }).then((r) => r.ok, () => false); });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', r));
 before(async () => {
-  await listen(fake); port = await freePort();
-  bridge = start(dir, port); await up(bridge, port);
+  await listen(fake);
+  bridge = await start(dir); port = bridge.port; await up(bridge);
 });
 after(async () => {
   await stopped(bridge);
@@ -663,13 +663,13 @@ test('a new conversation leaves the steps that are being written; "forget everyt
 });
 
 test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their way or an offer on the display', HELD, async (t) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), its = await freePort(), own = start(folder, its, { FORGET_AFTER_MIN: '0' });
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), own = await start(folder, { FORGET_AFTER_MIN: '0' }), its = own.port;
   const at = (route) => `http://127.0.0.1:${its}/k/${KEY}/${route}`, headers = { 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{"about":null}').toString('base64') };
   const post = async (route, body) => (await fetch(at(route), { method: 'POST', headers, body: JSON.stringify(body) })).json();
   // the clock has gone on since the last answer: the bridge forgets then, at the latest when it is asked the next thing
   const over = () => { const from = Date.now(); return until(() => Date.now() > from + 1); };
   try {
-    await up(own, its);
+    await up(own);
     const later = held(t, 2); Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Lower.\n'], wait: later.wait });
     const { tool } = await post('ask-text', { text: 'Walk me through changing a tyre' }); assert.ok(tool.id);
     await post('ask-text', { text: 'Set a timer for five minutes' });
