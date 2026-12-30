@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
-import { CHECK_QUESTION, commandFor, FIRST, holdsToday, kindOf, signInLine, WHY, whyNotStarted, workIqSetup } from '../workiq-setup.mjs';
+import { CHECK_QUESTION, commandFor, FIRST, holdsToday, kindOf, markFor, signInLine, WHY, whyNotStarted, workIqSetup } from '../workiq-setup.mjs';
 import { WORK_IQ_PROGRAM } from '../workiq.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), fake = path.join(here, 'fixtures', 'fake-workiq.mjs'), KEY = 'workiq-setup-test-key-000001';
@@ -177,8 +177,9 @@ test('a command of the owner\'s own is left to the owner', async () => {
 });
 
 test('Windows: the sign-in gets a window that can be seen, also from a folder with a space, and stays open after a failure', () => {
-  assert.equal(signInLine(commandFor(WORK_IQ_PROGRAM, ['auth', 'login'])), 'start "Microsoft sign-in" /wait cmd /s /c "call npx -y @microsoft/workiq auth login || (pause & exit 1)"');
-  assert.match(signInLine(['C:\\Users\\Jane Doe\\workiq.exe', 'auth', 'login']), /call "C:\\Users\\Jane Doe\\workiq\.exe" auth login \|\|/);
+  assert.equal(signInLine(commandFor(WORK_IQ_PROGRAM, ['auth', 'login']), 'C:\\Temp\\m'), 'start "Microsoft sign-in" /wait cmd /s /c "call npx -y @microsoft/workiq auth login && echo ok>C:\\Temp\\m || (pause & exit 1)"');
+  assert.match(signInLine(['C:\\Users\\Jane Doe\\workiq.exe', 'auth', 'login'], 'C:\\Users\\Jane Doe\\m'), /call "C:\\Users\\Jane Doe\\workiq\.exe" auth login && echo ok>"C:\\Users\\Jane Doe\\m" \|\|/);
+  assert.equal(path.dirname(markFor(tmp)), tmp); assert.notEqual(markFor(tmp), markFor(tmp)); assert.match(markFor('C:\\Users\\A&B\\Temp'), /^canueven-signed-in-\w+$/, 'no name the window would read as an order');
   const started = [], child = { pid: 0, once() {}, kill() {} };
   const s = workIqSetup({ command: () => WORK_IQ_PROGRAM, platform: 'win32', start: (line, options) => { started.push([line, { ...options, env: { ...options.env } }]); return child; }, make: () => ({ tools: async () => [{ name: 'accept_eula' }], call: async () => ({ text: '', failed: false }), stop() {} }) });
   assert.equal(s.view().windows, true);
@@ -190,10 +191,29 @@ test('Windows: the sign-in gets a window that can be seen, also from a folder wi
   });
 });
 
+test('Windows: how the window ended is no sign of a sign-in: only the mark that a good one writes counts, and it is taken away', async () => {
+  for (const good of [false, true]) for (const code of [0, 1, 0xC000013A, null]) {      // closed with its X or by Ctrl+C: 0xC000013A
+    let mark; const start = (line) => { mark = line.match(/echo ok>"?(.+?)"? \|\|/)[1]; if (good) fs.writeFileSync(mark, 'ok'); return { pid: 0, kill() {}, once(what, f) { if (what === 'exit') setTimeout(() => f(code)); } }; };
+    const s = workIqSetup({ command: () => WORK_IQ_PROGRAM, platform: 'win32', start, make: () => ({ tools: async () => [{ name: 'accept_eula' }], call: async () => ({ text: '', failed: false }), stop() {} }) });
+    for (const what of ['terms', 'signin']) { s.go(what); await s.done(); }
+    assert.deepEqual([s.view().step, s.view().why], good ? ['check', ''] : ['signin', WHY.window], `${good} ${code}`); assert.ok(!fs.existsSync(mark));
+  }
+});
+
+test('Windows: a sign-in through a .cmd file, as npx is one: a good one counts, a failed one does not', { skip: process.platform !== 'win32' && 'the command shell is there on Windows only' }, async () => {
+  const npx = path.join(tmp, 'like npx.cmd'); fs.writeFileSync(npx, `@ECHO OFF\r\nSETLOCAL\r\n"%STANDIN_NODE%" "%STANDIN%" %*\r\n`);
+  for (const login of ['ok', 'fail']) {
+    const b = await bridge({ login, WORK_IQ_CMD: `"${npx}" mcp`, STANDIN_NODE: process.execPath, STANDIN: fake }); await b.does('terms'); await b.press('signin');
+    const { pid, window } = await loginOf(b);
+    if (login === 'fail') { assert.ok(await gone(pid)); await sleep(1500); assert.equal((await b.ask('GET', 'workiq')).json.doing, 'signin'); process.kill(window); }
+    assert.deepEqual(((v) => [v.step, v.why])(await b.settled()), login === 'ok' ? ['check', ''] : ['signin', WHY.window], login);
+  }
+});
+
 test('Windows: signed in, and the program does not see it when CanUEven starts it: that is said, not "sign in" once more', async () => {
   let ends; const child = { pid: 0, once(what, f) { if (what === 'exit') ends = f; }, kill() {} };
   const program = { tools: async () => [{ name: 'accept_eula' }, { name: 'ask' }], stop() {}, call: async (name) => (name === 'ask' ? { failed: true, text: "Please re-authenticate by running 'workiq ask' interactively." } : { failed: false, text: '' }) };
-  const s = workIqSetup({ command: () => WORK_IQ_PROGRAM, platform: 'win32', start: () => { setTimeout(() => ends(0)); return child; }, make: () => program });
+  const s = workIqSetup({ command: () => WORK_IQ_PROGRAM, platform: 'win32', start: (line) => { fs.writeFileSync(line.match(/echo ok>"?(.+?)"? \|\|/)[1], 'ok'); setTimeout(() => ends(0)); return child; }, make: () => program });
   for (const what of ['terms', 'signin', 'check']) { s.go(what); await s.done(); }
   assert.equal(s.view().why, WHY.unseen);
   // it worked once, and later the sign-in ran out: then it is a sign-in that is missing
