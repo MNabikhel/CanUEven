@@ -5,7 +5,7 @@
 // only be courtesies, or tell something. As soon as one of them asks or wants something, the sentence is not
 // for here: "never mind the price, which one is better?" goes to the model whole.
 import { loosen } from './words.mjs';
-import { alike, correction, summarizesOwn, FORGETS_ASKED } from '../answers.mjs';
+import { alike, correction, summarizesOwn } from '../answers.mjs';
 import { isChinese } from '../lib.mjs';
 import { zhNumber } from '../features/said.mjs';
 
@@ -123,11 +123,23 @@ function away(said, now) {
   const list = /^(?:list|清单|列表)$/.test(what ?? '') || (!what && kind === 'list');
   return { sure: true, leave: true, reply: said.zh ? (list ? '好的，清单还在。' : '好的。') : list ? 'OK. The list is still there.' : 'OK.' };
 }
+/** "Forget what I asked", also "no, sorry, forget what I said" and "算了，忘掉刚才的问题", is an order to forget and no "never mind": the
+ *  conversation goes (features/touch.mjs). "What I just said" is not here: right after a note was kept, that note is meant (features/kept.mjs). */
+const FORGETS = en("(?:forget|delete|erase|clear|wipe) (?:what i(?: have|'ve)?(?: said|(?: just)? (?:asked|told you))|(?:that )?i(?: just)? (?:said|asked) (?:that|it)|(?:all )?(?:of )?my (?:last )?questions?|the last question)");
+const FORGETS_ZH = /^(?:(?:忘掉|[删刪]掉|[删刪]除|清除)(?:我)?(?:的)?(?:[刚剛]才|[刚剛]{2})?(?:的)?(?:所有|全部)?(?:的)?[问問][题題]|(?:忘掉|忘[记記]|忘了)(?:我)?(?:[刚剛]才|[刚剛]{2})(?:[问問]的(?:[问問][题題]|[话話])?|的[问問][题題]))$/u;
+export function forgetsAsked(text) {
+  let found = false;
+  for (const p of parts(loosen(text).text)) {                             // without "actually," and the like in front
+    if (HAN.test(p.s) ? FORGETS_ZH.test(p.s) : FORGETS.test(p.s) || FORGETS.test(p.whole)) found = true;
+    else if (!small(p) && !sortOf(p, LEAVE_EN, LEAVE_ZH)) return false;      // "forget what I said, I meant Paris"
+  }
+  return found;
+}
 export function means(said, now) {
   const shut = away(said, now);
   if (shut) return shut;
   // "forget what I said" is done by features/touch.mjs: "OK." alone would leave it with the model
-  if (FORGETS_ASKED.test(said.raw.trim().replace(/[’‘]/g, "'").replace(/[\s.!?,]+$/u, ''))) return null;
+  if (forgetsAsked(said.raw)) return null;
   // "remove it from my computer" is not about the display
   if (/\bfrom (?:my|the|this) (?:computer|pc|mac|laptop|phone)\b/i.test(said.raw)) return null;
   // with nothing there "I changed my mind" is told to the model

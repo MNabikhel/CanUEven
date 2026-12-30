@@ -8,7 +8,7 @@ import { heardWords } from './interpreter.mjs';
 import { GROUPS, SAYINGS } from '../glasses/sayings.js';
 import { askedBefore, pictureHeld } from './photo.mjs';
 import { inTaiwan } from './taiwan.mjs';
-import { FORGETS_ASKED, ZH_FORGETS_ASKED } from '../answers.mjs';
+import { forgetsAsked } from '../talk/answers.mjs';
 
 // ---- what was asked for ---------------------------------------------------------------
 const POLITE = /^(?:(?:hey|ok|okay|please|now|so|can you|could you|would you|i want you to|i'd like you to)[\s,]+)*/i;
@@ -24,7 +24,6 @@ const EN = [
   ['hold', new RegExp(`^(?:(?:is|are) (?:this|our|my) ${MINE} (?:really )?private|does (?:anything|any of this|this|my ${MINE}) (?:ever )?leave (?:this|the|my) computer|where does my ${MINE} go|who (?:gets|sees|hears|reads) my ${MINE}|(?:are you sending|do you send) (?:this|(?:any of )?my ${MINE}|what i (?:say|ask)) to (?:open ?ai|chat ?gpt|anthropic|claude|google|microsoft|the (?:cloud|internet)|any(?:one|body)|some(?:one|body))(?: else)?)$`, 'i')],
   ['forget', new RegExp(`^(?:${DROP} (?:everything|it all|all of it|all of this|everything (?:(?:that )?you (?:know|have|hold|keep|kept|saved|stored|remember) )?(?:about|on|of|from) me|(?:everything|all) (?:i|we)(?: have|'ve)?(?: just)? (?:said|asked|talked about)|(?:everything|all)(?: that)? i(?: have|'ve)? told you|(?:all )?(?:of )?my data|your memory)|forget all)(?: now)?$`, 'i')],
   ['new', new RegExp(`^(?:(?:${DROP}|end|reset) (?:${TALK}|what we(?: have|'ve)?(?: just)? (?:said|talked about))|(?:(?:start|begin)(?: a)? )?(?:new|fresh) (?:conversation|chat|topic)|start (?:over|again from the beginning)|change (?:the )?(?:topic|subject))$`, 'i')],
-  ['new', FORGETS_ASKED],
   ['model', /^(?:which|what) (?:ai |language )?model (?:is this|are you|do you use|are you using|is (?:this|it) using|am i (?:using|talking to))$/i],
   ['leave', new RegExp(`^how (?:do|can) i (?:leave|close|quit|exit|stop|get out of) ${APP}$`, 'i')],
 ];
@@ -50,17 +49,16 @@ const ZH = [
   ['help', /^(?:帮助|帮帮我|打开帮助|显示帮助|你(?:还)?(?:能|会|可以)(?:帮我)?(?:做|干)?(?:什么|些什么|哪些事)|你(?:还)?有(?:什么|哪些)功能|我(?:还)?(?:能|可以)问(?:你)?(?:什么|些什么)|我(?:还)?(?:能|可以)对你说(?:什么|些什么))$/u],
   ['guide', /^(?:再)?(?:看|看看|显示|打开)?(?:一下|一遍)?(?:新手)?(?:教程|入门|第一步)$/u],
   ['hold', /^(?:你(?:都)?(?:保存|存|记住|记录|留)了?(?:我的?)?(?:什么|些什么|哪些东西)|你(?:知道|了解)我(?:的)?什么|你(?:在|会|有没有|没有)(?:录音|听|听我说话)|麦克风(?:现在)?(?:是)?开着的?|我的问题(?:会)?(?:发|送|传)到哪里?|谁能(?:看到|听到)(?:我的问题|我说的话))$/u],
-  ['hold', /^(?:我(?:说的话|的(?:问题|数据|声音|对话))会(?:不会)?(?:被)?(?:传|发|送)(?:出去|到网上|到外面|给别人)|(?:有)?(?:内容|东西|数据)会(?:不会)?离开(?:这台|我的)?电脑|我的(?:问题|数据|声音|对话)(?:是)?(?:私密|保密)的?)$/u],
+  ['hold', /^(?:我(?:说的话|的(?:问题|数据|资料|声音|对话))会(?:不会)?(?:被)?(?:传|发|送)(?:出去|到网上|到外面|给别人)|(?:有)?(?:内容|东西|数据)会(?:不会)?离开(?:这台|我的)?电脑|我的(?:问题|数据|资料|声音|对话)(?:是)?(?:私密|保密)的?)$/u],
   ['forget', new RegExp(`^(?:${ZH_DROP}${ZH_ALL}|把?${ZH_ALL}(?:都|全)?${ZH_DROP})$`, 'u')],
   ['forget', new RegExp(`^${ZH_DROP}我(?:告诉|跟)(?:过)?你(?:说)?(?:过)?的?(?:一切|所有|全部)(?:的)?(?:东西|内容|事情?|话)?$`, 'u')],
   ['new', new RegExp(`^(?:(?:${ZH_DROP}|结束|重置)(?:这个|这次|刚才的|我们的|所有)?${ZH_TALK}|(?:忘掉|忘记|忘了)(?:我)?刚才说的(?:话)?|(?:开始|来)?(?:一?个)?新的?(?:对话|聊天|话[题題])|[换換]个话[题題]|重新开始)$`, 'u')],
-  ['new', ZH_FORGETS_ASKED],
   ['model', /^(?:你(?:用的)?是(?:什么|哪个)模型|这是(?:什么|哪个)模型|你(?:在)?用(?:的)?(?:什么|哪个)模型)$/u],
   ['leave', /^怎么(?:退出|关掉|关闭)(?:这个应用|应用)?$/u],
 ];
 const ZH_FIRST = [['help', /^(?:(?:这个|这|眼镜)?(?:要)?怎么(?:用|使用)|使用说明|我(?:还)?(?:能|可以|该|应该)说(?:些)?什么)$/u], ['hold', /^(?:谁能(?:看到|听到)(?:这个)?|这(?:个)?(?:是)?(?:私密|保密)的)$/u]];
 // Traditional characters in the words above, so that one spelling of each pattern is enough
-const PLAIN = Object.fromEntries('嗎吗 剛刚 幫帮 請请 煩烦 給给 顯显 開开 還还 會会 個个 麼么 問问 說说 話话 記记 錄录 刪删 關关 這这 誰谁 聽听 對对 談谈 結结 傳传 發发 鏡镜 東东 們们 裡里 裏里 麥麦 風风 應应 該该 數数 據据 條条'.split(' ').map((p) => [...p]));
+const PLAIN = Object.fromEntries('嗎吗 剛刚 幫帮 請请 煩烦 給给 顯显 開开 還还 會会 個个 麼么 問问 說说 話话 記记 錄录 刪删 關关 這这 誰谁 聽听 對对 談谈 結结 傳传 發发 鏡镜 東东 們们 裡里 裏里 麥麦 風风 應应 該该 數数 據据 條条 題题 離离 電电 腦脑 臺台 網网 聲声 資资'.split(' ').map((p) => [...p]));
 const first = (list, s) => { const found = list.find(([, is]) => is.test(s)); return found ? { do: found[0] } : null; };
 const plain = (s) => [...s].map((ch) => PLAIN[ch] ?? ch).join('');
 
@@ -71,6 +69,7 @@ const plain = (s) => [...s].map((ch) => PLAIN[ch] ?? ch).join('');
 export function touchRequest(text, talking = false, spoken = false, picture = false) {
   const whole = String(text ?? '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/[\s.!?,。！？，…]+$/u, '');
   if (!whole || whole.length > 80) return null;
+  if (forgetsAsked(whole)) return { do: 'new' };
   const early = (list, s) => { const found = first(list, s); return picture && found?.do === 'leave' ? found : talking || (picture && found?.do === 'help' && USE_IT.test(s)) ? null : found; };
   // "forget everything, please. Good night": manners around the order must not send it to a model instead
   const bare = whole.replace(COURTESY, '').replace(COURTESY_END, '').trim();

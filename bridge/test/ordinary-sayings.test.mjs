@@ -144,20 +144,21 @@ test('"throw the shopping list away" asks before it deletes the list, and "throw
 
 test('"forget what I said" forgets it: the next question goes to the model without the one before', async () => {
   const next = 'and how old was he then', sent = () => JSON.stringify(g.sent.at(-1).raw);
-  for (const say of ['forget what I said', 'forget what I just asked', 'please forget my last question', 'delete my questions', 'forget I asked that', '忘掉刚才的问题', '删除我的问题']) {
+  for (const say of ['forget what I said', 'forget what I just asked', 'please forget my last question', 'delete my questions', 'forget I asked that', '忘掉刚才的问题', '删除我的问题',
+    'no, forget what I said', 'Sorry, forget what I said.', 'you can forget what I said', 'oh, forget what I said', 'actually, forget what I said', 'just forget what I said', 'oh no, forget what I asked', 'forget what I said, never mind', '算了，忘掉刚才的问题', '忘掉剛才的問題', '刪除我的問題']) {
     const { reply } = await said('who wrote Hamlet?', say); assert.match(reply, /^(?:Earlier questions are forgotten|之前的问题都忘掉了)/, say);
     await g.say(next); assert.match(sent(), /how old was he/); assert.doesNotMatch(sent(), /Hamlet/, say);
   }
   await said('set a pasta timer for nine minutes', 'forget what I said'); assert.deepEqual(names(), ['pasta']);
   // these are no order to forget the conversation, and it goes on
-  for (const say of ['never mind', 'forget it', 'forget that', '没事，忘掉吧', 'forget what I said about Priya', "don't forget what I said", 'I forgot what I asked']) {
+  for (const say of ['never mind', 'forget it', 'forget that', '没事，忘掉吧', 'forget what I said about Priya', "don't forget what I said", 'I forgot what I asked', 'no, forget it', 'sorry, forget what I said about Priya', "oh no, don't forget what I said", 'no, I forgot what I asked', '算了，忘掉吧']) {
     assert.doesNotMatch((await said('who wrote Hamlet?', say)).reply, /are forgotten|忘掉了/, say);
     await g.say(next); assert.match(sent(), /Hamlet/, say);
   }
 });
 
 test('a clear question about privacy gets the written answer, also in the middle of a conversation', async () => {
-  for (const say of ['is this conversation private', 'is my data private?', 'does anything leave this computer?', 'where does my voice go?', 'are you sending this to OpenAI?', 'who gets my questions?', '我说的话会传出去吗？']) {
+  for (const say of ['is this conversation private', 'is my data private?', 'does anything leave this computer?', 'where does my voice go?', 'are you sending this to OpenAI?', 'who gets my questions?', '我说的话会传出去吗？', '我的資料會傳到網上嗎？', '有東西會離開這台電腦嗎？']) {
     const { reply, tool } = await said('who wrote Hamlet?', say);
     assert.equal(tool?.do, 'hold', say); assert.match(reply, /Questions go only to the model on your computer|问题只交给你电脑上的模型/, say);
   }

@@ -90,10 +90,6 @@ export const nothingText = (how, question) => NOTHING[isChinese(question) ? 'zh'
 const POLITE = /^(?:(?:please|ok|okay|hey|can you|could you|would you)[\s,]+)+/i;
 const tidy = (s) => String(s ?? '').replace(/’/g, "'").trim().replace(/[\s.!?,。！？，、]+$/u, '').replace(/\s+/g, ' ');
 const IT = "(?:it|that's|that|this|the answer|that answer|your answer)";
-/** "Forget what I asked" is an order to forget, and no "never mind": the conversation goes (features/touch.mjs).
- *  "What I just said" is not here: right after a note was kept, that note is meant (features/kept.mjs). */
-export const FORGETS_ASKED = /^(?:(?:please|ok|okay|hey|can you|could you|would you)[\s,]+)*(?:forget|delete|erase|clear|wipe) (?:what i(?: have|'ve)?(?: said|(?: just)? (?:asked|told you))|(?:that )?i(?: just)? (?:said|asked) (?:that|it)|(?:all )?(?:of )?my (?:last )?questions?|the last question)(?:,? (?:please|thanks|thank you))?$/i;
-export const ZH_FORGETS_ASKED = /^(?:请|麻烦你?|帮我)?(?:(?:忘掉|删掉|删除|清除)(?:我)?(?:的)?(?:刚才|刚刚)?(?:的)?(?:所有|全部)?(?:的)?问题|(?:忘掉|忘记|忘了)(?:我)?(?:刚才|刚刚)(?:问的(?:问题|话)?|的问题))$/u;
 const SAID = [
   ['shorter', new RegExp(`^(?:(?:(?:make|say|keep) ${IT} )?(?:a (?:bit|little) |much )?(?:shorter|short|more briefly|briefer)|(?:say|put) ${IT} in (?:one sentence|a few words|fewer words)|shorten ${IT}|too long|(?:the )?short version)$`, 'i')],
   ['simply', new RegExp(`^(?:(?:explain|say|put) (?:${IT} )?(?:(?:more |a bit more )?simply|(?:in )?(?:a )?simpler(?: words| terms| way)?|in (?:simple|plain|easy) (?:words|terms|english|language))|(?:make ${IT} )?simpler|simplify(?: ${IT})?|explain ${IT} (?:to me )?like i(?:'?m| am) (?:five|5|ten|10|a child))$`, 'i')],
