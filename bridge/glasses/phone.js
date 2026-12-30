@@ -165,6 +165,8 @@ export function buttonsFor({ where = '', tool = false, asking = false, types = f
   if (busy || hears) return box ? 'type talk' : 'talk more';               // whatever else is there: the way to stop or to send
   return [box ? 'type' : 'talk', ...(mic || picture ? ['more'] : [])].join(' ');
 }
+/** Does the display say to type in the box? (a draft without a microphone, hintTyped in desk.js) Then the box is there. */
+export const namesTheBox = (display) => /type "shorter" in the box|就在框[里裡](?:输|輸)入/.test(display.replace(/\s+/g, ' '));
 /** Does the display say this already? Then it is not said once more above the buttons. still: it shows what it showed
  *  before the question, so nothing there says yet that an answer is on its way. */
 const DISPLAY_SAYS = /^(?:Starting\.\.\.|Ready\.|Answered\.|Listening\.|Sending your question|Asking the model|Stopped\.$|New conversation\.|Closed\.|Recording stopped\. Tap|I didn't hear anything)/;
@@ -197,7 +199,7 @@ function start() {
     if (!open) asking = false;
     // the display can be marked busy and get the question in one go: what it showed before is what was seen last
     if (!busy) { before = null; last = lens.textContent; } else before ??= last;
-    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', stops: $('t-tap').dataset.says === 'Stop', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
+    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo' || namesTheBox(lens.textContent), stops: $('t-tap').dataset.says === 'Stop', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
     const was = page.dataset.view, view = tool ? 'tool' : !$('answer-row').hidden ? 'answer' : (busy || hears) && was !== 'rest' ? 'wait' : 'rest';
     const at = document.activeElement;
     low.dataset.show = show; low.dataset.now = busy ? 'busy' : hears ? 'hears' : 'rest';
