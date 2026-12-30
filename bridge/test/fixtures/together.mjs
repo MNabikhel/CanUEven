@@ -44,6 +44,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
     res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`);
     res.end('data: [DONE]\n\n');
   });
+  model.keepAliveTimeout = 120000;                       // as in watch.mjs: after Node's own 5 s, a bridge that a busy computer held up would ask on a connection just closed
   await new Promise((r) => model.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${model.address().port}`, port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-together-'));

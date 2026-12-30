@@ -309,6 +309,7 @@ before(async () => {
     if (body.stream_options?.include_usage) event({ choices: [], usage: { prompt_tokens: 5000, completion_tokens: 4000 } });
     res.end('data: [DONE]\n\n');
   });
+  server.keepAliveTimeout = 120000;                                        // after Node's own 5 s, a bridge that a busy computer held up would ask on a connection just closed
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${server.address().port}`;
   port = await freePort();
@@ -656,7 +657,7 @@ async function twoModels(settings) {
       if (!/chat.completions/.test(req.url)) { res.statusCode = 404; res.end('{}'); return; }
       sent.push(body); res.end(JSON.stringify({ model: id, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: (it.says ?? says)(body) } }] }));
     }), it = { sent, says: null };
-    await new Promise((r) => server.listen(0, '127.0.0.1', r)); kids.push(() => server.close());
+    server.keepAliveTimeout = 120000; await new Promise((r) => server.listen(0, '127.0.0.1', r)); kids.push(() => { server.closeAllConnections(); server.close(); });
     return Object.assign(it, { url: `http://127.0.0.1:${server.address().port}/v1` });
   };
   const says = (body) => (/one complete HTML file/.test(body) ? `<!doctype html><html><head><title>Page ${body.length}</title></head><body><p>hi</p><script>let a = 1;</script></body></html>` : reply());
