@@ -85,7 +85,13 @@ async function wanted(text, ctx, sure) {
     return got && !got.leave ? doer(got, ctx) : null;
   };
   if (sure && !BUSY.includes(there.about?.kind)) { const hears = (part) => ctx.features.find((f) => f.name === 'hears')?.match(part, { ...ctx, text: part });
-    const two = await orderAndQuestion(text, order, hears); if (two) return { two }; }
+    // two orders beside the question are done as they are when they are said without it (assistant.mjs, several)
+    const both = async (part) => {
+      const its = { ...ctx, text: part }, feature = ctx.features.find((f) => f.name === 'assistant' && !f.last && f.onDisplay);
+      const asked = feature && !await wanted(part, its, true) && await feature.match(part, its);
+      return asked?.steps ? { feature, asked, ctx: its } : null;
+    };
+    const two = await orderAndQuestion(text, order, hears, both); if (two) return { two }; }
   // "the stew could do with another quarter of an hour": the stew's timer, when one runs
   const longer = another(text, there.timers);
   if (longer) {                                        // the amount and the timer are said back, so that a wrong one is seen

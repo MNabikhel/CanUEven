@@ -29,3 +29,27 @@ test('... and what is meant for the timer still stops it, above all one that rin
     await g.say(stop); assert.deepEqual(names(), [], stop);
   }
 });
+
+/** What the sentence did, as "timer pasta" and "list milk", and whether the question went to the model. */
+const did = (r) => [r.tool, ...(r.tool?.also ?? []), ...(r.also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did').flatMap((t) => (t.kind === 'list' ? t.items.map((i) => `list ${i}`) : [`${t.kind} ${t.label || t.seconds}`]));
+test('two orders and a question in one sentence: both orders are done, and the question is answered', async () => {
+  const PERU = "what's the capital of Peru";
+  for (const [orders, want] of [['set a ten minute timer and remind me in three hours to take my pills', ['timer 600', 'timer take my pills']], ['set a ten minute timer and add milk to my shopping list', ['timer 600', 'list milk']],
+    ['set a ten minute timer, remind me in three hours to call Anna', ['timer 600', 'timer call Anna']], ['remind me in three hours to call Anna and set a ten minute timer', ['timer call Anna', 'timer 600']], ['set a pasta timer for ten minutes and a rice timer for twenty minutes', null]]) {
+    for (const text of [`${orders} and ${PERU}`, `${orders}. What's the capital of Peru?`]) {
+      const r = await said(text); if (want) assert.deepEqual(did(r), want, text); else assert.equal(r.also[0].tool.timers.length, 2, text);
+      assert.match(`${r.reply}${r.under ?? ''}`, /An ordinary answer/, text);
+      const asked = JSON.parse(g.sent.at(-1).raw).messages.at(-1).content; assert.match(asked, /capital of Peru/i, text);
+    }
+  }
+  const zh = await said('定一个十分钟的计时器，三小时后提醒我吃药，还有秘鲁的首都是哪里'); assert.deepEqual(did(zh), ['timer 600', 'timer 吃药']); assert.match(zh.under, /An ordinary answer/);
+  // what cannot be done is said
+  assert.match((await said(`set a ten minute timer and cancel my meeting and ${PERU}`)).reply, /Not done: cancel my meeting/);
+});
+
+test('... and one order with a question, or a question that holds "and", goes where it went', async () => {
+  for (const [text, want] of [['set a timer for ten minutes, and why is the sky blue?', ['timer 600']], ['set a timer for two hours and ten minutes and who wrote Hamlet', ['timer 7800']], ['add milk, eggs and bread to my list and how long do eggs keep', ['list milk', 'list eggs', 'list bread']],
+    ['remind me in three hours to call Anna and Tom and who wrote Hamlet', ['timer call Anna and Tom']], ["what's the capital of Peru and set a timer for three minutes", ['timer 180']], ["what's the capital of Peru and who wrote Hamlet", []]]) {
+    const r = await said(text); assert.deepEqual(did(r), want, text); assert.match(`${r.reply}${r.under ?? ''}`, /An ordinary answer/, text);
+  }
+});
