@@ -152,9 +152,9 @@ for (const [lang, rows] of Object.entries(DONE)) test(`the timer, whatever is do
   const { tea, rice, at, in: soon } = THERE[lang], isTea = (t) => /^(?:tea|泡茶) /u.test(t), isRice = (t) => /^(?:rice|米饭) /u.test(t);
   for (const [said, then, rung] of rows) {
     const look = async (first, want) => {
-      const before = (await session(...first)).timers, got = await session(...first, said), what = `${first.join(' + ')} > ${said}: ${got.reply} ${got.screen}`;
+      const [before, got] = (await steps(...first, said)).slice(-2), what = `${first.join(' + ')} > ${said}: ${got.reply} ${got.screen}`;
       const reminders = (timers) => timers.filter((t) => !isTea(t) && !isRice(t));
-      assert.deepEqual(reminders(got.timers), reminders(before), what);
+      assert.deepEqual(reminders(got.timers), reminders(before.timers), what);
       const left = got.timers.find(isTea)?.replace(/^\S+ /, '');
       if (want === null) assert.equal(left, undefined, what);
       else if (typeof want === 'string') assert.equal(left, want, what);
