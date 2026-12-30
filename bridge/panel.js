@@ -283,7 +283,8 @@ function drawStatus() {
   $('sign-in').hidden = came || !setup;
   $('new-here').hidden = setup?.met !== false || !pc?.targets?.length;
   if (settings) drawHearing();
-  drawFacts(state); asNext('home-want', 'home-build-go');
+  news($('home-hearing').lastElementChild, now.hearing); $('home-hearing').hidden = !now.hearing;
+  drawFacts(state, Boolean(now.hearing)); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
   if (h) drawHomeApps();
@@ -291,8 +292,8 @@ function drawStatus() {
   drawStopped();
 }
 /** "Everything works": what is running, one fact a line. In a fault it is the rest that works. */
-function drawFacts(state) {
-  const all = homeFacts({ health, pc, setup }), bad = all.filter(([, , ok]) => !ok), fault = state !== 'daily', shown = fault && bad.length < 2 ? all.filter(([, , ok]) => ok) : all;
+function drawFacts(state, said) {
+  const all = homeFacts({ health, pc, setup, said }), bad = all.filter(([, , ok]) => !ok), fault = state !== 'daily', shown = fault && bad.length < 2 ? all.filter(([, , ok]) => ok) : all;
   news($('running-name'), !fault && !bad.length ? 'Everything works' : fault && bad.length < 2 ? 'Everything else works' : 'What is running');
   const more = !fault && bad.length > (scanAgain ? 1 : 0);                                  // the old code is said at the top
   if (more && !runningBad) $('running').open = true;                                        // something turned bad: it is in sight by itself, once
