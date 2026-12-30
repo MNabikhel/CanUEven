@@ -161,6 +161,18 @@ test('the open list says how much is left on the first screen, and a swipe down 
   g.tools.tap(); g.tools.tap(); g.tools.close(); assert.equal(g.tools.note, 'Shopping list: all done');
   g.tools.take({ kind: 'steps', do: 'start', title: 'Tyre', steps: ['Stop', 'Lift'], at: 0, lang: 'en' }); g.tools.close(); assert.match(g.tools.note, /Shopping list/); g.tools.down(); assert.equal(g.tools.open, 'steps');
 });
+test('a list that was deleted leaves the first screen and makes room there, its empty screen names a touch, and undo brings it back', () => {
+  for (const [lang, close] of [['en', 'Double tap: close'], ['zh', '点两下：关闭'], ['zh-Hant', '點兩下：關閉']]) {
+    const g = worn();
+    g.tools.take({ kind: 'stopwatch', do: 'start', lang }); g.tools.close(); g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'tea', lang }); g.tools.close();
+    const without = g.tools.note; assert.equal(without.split('\n').length, 2, without);
+    g.tools.take({ kind: 'list', do: 'start', title: 'Food', items: ['milk', 'eggs'], lang }); g.tools.close(); assert.match(g.tools.note, /Food/);
+    g.tools.take({ kind: 'list', do: 'change', clear: true, ask: true, lang }); g.tools.tap();
+    assert.equal(g.text.split('\n').at(-1), close); assert.ok(g.text.split('\n').length <= 9);
+    g.tools.close(); assert.equal(g.tools.note, without);
+    g.tools.take({ kind: 'list', do: 'undo', lang }); assert.match(g.all(), /milk/); g.tools.close(); assert.match(g.tools.note, /Food/);
+  }
+});
 test('a timer without a name is not mistaken for a time of day on the first screen', () => {
   for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到点$/], ['zh-Hant', 1200, /^20分鐘計時：.+到點$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
     const g = worn(); g.tools.take({ kind: 'timer', do: 'start', seconds, label: '', lang }); g.tools.close(); assert.match(g.tools.note, want);

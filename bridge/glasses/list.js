@@ -1,6 +1,7 @@
 // A checklist: swipe to move, tap to tick. It is kept until the page closes; the next page takes it back (carried.js).
 import { listScene, titleFits } from './scenes.js';
 import { canPaint } from './pick.js';
+import { keys } from './menu.js';
 import { cut, wrap, widthOf, inLanguage, timeText, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
@@ -187,7 +188,7 @@ export default {
       screen() {
         if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : list.items.length === 1 ? t.delOne : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
-        if (!all) return [cut(line?.text || list.title || t.list, LINE_WIDTH), '', ...t.empty.split('\n')];
+        if (!all) return [cut(line?.text || list.title || t.list, LINE_WIDTH), '', ...t.empty.split('\n'), '', keys(list.lang, 'close')];
         const count = `  ${done}/${all}${done === all ? `  ${t.allDone}` : ''}`, top = line?.text || list.title || t.list, head = cut(top, LINE_WIDTH - widthOf(count)) + count;
         // the lines around the one the wearer is on; that one in full, over two lines if it needs them
         // as many rows as it needs, the other lines make way for it
@@ -229,7 +230,8 @@ export default {
       // kept from before: that a list is there, so the same orders work on it; no words of it, no title
       engaged: () => Boolean(asking),
       about: () => (list?.held ? { kind: 'list', held: true, title: '', at: 0, items: [] } : list ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
-      note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
+      // with nothing on it, it was deleted or never filled: it takes no place on the first screen ("undo" still brings it back)
+      note() { if (!list?.items.length) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list),
       keeps: () => (list ? [list, ...older.filter((o) => o.id !== list.id)].map((l) => `${l.title || inLanguage(WORDS, list.lang).list} (${l.items.length})`).join(', ') : ''),
       close() { asking = null; },
