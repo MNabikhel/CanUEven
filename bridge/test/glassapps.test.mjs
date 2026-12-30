@@ -1290,9 +1290,10 @@ test('a change that cannot be saved costs no earlier version, however often it i
   const store = makeGlassStore(dir), about = { name: 'Count', about: 'Counts.' }, code = (n) => `export default (app) => { app.show(['${n}']); };`;
   const id = store.save('', about, code(1)); for (let n = 2; n <= 12; n++) store.save(id, about, code(n));
   const before = path.join(dir, id, 'before'), all = () => fs.readdirSync(before).sort().map((n) => [n, ...['app.js', 'about.json'].map((f) => fs.readFileSync(path.join(before, n, f), 'utf8'))]), was = all(), now = store.code(id); assert.equal(was.length, 10);
-  // A file that is held is tried again after a moment. Here it stays held, so that moment is counted and not waited for; for one that is really held it is.
+  // A file that is held is tried again after a moment, 200 ms (replaceFile). Here it stays held, so that moment is counted and not waited for.
+  // Every other moment is waited for: a virus scanner on Windows may really hold a file here.
   let held = false, waits = 0; const really = Atomics.wait;
-  t.mock.method(Atomics, 'wait', (...a) => { if (!held) return really.apply(Atomics, a); held = false; waits++; return 'timed-out'; });
+  t.mock.method(Atomics, 'wait', (...a) => { if (!held || a[3] !== 200) return really.apply(Atomics, a); held = false; waits++; return 'timed-out'; });
   for (const [error, which] of [['EBUSY', 'app.js'], ['ENOSPC', 'app.js'], ['EPERM', 'about.json'], ['ENOSPC', 'before']]) {
     const rename = fs.renameSync, stop = t.mock.method(fs, 'renameSync', (from, to) => { const rel = path.relative(path.join(dir, id), String(to)); if (rel === which || (which === 'before' && /^before.*about\.json$/.test(rel))) { held = true; throw Object.assign(new Error(error), { code: error }); } held = false; return rename(from, to); });
     waits = 0; for (let i = 0; i < 12; i++) { assert.throws(() => store.save(id, about, code(99))); held = false; }
