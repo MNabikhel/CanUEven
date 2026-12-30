@@ -325,7 +325,9 @@ test('Anthropic: the question goes out through the official SDK with the key, an
 
   // show thinking: Claude's summarized thinking first, then only the answer
   claude.blocks = [{ type: 'thinking', thinking: 'They want another city. Lyon is the third largest, a fair pick for this.', signature: 'sig' }, { type: 'text', text: 'Lyon is another French city.' }];
+  claude.slow = 500;                       // one line in 300 ms goes to the page: closer together, all of the answer can fall in the pause after the last thought
   const live = lines((await ask(b.port, 'name another city', true)).text);
+  claude.slow = 0;
   const kinds = live.map((l) => Object.keys(l)[0]).filter((x, i, a) => x !== a[i - 1]);
   assert.deepEqual(kinds, ['heard', 'question', 'thinking', 'answer', 'done'], JSON.stringify(live));
   assert.deepEqual(live.at(-1), { done: true, heard: 'name another city', reply: 'Lyon is another French city.' });
