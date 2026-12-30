@@ -96,11 +96,6 @@ const SUM = `(?:about |another )?(?:[$€£¥]|\\d|a hundred|(?:${[...ONES, ...T
 const ALL = [...ONES, ...TENS].join('|'), BACK = `(?:(?:some|part|half|all|most) of )?(?:my |the |our |some )?(?:money|deposit|cash|change|(?:about |another |a )?[$€£¥]? ?(?:\\d[\\d.,:]*|hundred|(?:${ALL})\\b)(?:[ -](?:and|hundred|thousand|${ALL})\\b)*(?: (?:euros?|dollars?|pounds?|bucks?|quid|cents?))?)`;      // "got a taxi back" is a ride, and paid for
 const IN = new RegExp(`\\brefund(?:ed|s)?\\b|\\bgot ${BACK} back\\b|\\b(?:gave|sent|paid|gives|sends|pays) (?:me|us) (?:back\\b|${SUM})|(?:退了|退款|退回|退还|退還|还了我|還了我|还给我|還給我|转给我|轉給我|转了我|轉了我|给了我|給了我)|(?<!我|刚|剛|要)[还還]我(?![妈媽爸哥姐弟妹])|收到\\s*[零一二两兩三四五六七八九十百千\\d]`, 'i');
 const comesIn = (t) => IN.test(t) && !/\b(?:spent|spend|cost)\b|花了|用了/i.test(t);
-/** "No, 15", "sorry, I meant 15", 不对，十五: the words after it, or '' when it is no correction ("no name soap 5"). */
-function corrected(text) {
-  const m = /^(?:(?:no|sorry|i meant?|不对|不對)(?![a-z])([\s,.!，。！]*))+/i.exec(text), rest = m ? text.slice(m[0].length) : '';
-  return rest && (/[,.!，。！]/.test(m[0]) || understand(rest, true)?.what === '') ? rest : '';
-}
 /** What was said: { n, cur, per } for a budget, { n, cur, what } for a spend, or null. No amount is ever made up.
  * hasBudget: the budget itself where it is known, to tell 12.50 from 1250. */
 function understand(text, hasBudget) {
@@ -313,13 +308,9 @@ app({
     this.busy = true; this.splash = null;
     let heard = '';
     try { heard = String(await g.listen(this.tank.budget ? w.hint : w.hintBudget) ?? '').trim(); } finally { this.busy = false; }
-    const right = corrected(heard), got = heard ? understand(right || heard, this.tank.budget) : null, last = this.tank.spends.at(-1);
+    const got = heard ? understand(heard, this.tank.budget) : null;
     if (got && this.tank.budget && this.other(got)) { this.view = 'message'; this.note = say(w.mixed, { c: this.tank.cur }); this.undone = []; }
-    else if (got && (got.budget || this.tank.budget)) {
-      // what was said a moment ago is put right: it takes the place of the last one
-      if (right && !got.budget && last && +g.now() - last.at < 5 * 60000) { this.tank.spends.pop(); got.what ||= last.what; got.cur ||= last.c ?? ''; }
-      this.take(g, got);
-    }
+    else if (got && (got.budget || this.tank.budget)) this.take(g, got);
     else { this.view = 'message'; this.note = !heard ? w.deaf : got ? w.first : comesIn(heard) ? w.comes : w.lost; this.undone = []; }
     return this.draw(g);
   },

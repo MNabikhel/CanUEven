@@ -42,18 +42,6 @@ test('a spend lowers the water, a swipe down takes it back and up puts it back',
   await a.up(); assert.match(a.text, /Last 7 days: 10/); await a.up(); assert.match(a.text, /200 left/);
 });
 
-test('"no, 15" puts the amount just said right, and is not one more thing that was paid for', async () => {
-  const spends = (a) => a.kept.tank.spends.map((s) => [s.n, s.what]);
-  for (const said of ['no, 15', 'No. Fifteen.', 'no 15', 'sorry, it was 15', 'I meant fifteen', 'no, sorry, 15 on lunch', '不对，十五', '不對，十五塊']) {
-    const a = open('money-tank', { at, kept: tank([[100, 3]]), says: ['twelve on lunch', said] }); await a.start(); await a.tap(); assert.match(a.text, /198 left/);
-    await a.tap(); assert.match(a.text, /195 left/, said); assert.match(a.text, /15 on lunch/, said); assert.deepEqual(spends(a).slice(1), [[15, 'lunch']], said);
-    await a.down(); assert.match(a.text, /210 left/, 'one swipe takes it back');
-  }
-  // something else that was bought, a budget, and an amount from long before are left as they are
-  const more = open('money-tank', { at, kept: tank([[100, 3]]), says: ['twelve on lunch', 'no name soap 5', 'no, 400 a month'] }); await more.start(); await more.tap(); await more.tap(); assert.equal(spends(more).length, 3); await more.tap(); assert.equal(more.kept.tank.budget, 400); assert.equal(spends(more).length, 3);
-  const old = open('money-tank', { at, kept: tank([[100, 3]]), says: ['no, 15'] }); await old.start(); await old.tap(); assert.deepEqual(spends(old).map(([n]) => n), [100, 15]); assert.doesNotMatch(old.text, /on no/);
-});
-
 test('below the line, over the budget, and a new week fills the tank again', async () => {
   const a = open('money-tank', { at, kept: tank([[260, 4]]), says: ['', 'spent 80 on a chair'] }); await a.start();
   assert.match(a.text, /40 behind plan/);
