@@ -74,6 +74,7 @@ export const ZH = {
   'Work IQ was on today, so nothing was sent. You can send it on the computer, on the screen Apps, or wait a day.': '今天开过 Work IQ，所以什么都没有发出。可以在电脑上的“应用”页面发送，或者等一天。',
   'Nothing was sent.': '什么都没有发出。',
   'Send these words': '发送这些文字',
+  'Work IQ was on today, so nothing was sent.': '今天开过 Work IQ，所以什么都没有发出。', 'Look at the words and send them': '看过文字后发送',
   'Keep here': '留在这里',
   'Work IQ was on today. Send exactly these words to {c}?': '今天开过 Work IQ。要把下面这些文字原样发给 {c} 吗？',
   'Or wait until {n}.': '或者等到{n}。',

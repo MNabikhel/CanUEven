@@ -39,9 +39,10 @@ export function failure({ kind = 'broken', change = false, stays = false, to = '
   if (kind === 'small') return { title: change ? 'This change is too much for the model on this computer.' : 'This one is too much for the model on this computer.', why: stays ? 'It was made or changed while Work IQ was on, so it is not sent to a cloud service.' : '', ways: [model, 'simpler'] };
   if (kind === 'noModel') return { title: 'No model answered, so nothing was built.', why, ways: ['again'] };
   if (kind === 'cannot') return { title: 'This app cannot be built.', why, ways: ['differently'] };
+  if (kind === 'today') return { title: change ? 'The change did not work.' : 'This app could not be built.', why: 'Work IQ was on today, so nothing was sent.', ways: ['look', 'differently'] };
   return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: here ? ['simpler', model] : ['simpler'] };
 }
-const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
+const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again', look: 'Look at the words and send them' };
 
 /** get, post: the addresses for this computer ("pc/name"). call: any other. say: read out. buildPage(text): build a
  *  page for this computer. typedEnter(e): an Enter that sends. go(name): open that screen. show(id): open an app's own
@@ -244,6 +245,8 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
           if (at) unsent = { id: at, text: j.request, stays: j.stays === true };
           if (one) { go('apps'); putWish(''); } choose('cloud');
         },
+        // the same as "Say it differently" and then "Build it": the computer shows the words and asks before it sends them
+        look: async () => { if (j.change) return ways.again(); if (await drop(j)) await build('glasses'); },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
         again: async () => {                                  // the words go with their own mark, whatever the fields hold
           if (undecided()) { note(undecided(), 'bad'); say(undecided()); return; }      // before the wish is taken away
@@ -284,7 +287,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     const now = [...jobs].reverse();
     if (changedSince('now', [lang, Boolean(model().none), first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
       details_.clear();
-      renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local', 'ai']);
+      renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local', 'ai', 'look']);
     }
     // the field is there when nothing stands in its place; a change belongs to an app that is there already
     const taken = Boolean(first) || jobs.some((j) => !j.change), was = $('wish').hidden;
@@ -359,7 +362,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     const id = j ? j.id : a.id, later = [], kids = j ? [making(j, later)]
       : part === 'ask' ? [field(id, 'change', { label: t('What should be different?'), hint: t('Make the text larger'), go: t('Change it'), send: change, under: [make('span', { textContent: `${a.included ? t('You get your own version. The original stays.') : t('You can undo it.')}${builder?.cloud && builder.company && !draftStays && !a.stays ? t(' The wish is sent to {c}.', { c: builder.company }) : ''}` }), button(t('Cancel'), 'text', id, 'cancel', () => { part = draft = ''; draw(); find('app-end', id, 'change')?.focus(); })] })]
         : part === 'done' ? [make('div', { className: 'job arrive' }, make('div', {}, make('h3', { textContent: t('Changed: {n}', { n: wish }) }), ...(a.forgets ? [make('p', { textContent: t(HIDDEN) })] : [])), button(t('Undo'), 'btn', id, 'undo', undo), button(t('Change it again'), 'btn', id, 'change-again', () => { part = 'ask'; draw(); find('app-part', id, 'change-text')?.focus(); }))] : [];
-    renew('app-part', kids, ['answer-text', 'undo', 'stronger', 'simpler', 'again', 'differently', 'local', 'drop']);
+    renew('app-part', kids, ['answer-text', 'undo', 'stronger', 'simpler', 'again', 'differently', 'local', 'look', 'drop']);
     for (const paint of later) paint();
   }
   /** What there is to know and to take back about one app; nothing for one that was never used. */

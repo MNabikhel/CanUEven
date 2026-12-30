@@ -503,7 +503,7 @@ async function ownScreen(run) {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
     const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView(pc.env ?? {}, makeBuilder(pc.env ?? {}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
     const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage: async (text) => { (pc.pages ??= []).push(text); return true; }, tryIt() {}, typedEnter: () => false, go: () => {}, play: (app, lang, left) => { pc.left = left; }, stop: () => {}, back: () => { pc.backs = (pc.backs ?? 0) + 1; }, show: (id) => own.show(id),
-      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') pc.atOnce?.(); if (name === 'own-apps-undo') pc.undone?.(); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build' && pc.big && !body.where) return { computer: true }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (pc.asks && /-(?:build|change)$/.test(name)) throw new Error('Nothing was sent.'); if (name === 'own-apps-change') pc.atOnce?.(); if (name === 'own-apps-undo') pc.undone?.(); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build' && pc.big && !body.where) return { computer: true }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
   } finally { globalThis.document = was; globalThis.Option = option; }
 }
@@ -647,6 +647,20 @@ test('a wish that may need a bigger screen: the person says where it goes, and n
     if (where === 'glasses') { pc.jobs = [{ ...pc.jobs[0], state: 'failed', kind: 'noModel', why: 'No answer.' }]; await own.refresh(); act('app-now', 'again').onclick(); await settle(); assert.equal(pc.bodies.at(-1).where, 'glasses', '"Try again" does not ask it once more'); }
   });
 });
+
+test('the day after Work IQ, a wish that was not sent has a button to look at the words and send them', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); }, why = 'Work IQ was on today, so nothing was sent. You can send it on the computer, on the screen Apps, or wait a day.';
+  const failed = { id: 'x', name: 'x', request: 'draw my levels', state: 'failed', kind: 'today', why, to: 'Anthropic', stays: false };
+  pc.jobs = [failed]; await own.refresh(); assert.match(words($('app-now')), /Work IQ was on today, so nothing was sent\./); assert.doesNotMatch(words($('app-now')), /on the screen Apps/, 'this is that screen');
+  const press = act('app-now', 'look'); assert.equal(press.textContent, 'Look at the words and send them'); assert.match(press.className, /next/);
+  // it goes the way of the field: there the computer shows the words and asks. "Keep here" sends nothing, and the words stay
+  pc.jobs = []; pc.asks = true; press.onclick(); await settle();
+  assert.deepEqual([pc.sent, pc.bodies.at(-1)], [['own-apps-drop', 'own-apps-build'], { request: 'draw my levels', where: 'glasses', stays: false }]);
+  assert.equal($('app-want').value, 'draw my levels'); assert.match(words($('app-note')), /Nothing was sent\./);
+  // a change to an app: the same, for that app
+  pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [] }]; pc.jobs = [{ ...failed, id: 'push', name: 'Laps', request: 'bigger', change: true }]; await own.refresh(); own.show('push');
+  const again = act('app-part', 'look').onclick; pc.jobs = []; again(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger', stays: false }); assert.equal(act('app-part', 'change-text').value, 'bigger');
+}));
 
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
   pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];

@@ -199,6 +199,7 @@ test('the day after Work IQ, a repair shows its words first, sends them once for
   try {
     await assert.rejects(repair(), /look/); assert.equal(w.asked.length, 1, 'nothing sent'); assert.match(shown[0], /Correct the mistake/);
     await repair({ look: 'yes' }); assert.equal(w.asked.length, 2, 'sent once');
+    const wish = w.maker.begin('draw my levels', { tapped: true }).id, no = await w.settled(wish); assert.deepEqual([no.state, no.kind, w.asked.length], ['failed', 'today', 2], 'refused, and the screen Apps knows why'); w.maker.stop(wish);
     await assert.rejects(repair(), /look/); assert.equal(w.asked.length, 2);
   } finally { holdsBack(() => false); looksWith(() => false); }
 });
