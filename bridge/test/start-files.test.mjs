@@ -293,6 +293,9 @@ test('The checks on GitHub can only read the repository, are handed none of the 
     const of = Number(parts[0].slice(2));
     assert.deepEqual(parts.sort(), Array.from({ length: of }, (_, i) => `${i + 1}/${of}`), `${what}: together its runs must have every part of the check files, each once`);
   }
+  // On Windows the start file takes minutes: that run gets fewer check files, so that it does not end last (times.json).
+  const beside = JSON.parse(read('bridge/test/times.json')).beside, longer = under('        include:').find((l) => l.includes('system: Windows') && l.includes('start: true')).match(/part: '(.*?)'/)[1];
+  assert.deepEqual(Object.keys(beside), [`win32 ${longer}`]);
   assert.ok(tries('ubuntu-latest', oldest), `Node.js ${oldest}, the oldest that bridge/package.json accepts, must be tried`);
 });
 

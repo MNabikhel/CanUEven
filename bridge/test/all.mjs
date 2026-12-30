@@ -35,7 +35,8 @@ const name = (f) => f.replace('.test.mjs', ''), seconds = (f) => [known.files?.[
 // GitHub's computers have no browser, and the files that need one end there at once. Elsewhere they are long ("browser" in the list): begun early, but not counted for the parts.
 const here = (f) => (!github && known.browser?.[name(f)] > 0 ? known.browser[name(f)] : seconds(f));
 const longest = (names, by = seconds) => [...names].sort((a, b) => by(b) - by(a) || (a < b ? -1 : 1));
-const parts = Array.from({ length: of }, () => ({ names: [], sum: 0 }));
+// "beside" in the list: what a run has to do besides its part, such as using the start file on Windows. That part gets fewer files.
+const parts = Array.from({ length: of }, (_, i) => ({ names: [], sum: Number(known.beside?.[`${process.platform} ${i + 1}/${of}`]) || 0 }));
 for (const f of longest(all)) { const least = parts.reduce((a, b) => (b.sum < a.sum ? b : a)); least.names.push(f); least.sum += seconds(f); }
 
 let files = longest(parts[nth - 1].names, here);
@@ -123,7 +124,7 @@ if (good && measure) {
   const browser = Object.fromEntries(Object.entries(known.browser ?? {}).map(([n, s]) => [n, github ? s : Math.round(took.get(`${n}.test.mjs`) ?? s)]));
   const all = [...took].filter(([f]) => !(name(f) in browser)).sort((a, b) => b[1] - a[1]), line = 2 * all[Math.floor(all.length / 2)][1], long = all.filter(([, s]) => s > line), rest = all.slice(long.length);
   const others = Math.max(0.1, Math.round(rest.reduce((n, [, s]) => n + s, 0) / rest.length * 10) / 10);
-  fs.writeFileSync(path.join(dir, 'times.json'), `${JSON.stringify({ others, files: Object.fromEntries(long.map(([f, s]) => [name(f), Math.round(s)])), browser }, null, 1)}\n`);
+  fs.writeFileSync(path.join(dir, 'times.json'), `${JSON.stringify({ others, files: Object.fromEntries(long.map(([f, s]) => [name(f), Math.round(s)])), browser, beside: known.beside }, null, 1)}\n`);
   console.log(`times.json names the ${long.length} longest files; every other counts as ${others} s.`);
 }
 if (good) process.exitCode = 0;

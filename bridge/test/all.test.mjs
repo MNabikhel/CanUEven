@@ -72,7 +72,7 @@ test('in parts, as GitHub shares them out: together every check file, each once;
   for (const of of [1, 2, 3]) {
     const parts = Array.from({ length: of }, (_, i) => listed(`${i + 1}/${of}`));
     assert.deepEqual(parts.flat().sort(), every, `${of} parts: these very check files, none left out and none twice`);
-    const long = parts.map((p) => p.reduce((sum, f) => sum + (times.files[f] ?? times.others), 0));
+    const long = parts.map((p, i) => p.reduce((sum, f) => sum + (times.files[f] ?? times.others), times.beside[`${process.platform} ${i + 1}/${of}`] ?? 0));
     assert.ok(Math.max(...long) - Math.min(...long) <= times.others + 1e-6, `${of} parts of one length, by times.json, but for one ordinary file: ${long}`);
   }
   // and run, not only listed. A check that starts this program again gets all its files: the part is not handed on
@@ -93,6 +93,8 @@ test('the parts are equally long, not equally many; a file nobody has timed coun
   const part = async (f, CHECKS_PART) => { const r = await f.run(['--list'], { CHECKS_PART }); assert.equal(r.code, 0, r.out); return r.out.split('\n')[0]; };
   const timed = folder({ ...files, 'bridge/test/times.json': '{ "others": 2, "files": { "b": 6, "gone": 90 }, "browser": { "d": 50 } }' });
   assert.deepEqual([await part(timed, '1/2'), await part(timed, '2/2')], ['b e', 'd a c'], 'the long one with one other, against three; a file that is gone counts for nothing, and one that needs a browser nothing more than any other');
+  const busy = folder({ ...files, 'bridge/test/times.json': JSON.stringify({ others: 2, files: { b: 6 }, beside: { [`${process.platform} 1/2`]: 7, 'another 2/2': 90 } }) });
+  assert.deepEqual([await part(busy, '1/2'), await part(busy, '2/2')], ['c e', 'b a d'], 'a part whose run has more to do gets fewer files, on that system only');
   assert.equal((await timed.run(['--list'], { CI: 'true' })).out, 'b a c d e\n', 'and this is the order they are begun in');
   assert.equal((await timed.run(['--list'])).out, 'd b a c e\n', 'on a computer that may have a browser, what needs one is begun before'); assert.equal((await timed.run(['--list', 'a', 'b'])).out, 'b a\n');
   for (const broken of [undefined, '', '{}', 'null', '{ "files": null }', '{ "others": "2", "files": { "b": "x", "c": -3, "d": "1" } }']) {
