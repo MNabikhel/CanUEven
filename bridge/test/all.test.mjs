@@ -40,22 +40,24 @@ test('a file that passes ends with 0; one that fails, crashes, hangs or has no c
     'bridge/test/fail.test.mjs': `${HEAD}test('goes well', () => {}); test('outer', async (t) => { await t.test('two is three', () => { throw new Error('they differ'); }); });`,
     'bridge/test/empty.test.mjs': "console.log('nothing to see');",
     'bridge/test/crash.test.mjs': `${HEAD}test('goes well', () => {}); setTimeout(() => { console.error('going down'); process.exit(3); }, 50);`,
+    'bridge/test/late.test.mjs': `${HEAD}test('leaves something behind', () => { setTimeout(() => { Promise.reject(new Error('the page was closed')); }, 50); }); test('goes well', () => new Promise((r) => { setTimeout(r, 200); }));`,
     'bridge/test/hang.test.mjs': `${HEAD}test('never ends', () => new Promise(() => { setInterval(() => {}, 1000); }));`,
   });
-  const [pass, fail, empty, crash, hang, some, unknown, broken, every] = await Promise.all([run(['pass']), run(['fail']), run(['empty']), run(['test/crash.test.mjs']), run(['hang', '--limit', '700']), run(["'pa*'", 'fail'], { CI: 'true' }), run(['pass', 'nowhere']), run(['broken']), run(['--limit', '3000'])]);     // Windows hands the quotes on
+  const [pass, late, fail, empty, crash, hang, some, unknown, broken, every] = await Promise.all([run(['pass']), run(['late']), run(['fail']), run(['empty']), run(['test/crash.test.mjs']), run(['hang', '--limit', '700']), run(["'pa*'", 'fail'], { CI: 'true' }), run(['pass', 'nowhere']), run(['broken']), run(['--limit', '3000'])]);     // Windows hands the quotes on
   assert.equal(pass.code, 0, pass.out);
   assert.match(pass.out, /^1 file: 1 checks passed, 0 failed, 2 left out, in [\d.]+ s\.\n$/, 'one line when all is well');
-  for (const r of [fail, empty, crash, hang, some, unknown, broken, every]) assert.equal(r.code, 1, r.out);
+  for (const r of [late, fail, empty, crash, hang, some, unknown, broken, every]) assert.equal(r.code, 1, r.out);
   assert.match(fail.out, /^FAILED test\/fail\.test\.mjs:2 {2}two is three\n {4}they differ\n {4}at .*fail\.test\.mjs:2/);
   assert.match(fail.out, /\nNot good: fail\n1 file: 1 checks passed, 1 failed, 0 left out/);
   assert.match(empty.out, /^FAILED test\/empty\.test\.mjs {2}NO CHECK RAN in it\n.*\n {4}nothing to see\n/);
   assert.match(crash.out, /^FAILED test\/crash\.test\.mjs {2}the file itself did not end well \(exit code 3\)\n[^]*\n {4}going down\n/);
+  assert.match(late.out, /^FAILED test\/late\.test\.mjs {2}the file itself did not end well \(exit code 1\)\n[^]*Test "leaves something behind" at [^]*the page was closed/, 'an error that comes when its check has ended');
   assert.match(hang.out, /^FAILED test\/hang\.test\.mjs/);
   assert.match(some.out, /\d\/2 pass\.test\.mjs [\d.]+ s, 1 passed, 0 failed\n {4}left out: for later: not on this computer\n/, 'on GitHub every file says that it has ended, and how long it took');
   assert.match(some.out, /\d\/2 fail\.test\.mjs [\d.]+ s, 1 passed, 1 failed\n/);
   assert.match(unknown.out, /no such check file: nowhere/);
   assert.match(broken.out, /^FAILED test\/broken\.test\.mjs/);
-  assert.match(every.out, /\nNot good: (?=.*broken)(?=.*crash)(?=.*empty)(?=.*fail)(?=.*hang)/, 'without a name every file is run');
+  assert.match(every.out, /\nNot good: (?=.*broken)(?=.*crash)(?=.*empty)(?=.*fail)(?=.*hang)(?=.*late)/, 'without a name every file is run');
   assert.doesNotMatch(every.out, /inside|it was run/, 'what stands in a folder beside them is not');
   const none = folder({}); assert.equal((await none.run([])).code, 1, 'no check files at all');
   assert.match(fs.readFileSync(new URL('all.mjs', import.meta.url), 'utf8'), /: 420_000;/, 'seven minutes for each');

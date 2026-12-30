@@ -67,12 +67,14 @@ const cut = (text, most) => (text.length > most ? `${text.slice(0, most)} [...]`
 
 /** One check file, in a process of its own. What it has to say is printed in one piece when it has ended. */
 async function check(file) {
-  const from = Date.now(), full = path.join(dir, file), out = [], printed = [], left = []; let checks = 0, failed = 0, wrong = false, tail = false;
+  const from = Date.now(), full = path.join(dir, file), out = [], printed = [], left = [], behind = []; let checks = 0, failed = 0, wrong = false, tail = false;
   // Node.js 24 stops a check at the limit, but not a file that goes on after it. This does.
   const off = new AbortController(), late = setTimeout(() => off.abort(), limit * 2);
   running.set(file, { from, off });
   for await (const { type, data: d } of run({ files: [full], timeout: limit, signal: off.signal })) {
     if (type === 'test:stdout' || type === 'test:stderr') printed.push(d.message);
+    // An error that comes when its check has ended makes only the file fail. Which check left it behind stands nowhere else.
+    if (type === 'test:diagnostic' && /asynchronous activity after the test ended/.test(d.message)) behind.push(cut(d.message, 1500));
     if (type !== 'test:pass' && type !== 'test:fail') continue;
     const e = d.details?.error, itself = d.nesting === 0 && d.name === full;       // the file as a whole: it crashed or hung, or it has no checks
     if (type === 'test:pass' || d.todo) { const why = [d.skip, d.todo].find((x) => x !== undefined && x !== false); if (why !== undefined) left.push(`${d.name}${typeof why === 'string' ? `: ${why}` : ''}`); else if (!itself && d.details?.type !== 'suite') checks++; continue; }
@@ -81,7 +83,7 @@ async function check(file) {
     failed++;
     const cause = e?.cause ?? e, at = String(cause?.stack ?? '').split('\n').find((l) => /^\s+at /.test(l) && l.includes('.test.mjs') && !l.includes('node:'));
     out.push(itself ? `FAILED test/${file}  the file itself did not end well${e?.exitCode ? ` (exit code ${e.exitCode})` : e?.signal ? ` (${e.signal})` : ''}` : `FAILED test/${d.file ? path.basename(d.file) : file}:${d.line}  ${d.name}`,
-      cut(String(cause?.message ?? cause), 1500), ...(at && !itself ? [`    ${at.trim()}`] : []));
+      cut(String(cause?.message ?? cause), 1500), ...(at && !itself ? [`    ${at.trim()}`] : []), ...(itself ? behind : []));
     if (itself || github) tail = true;
   }
   clearTimeout(late); running.delete(file); took.set(file, (Date.now() - from) / 1000);
