@@ -5,6 +5,7 @@
 //   import './fixtures/trials-once.mjs';  await import('../builder/maker.mjs')      in a check file: what is imported with "import ... from" is loaded too early
 // The checks of the trial (glassapps, builder) and of what is made by talking (real-day) go without it.
 import * as module from 'node:module';
+import './engine.mjs';                                 // and each box that does run starts sooner
 
 const once = new URL('./trial-once.mjs', import.meta.url).href;
 const stands = (specifier, by) => specifier === '../glassapps/trial.mjs' && /\/builder\/(?:maker|check)\.mjs$/.test(by ?? '');
