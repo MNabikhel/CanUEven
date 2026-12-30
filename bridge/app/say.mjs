@@ -58,6 +58,22 @@ export const ZH = {
   'downloaded.': '已下载。',
   'already here, nothing to download': '已经有了，不用下载。',
   'For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and *.hf.co (the speech model; the servers its files come from change, so far us.aws.cdn.hf.co and us.gcp.cdn.hf.co).': '给 IT 部门看，第一次启动需要的全部网址，可以一次申请：nodejs.org（仅当电脑上没有 Node.js 时）、registry.npmjs.org（应用组件）、huggingface.co 和 *.hf.co（语音模型；发送文件的服务器会变，目前见过 us.aws.cdn.hf.co 和 us.gcp.cdn.hf.co）。',
+  // why the app's parts did not come (app/fetch-parts.mjs). ${again}: how this computer's start file is started, one of the first two
+  'start this file again': '重新启动这个文件', 'double-click this file again': '再次双击这个文件',
+  'The disk is full.': '磁盘已满。', 'Free about 1 GB, then ${again}.': '请腾出大约 1 GB 空间，然后${again}。',
+  'This computer could not find the internet.': '这台电脑没有连上互联网。',
+  'Connect to Wi-Fi, then ${again}. If websites open in your browser, the network is stopping this download: on a company computer, ask IT to allow registry.npmjs.org, where the app parts come from. CanUEven does not try to get around it.': '请连接 Wi-Fi，然后${again}。如果浏览器能打开网站，就是这个网络拦住了下载：如果是公司电脑，请让 IT 部门允许访问 registry.npmjs.org，应用组件从那里来。CanUEven 不会绕过它。',
+  'registry.npmjs.org, where the app parts come from, could not be reached, or the download was cut off.': '连不上 registry.npmjs.org（应用组件从那里来），或者下载中断了。',
+  'Try again. On a company computer, ask IT to allow registry.npmjs.org: CanUEven does not try to get around a block.': '请再试一次。如果是公司电脑，请让 IT 部门允许访问 registry.npmjs.org：被拦住的地方，CanUEven 不会绕过。',
+  'The download was refused.': '下载被拒绝了。',
+  'The network refused it, not this computer, and CanUEven does not try to get around that. On a company computer, ask IT to allow registry.npmjs.org, where the app parts come from. Then ${again}.': '拒绝它的是网络，不是这台电脑，CanUEven 不会绕过它。如果是公司电脑，请让 IT 部门允许访问 registry.npmjs.org，应用组件从那里来。然后${again}。',
+  'CanUEven may not save in this folder.': 'CanUEven 不能在这个文件夹里保存。', 'Move the CanUEven folder into your own user folder, then start it there.': '请把 CanUEven 文件夹移到你自己的用户文件夹里，再从那里启动。',
+  'Another program is holding a file.': '有别的程序正在占用一个文件。', 'Wait a minute, then start again.': '请等一分钟，再重新启动。',
+  'A security check on this network stands in between, so the download was not used.': '这个网络的安全检查挡在中间，所以没有使用下载的内容。',
+  'CanUEven does not try to get around it. On a company computer, ask IT to let registry.npmjs.org through unchanged. Then ${again}.': 'CanUEven 不会绕过它。如果是公司电脑，请让 IT 部门原样放行 registry.npmjs.org。然后${again}。',
+  "What arrived was not the app parts, so it was not used. A hotel or company network's sign-in page does this.": '收到的不是应用组件，所以没有使用。酒店或公司网络的登录页面会这样。',
+  'Open any website in your browser, sign in if it asks, then ${again}. On a company computer, ask IT whether registry.npmjs.org is allowed.': '请在浏览器里随便打开一个网站，如果要求登录就登录，然后${again}。如果是公司电脑，请问 IT 部门是否允许访问 registry.npmjs.org。',
+  'The download did not finish.': '下载没有完成。', 'Check the internet connection and that about 1.5 GB of disk space is free, then ${again}.': '请检查网络连接，并确认磁盘有大约 1.5 GB 空间，然后${again}。',
 };
 
 export function startLanguage(locale = Intl.DateTimeFormat().resolvedOptions().locale) {

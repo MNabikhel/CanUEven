@@ -41,7 +41,7 @@ const NOT_SAVED = ['CanUEven may not save in this folder.', `Move the CanUEven f
 const HELD = ['Another program is holding a file.', 'Wait a minute, then start again.'];
 const CHECKED = ['A security check on this network stands in between, so the download was not used.', `CanUEven does not try to get around it. On a company computer, ask IT to let registry.npmjs.org through unchanged. Then ${again}.`];
 // EINTEGRITY: what arrived is not the part that was asked for, which is what a network's sign-in page in its place gives
-const SIGN_IN = ['What arrived was not the app parts, so it was not used. A hotel or company network\'s sign-in page does this.', `Open any website in your browser, sign in if it asks, then ${again}. On a company computer, ask IT whether registry.npmjs.org is allowed.`];
+const SIGN_IN = ["What arrived was not the app parts, so it was not used. A hotel or company network's sign-in page does this.", `Open any website in your browser, sign in if it asks, then ${again}. On a company computer, ask IT whether registry.npmjs.org is allowed.`];
 // Under each of these: once IT has allowed the one name, the next one would be the next wall. huggingface.co sends the files on to servers
 // under hf.co, and to more than one of them (seen on 29 and 30 December 2026): one of those names alone would not do for long.
 const FOR_IT = 'For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and *.hf.co (the speech model; the servers its files come from change, so far us.aws.cdn.hf.co and us.gcp.cdn.hf.co).';
@@ -51,6 +51,8 @@ const REASONS = {
   ECONNREFUSED: NOT_REACHED, ECONNRESET: NOT_REACHED, ETIMEDOUT: NOT_REACHED, EIDLETIMEOUT: NOT_REACHED, ERR_SOCKET_TIMEOUT: NOT_REACHED, ENETUNREACH: NOT_REACHED, EHOSTUNREACH: NOT_REACHED,
   E401: REFUSED, E403: REFUSED, E407: REFUSED, E451: REFUSED, EACCES: NOT_SAVED, EROFS: NOT_SAVED, EPERM: HELD, EBUSY: HELD,
 };
+/** What to do, in the window's language: its Chinese words have a place for how the start file is started. */
+export const inWords = (text, ...lang) => words(text.replace(again, '${again}'), ...lang).replace('${again}', words(again, ...lang));
 /** npm's short code for a failure, as two sentences: what happened, and what to do. */
 export function reason(code) {
   return REASONS[code] ?? (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY/.test(code) ? CHECKED
@@ -403,7 +405,8 @@ async function run({ base, deps = '', window }) {
     say(`${LINE}${what}\n${' '.repeat(LINE.length)}CanUEven goes on with the parts that are here.`);
     return true;
   }
-  say(`\n${what} ${todo}`);
+  const [, next, code = ''] = todo.match(/^(.*?)( \(code \w+\))?$/);
+  say(`\n${words(what)} ${inWords(next)}${code}`);
   if ([OFFLINE, NOT_REACHED, REFUSED, CHECKED, SIGN_IN].some(([one]) => one === what)) say(`\n${words(FOR_IT)}`);
   return false;
 }
