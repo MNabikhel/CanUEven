@@ -1,7 +1,7 @@
 // Small helpers shared by the check files.
 //
-// A note on time: the 180-second limit in the "test" script of package.json (--test-timeout)
-// holds for each check file as a whole as well as for each check in it. A file that comes
+// A note on time: the limit in all.mjs, the program behind "npm test", holds for each check
+// file as a whole as well as for each check in it (on Node.js 24 a file gets twice as long). A file that comes
 // close to it fails on a slower or busier computer although nothing is wrong, and then the
 // whole file is reported as cancelled. Keep every file far below it: pages or programs that
 // do not depend on each other can be started together, and a long wait belongs only in the
@@ -83,4 +83,13 @@ export function lookAgain(read) {
   for (let again = 50; ; again--) {
     try { return read(); } catch (e) { if (e.code !== 'ENOENT' || !again) throw e; }
   }
+}
+
+/** The glasses' part sets some limits that it never takes back, such as the eight seconds a microphone may take to start.
+ *  On a phone they come and go unseen; here they would keep a file open long after its last check. So the long ones that
+ *  are still running then are ended. While the checks run, every timer runs as ever. after: the one of node:test. */
+export function endLongTimers(after) {
+  const real = globalThis.setTimeout, long = new Set();
+  globalThis.setTimeout = Object.defineProperties((f, ms, ...args) => { const t = real(f, ms, ...args); if (ms >= 5000) long.add(t); return t; }, Object.getOwnPropertyDescriptors(real));
+  after(() => { for (const t of long) clearTimeout(t); });
 }

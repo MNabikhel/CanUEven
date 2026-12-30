@@ -269,7 +269,7 @@ test('an AI came and went again: Home begins closed, without a sentence about an
 });
 
 test('a typed "no" to "Delete this app?" closes the question, so that no tap after it deletes; at both widths and in Chinese', { skip: why }, async (t) => {
-  for (const [width, locale, wish, order, no, asks, kept] of [[1200, 'en-GB', 'Make me an app that counts my push-ups', 'delete push-ups', 'no', /Delete this app\?/, /Push-Ups/], [390, 'zh-CN', '给我做一个数俯卧撑的应用', '删除俯卧撑', '不要', /要删除这个应用吗/, /俯卧撑/]]) {
+  await Promise.all([[1200, 'en-GB', 'Make me an app that counts my push-ups', 'delete push-ups', 'no', /Delete this app\?/, /Push-Ups/], [390, 'zh-CN', '给我做一个数俯卧撑的应用', '删除俯卧撑', '不要', /要删除这个应用吗/, /俯卧撑/]].map(async ([width, locale, wish, order, no, asks, kept]) => {
     const w = await watched(t, NONE), page = await opened(t, w, { width, locale }), field = page.locator('#chat').getByRole('textbox');
     await page.locator('#home-sentences button').first().waitFor();
     const say = async (text) => { await field.fill(text); await field.press('Enter'); };
@@ -286,11 +286,11 @@ test('a typed "no" to "Delete this app?" closes the question, so that no tap aft
     await new Promise((r) => setTimeout(r, 1500)); await page.locator('#t-tap').click();
     await until('deleted', async () => /is deleted|已删除/.test(await words(page)));
     assert.deepEqual(page.faults, []);
-  }
+  }));
 });
 
 test('on Home: once a sentence worked, nothing says any more that an AI is needed; own words leave the display in view', { skip: why }, async (t) => {
-  for (const width of [1200, 390]) {
+  await Promise.all([1200, 390].map(async (width) => {
     const w = await watched(t, NONE), page = await opened(t, w, { width }), field = page.locator('#chat').getByRole('textbox');
     const say = async (text) => { await field.fill(text); await field.press('Enter'); };
     await page.locator('#home-sentences button').first().waitFor();
@@ -305,15 +305,15 @@ test('on Home: once a sentence worked, nothing says any more that an AI is neede
     await until('the list', async () => /milk/.test(await words(page)));
     await until('both are in view', () => page.evaluate(() => { const d = document.querySelector('#glasses .lens canvas').getBoundingClientRect(), c = document.querySelector('#chat').getBoundingClientRect(); return d.top >= 0 && d.bottom <= c.top + 1; }));
     assert.equal(await page.locator('#home-sentences .btn').nth(1).evaluate((b) => getComputedStyle(b).textAlign), 'center');
-  }
+  }));
 });
 
 test('a typed "no" also leaves a list that was to be deleted, and an offer: no tap after it does them', { skip: why }, async (t) => {
-  for (const [locale, first, order, asks, no, still] of [
+  await Promise.all([
     ['en-GB', 'shopping list with milk and eggs', 'delete the whole list', /Delete Shopping list\?/, 'no thanks', /milk[\s\S]*eggs/],
     ['zh-CN', '购物清单：牛奶和鸡蛋', '删除整个清单', /要(?:删除|清空)|删除.*？/, '不要', /牛奶[\s\S]*鸡蛋/],
     ['en-GB', 'set an oven timer for ten minutes', 'Can I add 5 minutes to the oven timer?', /Did you mean/, 'no', /10:00|9:\d\d/],
-  ]) {
+  ].map(async ([locale, first, order, asks, no, still]) => {
     const w = await watched(t, NONE), page = await opened(t, w, { locale }), field = page.locator('#chat').getByRole('textbox');
     await page.locator('#home-sentences button').first().waitFor();
     const say = async (text) => { await field.fill(text); await field.press('Enter'); };
@@ -326,11 +326,11 @@ test('a typed "no" also leaves a list that was to be deleted, and an offer: no t
     // what was there is there, and as it was
     await say(/oven/.test(first) ? 'show my timers' : locale === 'zh-CN' ? '打开购物清单' : 'show my shopping list');
     await until(`still there: ${first}`, async () => still.test(await words(page)));
-  }
+  }));
 });
 
 test('after an update a phone with its old code: Home says so in sight, opens the code there, and both go once it was scanned', { skip: why }, async (t) => {
-  for (const [width, height] of [[1200, 850], [1366, 650], [390, 800]]) {
+  await Promise.all([[1200, 850], [1366, 650], [390, 800]].map(async ([width, height]) => {
     const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } });                            // an address, so that there is a code to show
     const seen = (glasses, asked) => w.post('do/seen', { page: 'abcd1234', glasses, asked }, { headers: { 'Content-Type': 'application/json' } });      // as an old phone does it: in the open
     await seen('refused', '');
@@ -351,7 +351,7 @@ test('after an update a phone with its old code: Home says so in sight, opens th
       assert.equal(await page.locator('#works-code').isVisible(), true, 'and is a press away, as before');
     }
     assert.deepEqual(page.faults, []);
-  }
+  }));
 });
 
 test('what rings or arrives is seen on every screen, once: a timer and a text from the glasses', { skip: why }, async (t) => {

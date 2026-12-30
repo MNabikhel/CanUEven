@@ -1,10 +1,13 @@
 // Every screen that test/screens paints, checked without a browser: each text box is on the display, its lines fit in
 // it, and no two boxes lie on each other. The same scenes are painted by test/screens/render.mjs to be looked at.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { endLongTimers } from './helpers.mjs';
+
+endLongTimers(after);
 
 // a stand-in for the phone's canvas, so the tools draw their pictures: of what is painted only the width of words is asked
 const context = new Proxy({ font: '', canvas: {}, measureText(t) { const px = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1] ?? 24); return { width: [...String(t)].reduce((n, c) => n + (c > '\u2e7f' ? px : px * 0.56), 0) }; }, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }, { get: (o, k) => (k in o ? o[k] : () => {}) });

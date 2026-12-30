@@ -562,8 +562,8 @@ test('glasses: a tap to stop that comes just after a failure or "I didn\'t hear 
     }` });
     assert.deepEqual(mic(r), [true, false, true]);
   });
-  // after a tap that stopped the question, the next one talks at once
-  runs.push(runPage({ askDelayMs: 900, lateTaps: true, steps: scene(`async (page, { says, listens }) => { askText('cap'); await says('Thinking'); await page.wait(50); page.tap(); await says('Stopped.'); await page.wait(60); page.tap(); await page.until('listening', listens); }`) }));
+  // after a tap that stopped the question, the next one talks at once (the answer before it has been there for a while)
+  runs.push(runPage({ askDelayMs: 900, lateTaps: true, steps: scene(`async (page, { says, listens }) => { await page.wait(1200); askText('cap'); await says('Thinking'); await page.wait(50); page.tap(); await says('Stopped.'); await page.wait(60); page.tap(); await page.until('listening', listens); }`) }));
   await Promise.all(runs);
 });
 

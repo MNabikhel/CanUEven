@@ -9,7 +9,18 @@ CLAUDE.md holds the rules. Commands start in the repository's top folder; run `c
 once first. Start nothing heavy beside a running check: timing checks fail on a loaded computer.
 
 ## 1. Which check for which change
-One file: `(cd bridge && env -u ORT_DISABLE_TELEMETRY node --test --test-timeout=420000 test/NAME.test.mjs)`
+All in `bridge/`. Only what failed is printed, then one line with the count; it ends with 1 if anything failed.
+
+    npm test -- orders 'hears*'    # these check files (test/orders.test.mjs, all that begin with hears)
+    npm test -- --near             # the check files that fit your change; for a change to one small part the line above is quicker
+    npm test -- --near COMMIT      # what changed since that commit (HEAD: what is not committed yet); --list prints only the names
+
+`--near` looks at everything that differs from where the work left the development branch (the first line says which
+commit), committed or not. Changed checks and those that use a changed stand-in always run, then the 20 that share the
+rarest words with the changed lines. It is a choice and misses some: the full `npm test` is still needed before a push.
+A new check file `bridge/test/NAME.test.mjs` is found by itself; nothing has to be listed.
+
+By hand, where to look (what the "Also" column names is not part of `npm test`):
 
 | Changed | Test files in `bridge/test/` (NAME) | Also |
 |---|---|---|
@@ -23,14 +34,13 @@ One file: `(cd bridge && env -u ORT_DISABLE_TELEMETRY node --test --test-timeout
 | README, guide, `checks.yml`, version | start-files (quoted words, Node.js version, the lines of `checks.yml`) | |
 
 Changed words on a screen: search `bridge/test` for the old words and run every file that has them.
-`npm test` (`bridge/test/all.mjs`) finds every `*.test.mjs` in `bridge/test` itself; `npm test -- NAME NAME` runs only those.
 
 ## 2. Every check
-`cd bridge && npm test` takes about 25 minutes in one go on a 4-core cloud computer. Faster, in two halves:
+    cd bridge && npm test
 
-    .claude/skills/verify/halves.sh /path/outside/the/repository/full
-
-The folder of the logs has to exist. Run it in the background. It ends with 1 if anything failed; details are in `full-a.log` and `full-b.log`.
+Run it in the background: it says once a minute how far it is and which files are running. One run at a time on a
+computer. A pass is remembered for the day until a file changes; `npm test -- --again` runs it all the same. On GitHub
+the log also has every file with its time, and why a check was left out.
 
 ## 3. The start files and a day with the app
     cd bridge && env -u ORT_DISABLE_TELEMETRY node test/real-start.mjs   # about 70 s; downloads Node.js, parts, speech model
@@ -128,6 +138,8 @@ tried when this was written; starting and rerunning were not.)
   was a real fault.
 - Some checks depend on the hour or the date. Ask whether it would fail at night or near midnight;
   `test/fixtures/set-clock.mjs` and `moved-clock.mjs` set the clock.
+- The local hour can be moved for one file: `TZ=Etc/GMT-9 npm test -- NAME` (nine hours ahead of UTC).
+- A check file is stopped after 7 minutes (`420_000` in `bridge/test/all.mjs`). Keep every file far below that.
 - In a copy or worktree, `bridge/node_modules` may be a link. Never add it (no `git add -f`); read
   `git status` before anything is added.
 
