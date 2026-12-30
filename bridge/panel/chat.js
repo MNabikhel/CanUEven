@@ -550,7 +550,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   }
   function hint() {
     const now = at() ?? {};
-    if (trying()) return t('own');
+    if (trying() || (now.screen === 'try' && now.trying)) return t('own');        // Try it now, while no AI is chosen: what is typed goes to the display, as on Home
     if (chat?.state?.ai === 'none') return t('setup');
     if (now.app) return t('different');
     return t(now.screen === 'settings' ? 'change' : 'need');        // a wish for an app has its own field, on Apps

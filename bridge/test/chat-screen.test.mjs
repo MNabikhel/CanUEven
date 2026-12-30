@@ -116,6 +116,9 @@ test('one field and one button: grey while empty, blue with words, and three sen
   s.at = { screen: 'apps', app: 'pushups' }; await s.chat.look(); assert.equal(s.field.placeholder, 'What should be different?');
   s.at = { screen: 'home' }; computer.state = { ai: 'none', company: '', step: 'choose' }; await s.chat.look();
   assert.equal(s.field.placeholder, 'Ask about setting up'); assert.equal(s.buttons()[0], 'What is LM Studio?');
+  // Try it now says "Ask in your own words": so does its field, where a sentence goes to the display. Not while only the model is missing
+  s.at = { screen: 'try', trying: true }; await s.chat.look(); assert.equal(s.field.placeholder, 'Or say it in your own words');
+  s.at = { screen: 'try' }; await s.chat.look(); assert.equal(s.field.placeholder, 'Ask about setting up'); s.at = { screen: 'home' };
   computer.state = { ai: 'here', company: '', step: 'connect' }; await s.chat.look(); assert.equal(s.buttons()[0], 'Nothing happens after I scan');
   assert.equal(s.page.head.children.filter((e) => e.tag === 'style').length, 1);
 });
