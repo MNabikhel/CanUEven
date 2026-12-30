@@ -127,3 +127,17 @@ test('"throw the shopping list away" asks before it deletes the list, and "throw
   for (const say of ['throw cheese on the list', 'chuck cheese on my list']) { await said(list, say); assert.match(g.screen(), /0\/4[^]*cheese/, say); }
   for (const say of ['throw the milk away', 'throw the list of names away', "don't throw the list away"]) assert.notEqual((await said(list, say)).tool?.ask, true, say);
 });
+
+test('"forget what I said" forgets it: the next question goes to the model without the one before', async () => {
+  const next = 'and how old was he then', sent = () => JSON.stringify(g.sent.at(-1).raw);
+  for (const say of ['forget what I said', 'forget what I just asked', 'please forget my last question', 'delete my questions', 'forget I asked that', '忘掉刚才的问题', '删除我的问题']) {
+    const { reply } = await said('who wrote Hamlet?', say); assert.match(reply, /^(?:Earlier questions are forgotten|之前的问题都忘掉了)/, say);
+    await g.say(next); assert.match(sent(), /how old was he/); assert.doesNotMatch(sent(), /Hamlet/, say);
+  }
+  await said('set a pasta timer for nine minutes', 'forget what I said'); assert.deepEqual(names(), ['pasta']);
+  // these are no order to forget the conversation, and it goes on
+  for (const say of ['never mind', 'forget it', 'forget that', '没事，忘掉吧', 'forget what I said about Priya', "don't forget what I said", 'I forgot what I asked']) {
+    assert.doesNotMatch((await said('who wrote Hamlet?', say)).reply, /are forgotten|忘掉了/, say);
+    await g.say(next); assert.match(sent(), /Hamlet/, say);
+  }
+});

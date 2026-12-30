@@ -5,7 +5,7 @@
 // only be courtesies, or tell something. As soon as one of them asks or wants something, the sentence is not
 // for here: "never mind the price, which one is better?" goes to the model whole.
 import { loosen } from './words.mjs';
-import { alike, correction, summarizesOwn } from '../answers.mjs';
+import { alike, correction, summarizesOwn, FORGETS_ASKED } from '../answers.mjs';
 import { isChinese } from '../lib.mjs';
 import { zhNumber } from '../features/said.mjs';
 
@@ -126,6 +126,8 @@ function away(said, now) {
 export function means(said, now) {
   const shut = away(said, now);
   if (shut) return shut;
+  // "forget what I said" is done by features/touch.mjs: "OK." alone would leave it with the model
+  if (FORGETS_ASKED.test(said.raw.trim().replace(/[’‘]/g, "'").replace(/[\s.!?,]+$/u, ''))) return null;
   // "remove it from my computer" is not about the display
   if (/\bfrom (?:my|the|this) (?:computer|pc|mac|laptop|phone)\b/i.test(said.raw)) return null;
   // with nothing there "I changed my mind" is told to the model
