@@ -6,19 +6,19 @@ import { cut, wrap, widthOf, inLanguage, timeText, LINE_WIDTH, LINES } from './t
 
 const WORDS = {
   en: {
-    list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', left: '{t}: {n} left', none: '{t}: all done', noList: 'There is no list yet.\nSay "make a packing list for a weekend".', noneHere: 'No list on this page.\nFor one on your glasses, ask there.',
+    list: 'List', left: '{t}: {n} left', none: '{t}: all done', noList: 'There is no list yet.\nSay "make a packing list for a weekend".', noneHere: 'No list on this page.\nFor one on your glasses, ask there.',
     said: '{item}, {state}, {at} of {all}', ticked: '{item}, ticked', done: 'ticked', open: 'not ticked',
     allDone: 'All done!', more: 'and {n} more',
     over: 'Not taken: {x} more', long: 'Only the first {x} lines', back: 'Back as it was: {x}', noSuch: 'There is no {x} on this list.', already: 'Already on the list: {x}', empty: 'Nothing is on the list.\nSay "add milk".', gone: 'The list is gone again.', nothing: 'There is nothing to take back.', replaced: 'Say "undo" for {x}', oldOne: 'Old one: "show my old list"', noList_: 'No {x} list. This is another', addedTo: 'Added to {x}', del: 'Delete {x}? {n} things.', delOne: 'Delete {x}? 1 thing.', bring: 'Bring back {x}?', yesNo: 'Tap: yes   Swipe: no',
   },
   zh: {
     said: '{item}，{state}，第 {at} 项，共 {all} 项', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
-    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', noneHere: '这个页面上没有清单。\n眼镜上的清单，请在眼镜上问。', allDone: '全部完成！', more: '还有 {n} 项',
+    list: '清单', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', noneHere: '这个页面上没有清单。\n眼镜上的清单，请在眼镜上问。', allDone: '全部完成！', more: '还有 {n} 项',
     over: '还有 {x} 项没加上', long: '只取了前 {x} 项', back: '已恢复：{x}', noSuch: '清单上没有{x}。', already: '清单上已经有了：{x}', empty: '清单是空的。\n可以说“加牛奶”。', gone: '清单又没有了。', nothing: '没有可以撤销的。', replaced: '说“撤销”找回{x}', oldOne: '旧的：说“显示旧清单”', noList_: '没有{x}清单，这是另一个', addedTo: '已加到{x}', del: '要删除{x}吗？共 {n} 项。', delOne: '要删除{x}吗？共 1 项。', bring: '要找回{x}吗？', yesNo: '轻点：是   滑动：否',
   },
   'zh-Hant': {
     said: '{item}，{state}，第 {at} 項，共 {all} 項', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
-    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', noneHere: '這個頁面上沒有清單。\n眼鏡上的清單，請在眼鏡上問。', allDone: '全部完成！', more: '還有 {n} 項',
+    list: '清單', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', noneHere: '這個頁面上沒有清單。\n眼鏡上的清單，請在眼鏡上問。', allDone: '全部完成！', more: '還有 {n} 項',
     over: '還有 {x} 項沒加上', long: '只取了前 {x} 項', back: '已恢復：{x}', noSuch: '清單上沒有{x}。', already: '清單上已經有了：{x}', empty: '清單是空的。\n可以說「加牛奶」。', gone: '清單又沒有了。', nothing: '沒有可以撤銷的。', replaced: '說「撤銷」找回{x}', oldOne: '舊的：說「顯示舊清單」', noList_: '沒有{x}清單，這是另一個', addedTo: '已加到{x}', del: '要刪除{x}嗎？共 {n} 項。', delOne: '要刪除{x}嗎？共 1 項。', bring: '要找回{x}嗎？', yesNo: '輕點：是   滑動：否',
   },
 };
@@ -193,16 +193,17 @@ export default {
         // the lines around the one the wearer is on; that one in full, over two lines if it needs them
         // as many rows as it needs, the other lines make way for it
         const full = wrap(list.items[list.at].text, LINE_WIDTH - 8, 6), room = Math.max(1, LINES - 4 - Math.max(0, full.length - 2)), from = Math.max(0, Math.min(list.at - 2, all - room));
+        const touches = keys(list.lang, list.items[list.at].done ? 'untick' : 'tick', 'move', 'close');
         const words = [head, ...list.items.slice(from, from + room).flatMap((item, i) => {
           const here = from + i === list.at, mark = `${here ? '>' : '  '} ${item.done ? '[x]' : '[  ]'} `;
           if (!here) return [`${mark}${cut(item.text, LINE_WIDTH - 8)}`];
           return full.map((row, k) => `${k ? '          ' : mark}${row}`);
-        }), list.mark || '', t.listKeys];
+        }), list.mark || '', touches];
         if (!canPaint()) return words;
         const note = [done === all && !(line && list.mark) ? t.allDone : '', list.mark].filter(Boolean).join('   '), clock = timeText(now(), { lang: list.lang });
         if (line && !titleFits(line.text, [`${done}/${all}`, note].filter(Boolean).join('   '), clock)) return words;      // "There is no ... on this list" is read whole
         return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note, clock, before: list.items[list.at - 1], chosen: list.items[list.at],
-          after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: t.listKeys, words });
+          after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: touches, words });
       },
       /** Read out in place of the screen's signs: the line the wearer is on; after a tap on another line, what was ticked too. */
       words() {
@@ -215,14 +216,16 @@ export default {
       },
       tap() {
         if (asking) { const yes = { ...asking, ask: false }; asking = null; this.take(yes); return; }
+        const led = came === 'tap';                                       // here by the last tap, not by a swipe or a word
         came = 'tap';
         const item = tapped = list.items[list.at];
         if (!item) return;
         before = { list: copy(), done }; line = null;
         did(item.done ? 'untick' : 'tick', [item.text], before.list);
         item.done = !item.done;
-        const next = item.done ? list.items.findIndex((i, n) => n > list.at && !i.done) : -1;
-        if (next !== -1) list.at = next;                                  // on to the next one that is open
+        const open = (from) => list.items.findIndex((i, n) => n >= from && !i.done), below = item.done ? open(list.at + 1) : -1;
+        // on to the next one that is open; at the end to what was left out above, but not for somebody who swipes to each line
+        if (below !== -1) list.at = below; else if (item.done && led && open(0) !== -1) list.at = open(0);
       },
       untap() { if (before) ({ list, done } = before); before = null; },
       tick() { if (line && now() - line.at >= NOTE_MS) line = null; },

@@ -11,6 +11,7 @@ import { homePicture, firstPicture, shortPicture, pairPicture, listenShapes, thi
 import { dayPicture } from '../glasses/day.js';
 import { pieces } from '../glasses/display.js';
 import { makeTools } from '../glasses/index.js';
+import { withHold } from '../glasses/menu.js';
 import { parted, pixelsOf, widthOf, wrap, wrapDots, LINE_WIDTH } from '../glasses/text.js';
 
 const LONG = 'a very long line that goes on and on until it has been cut off somewhere, and then a little more of the same', ZH = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
@@ -171,6 +172,17 @@ test('a list that was deleted leaves the first screen and makes room there, its 
     assert.equal(g.text.split('\n').at(-1), close); assert.ok(g.text.split('\n').length <= 9);
     g.tools.close(); assert.equal(g.tools.note, without);
     g.tools.take({ kind: 'list', do: 'undo', lang }); assert.match(g.all(), /milk/); g.tools.close(); assert.match(g.tools.note, /Food/);
+  }
+});
+test('after the last line of a list the choice goes to what is still open above, and on a ticked line the touch says that it unticks', () => {
+  for (const [lang, tick, untick] of [['en', 'Tap: tick', 'Tap: untick'], ['zh', '轻点：打勾', '轻点：取消打勾'], ['zh-Hant', '輕點：打勾', '輕點：取消打勾']]) {
+    const g = worn(), touch = () => g.bottom().split('   ')[0], marks = () => g.tools.list.items.map((i) => (i.done ? 'x' : '-')).join('');
+    g.tools.take({ kind: 'list', do: 'start', title: 'Food', items: ['milk', 'eggs', 'bread'], lang }); assert.equal(touch(), tick);
+    g.tools.down(); g.tools.tap(); g.tools.tap(); assert.equal(marks(), '-xx');
+    assert.equal(g.tools.list.at, 0, 'milk was left out: it is the next one'); assert.match(g.shapes(), /milk/); assert.equal(touch(), tick); fits(g.scene, lang);
+    g.tools.down(); assert.equal(touch(), untick); fits(g.scene, lang); assert.ok(pixelsOf(withHold(g.bottom())) <= 552); assert.match(withHold(g.bottom()), /Swipe|滑动|滑動/);
+    g.tools.up(); g.tools.tap(); assert.equal(marks(), 'xxx'); assert.equal(touch(), untick, 'all done: one tap more takes a tick off, and the line says so');
+    g.tools.tap(); assert.equal(marks(), '-xx'); assert.equal(touch(), tick);
   }
 });
 test('a timer without a name is not mistaken for a time of day on the first screen', () => {
