@@ -21,11 +21,11 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const MODELS = { models: [{ type: 'llm', key: 'stand-in', display_name: 'Stand-in', loaded_instances: [{ id: 'stand-in', config: { context_length: 16384 } }], max_context_length: 32768 }] };
 
 async function standIn(t, answer) {
-  const seen = [];
-  const server = http.createServer((req, res) => { seen.push(req.url); answer(res); });
+  const seen = [], open = new Set();                                       // open: the questions nobody has given up yet
+  const server = http.createServer((req, res) => { seen.push(req.url); open.add(res); res.on('close', () => open.delete(res)); answer(res); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.closeAllConnections(); server.close(); });
-  return { url: `http://127.0.0.1:${server.address().port}/v1`, seen };
+  return { url: `http://127.0.0.1:${server.address().port}/v1`, seen, open };
 }
 const list = (res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(MODELS)); };
 
@@ -56,7 +56,9 @@ test('the first look at Settings does not wait for a silent LM Studio, and the l
   assert.equal(quick.models, null, 'answered before the list was there');
   assert.equal(quick.provider, 'lmstudio');
   // Home: what the settings say is told at once, and the model is said to be unknown, not missing
-  await sleep(5500);                                                  // the questions above have run out
+  assert.ok(lm.seen.length, 'LM Studio was asked');
+  // the questions above end, sooner than after their five seconds, and none comes after them
+  for (let still = 0; still < 5; still = lm.open.size ? 0 : still + 1) { for (const res of lm.open) res.destroy(); await sleep(40); }
   lm.seen.length = 0;
   const soon = await (await fetch(`${base}health?quick=1`)).json();
   assert.deepEqual([soon.llm.checking, soon.llm.ok, soon.llm.error, soon.llm.cloud, soon.llm.at, soon.stt.ok], [true, false, undefined, false, 'here', true]);
