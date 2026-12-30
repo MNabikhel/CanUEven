@@ -19,7 +19,7 @@ const hook = pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.m
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-speech-test-'));
 const cleanEnv = withoutShellSettings({
-  SETTINGS_FILE: path.join(tmp, 'settings.env'), DATA_DIR: tmp, STT_CHINESE: '', STT_LANGUAGE: '', STT_MODEL: '', PROVIDER: '',
+  STT_CHINESE: '', STT_LANGUAGE: '', STT_MODEL: '', PROVIDER: '',
   OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '',
   SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', STT_URL: '', STT_CMD: '', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
   FAKE_ASR_LANG: '', FAKE_ASR_FAIL: '', FAKE_ASR_DELAY_MS: '', FAKE_ASR_DOWNLOAD_MS: '',
@@ -67,10 +67,10 @@ const started = [];
 async function startBridge(env, load = hook) {
   await fakeReady;
   const port = await freePort();
-  const callLog = path.join(tmp, `calls-${port}.jsonl`);
-  const out = { port, log: '', calls: () => fs.readFileSync(callLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) };
+  const callLog = path.join(tmp, `calls-${port}.jsonl`), dir = env.DATA_DIR ?? fs.mkdtempSync(path.join(tmp, 'own-'));   // a folder of its own: two that start in one take away what the other is just saving
+  const out = { port, dir, log: '', calls: () => fs.readFileSync(callLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) };
   out.child = spawn(process.execPath, ['--import', load, serverFile], {
-    env: { ...cleanEnv, PORT: String(port), LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, FAKE_ASR_LOG: callLog, ...env },
+    env: { ...cleanEnv, PORT: String(port), LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, FAKE_ASR_LOG: callLog, SETTINGS_FILE: path.join(dir, 'settings.env'), DATA_DIR: dir, ...env },
   });
   out.child.stdout.on('data', (d) => { out.log += d; });
   out.child.stderr.on('data', (d) => { out.log += d; });
@@ -104,7 +104,7 @@ test('built-in speech: the model on disk is used without the internet, and the s
   assert.equal(loads.length, 1);
   assert.equal(loads[0].allowRemoteModels, false, 'the first try never downloads');
   assert.equal(loads[0].name, 'Xenova/whisper-base');
-  assert.equal(loads[0].cacheDir, path.join(tmp, 'models'));
+  assert.equal(loads[0].cacheDir, path.join(b.dir, 'models'));
 }));
 
 async function until(what, ok, ms = 30000) {
