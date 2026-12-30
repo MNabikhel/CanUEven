@@ -141,3 +141,11 @@ test('"forget what I said" forgets it: the next question goes to the model witho
     await g.say(next); assert.match(sent(), /Hamlet/, say);
   }
 });
+
+test('a clear question about privacy gets the written answer, also in the middle of a conversation', async () => {
+  for (const say of ['is this conversation private', 'is my data private?', 'does anything leave this computer?', 'where does my voice go?', 'are you sending this to OpenAI?', 'who gets my questions?', '我说的话会传出去吗？']) {
+    const { reply, tool } = await said('who wrote Hamlet?', say);
+    assert.equal(tool?.do, 'hold', say); assert.match(reply, /Questions go only to the model on your computer|问题只交给你电脑上的模型/, say);
+  }
+  for (const say of ['is this private?', 'is this private property?', 'is my Instagram private?', 'is ChatGPT private?', 'where does my money go?', 'who gets my house when I die?', 'are you sending this to Anna?', 'is anyone listening?', '消息会传出去吗？']) assert.notEqual((await said('who wrote Hamlet?', say)).tool?.do, 'hold', say);
+});
