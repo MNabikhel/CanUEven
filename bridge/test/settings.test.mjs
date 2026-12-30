@@ -768,6 +768,25 @@ test('while a save is under way, Undo cannot be pressed: it could not call the s
   }
 });
 
+test('Work IQ without an encrypted way for the phone: said before the tick, and after Save where to go', async () => {
+  // listening to this computer only, so that no VPN of the computer that runs this counts
+  const dir = `${settingsFile}.way`, way = async (more) => (await request(await startBridge({ ...unset, SETTINGS_FILE: dir, HOST: '127.0.0.1', ...more }), 'GET', 'pc')).json;
+  const { safeWay, encryptedOnly } = await way({}); assert.deepEqual([safeWay, encryptedOnly], [false, false], 'known while Work IQ is still off');
+  assert.equal((await way({ REMOTE_URL: 'https://a.example.ts.net' })).safeWay, true);
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), at = js.indexOf("form.addEventListener('submit'"), code = js.slice(at, js.indexOf('\n// ---- Settings: updates', at)), tells = js.slice(js.indexOf('const noSafeWay ='), js.indexOf("$('remote').addEventListener"));
+  for (const [pc, typed, workWas, after, hidden] of [[{ safeWay: false }, '', false, /^Saved\. The phone and the glasses get no answers until “Away from this Wi-Fi” is set up/, false], [{ safeWay: true }, '', false, /^Saved\. In use/, true],
+    [null, '', false, /^Saved\. In use/, true], [{ safeWay: false }, 'https://a.example.ts.net', false, /^Saved\. Scan the new code/, true], [{ safeWay: false }, '', true, /^Saved\. In use/, false]]) {
+    const s = savePart(), { page, $ } = s, later = []; let submit;
+    Object.assign(page, { pc, sleep: () => null, windowSaved: '', waysKey: '', drawSettings: () => { page.dirty = false; }, drawWindow() {}, setTimeout: (f) => later.push(f), refreshHealth() {}, refreshPc: async () => {}, refreshLm() {}, whenMay() {}, post: async () => ({ workIq: { on: true }, window: { on: false }, remoteUrl: typed }) });
+    page.form.addEventListener = (name, f) => { submit = f; };
+    page.settings = { provider: 'lmstudio', keys: {}, workIq: { on: workWas }, window: { on: false }, remoteUrl: '' }; s.run('saved()');
+    $('workiq').checked = $('workiq-ok').checked = true; $('language').value = 'zh'; $('remote').value = typed; s.run('changed()'); s.run(`${tells}\n${code}`);
+    s.run('drawNoWay()'); assert.equal($('workiq-no-way').hidden, hidden);
+    await submit({ preventDefault() {} }); assert.match($('saved').textContent, after); for (const f of later) f();
+    assert.equal(Boolean($('saved').textContent), Boolean(typed) || (!workWas && pc?.safeWay === false), 'what is still to do stays');
+  }
+});
+
 test('a window that was open while another one saved does not put the old settings back', async () => {
   const port = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.two` }), at = (await request(port, 'GET', 'settings')).json;
   const form = { provider: 'lmstudio', model: '', language: 'en,zh', chinese: 'simplified', think: false, showThinking: false, workIq: false, remoteUrl: '' };

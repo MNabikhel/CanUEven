@@ -1922,9 +1922,9 @@ let autoLoadFailedAt = 0;                  // when loading on the phone's sign o
 /** The ways the phone can reach this computer. With Work IQ on, only the encrypted ones.
  *  Listening to this computer only, just the address away from the Wi-Fi is left: a program on
  *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
-async function targets() {
+async function targets(safely = Boolean(cfg.workIq)) {
   const all = await phoneTargets({ port: PORT, code: seal.code(), remoteUrl: cfg.remoteUrl });
-  return onlyEncrypted(onlyFromAnywhere(all, LOCAL_ONLY), Boolean(cfg.workIq));
+  return onlyEncrypted(onlyFromAnywhere(all, LOCAL_ONLY), safely);
 }
 /** With Work IQ on, answers can hold company information, so another device gets them only
  *  over an encrypted connection: through the https address (served by a program on this
@@ -2239,8 +2239,9 @@ function phoneWayNow() {
 }
 /** How the phone reaches this computer, and what else the screen looks at. No address with the key. */
 async function pcView() {
-  const ways = await targets();
+  const ways = await targets(), safe = cfg.workIq ? ways : await targets(true);
   return {
+    safeWay: safe.some((t) => !t.otherVpn),                                  // is there an encrypted way for the phone? Settings says so before Work IQ is switched on
     // the address the phone used is none of this computer's any more: it went to another network
     addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
     phoneWay: phoneWayNow(), codeAt: seal.changedAt(),                       // codeAt: the code was used, so another one is shown now

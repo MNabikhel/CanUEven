@@ -678,6 +678,7 @@ async function refreshPc() {
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
   drawWays();
   drawStatus();
+  drawNoWay();
   news($('phone-way'), phoneWay(pc));
 }
 
@@ -1246,6 +1247,11 @@ async function checkKey() {
   if (keyAgain) { keyAgain = false; if (!current() && $('api-key').value.trim()) checkKey(); }
 }
 
+/** With Work IQ on, the phone is answered only over an encrypted connection: is there none? An address just typed counts. */
+const noSafeWay = () => pc?.safeWay === false && !/^https:\/\/./i.test($('remote').value.trim());
+const drawNoWay = () => { $('workiq-no-way').hidden = !noSafeWay(); };
+$('remote').addEventListener('input', drawNoWay);
+
 // Work IQ: only with LM Studio; switching it on asks for a tick first
 function drawWorkIqPart() {
   const cloud = Boolean(SERVICES[chosen()]), on = $('workiq').checked && !cloud;
@@ -1254,6 +1260,7 @@ function drawWorkIqPart() {
   $('workiq-part').hidden = !on;
   $('workiq-warn').hidden = !on || Boolean(settings?.workIq?.on);        // the warning is for switching it on
   if ($('workiq-warn').hidden) $('workiq-ok').checked = false;
+  drawNoWay();
   const program = form.elements.workiqVia.value === 'program';
   $('workiq-program-part').hidden = !program;
   $('workiq-lmstudio-part').hidden = program;
@@ -1604,9 +1611,11 @@ form.addEventListener('submit', async (e) => {
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. If it is not on this computer yet, it is downloaded (about 115 MB), which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
-    const windowWas = Boolean(settings?.window?.on), remoteWas = settings?.remoteUrl ?? '';
+    const windowWas = Boolean(settings?.window?.on), remoteWas = settings?.remoteUrl ?? '', workWas = Boolean(settings?.workIq?.on);
     settings = await post('settings', { ...data, ...(switching ? { cloudOk: true } : {}), mark: settings?.mark });
     if (switching) chat?.screen();
+    if (data.workIq && !workWas) await refreshPc();            // Tailscale may have been switched on meanwhile
+    const noWay = data.workIq && !workWas && noSafeWay();
     windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
       ? settings.window.problem
         ? `Saved, but the window cannot be fetched yet: ${settings.window.problem}. Until then CanUEven opens in the web browser.`
@@ -1615,8 +1624,8 @@ form.addEventListener('submit', async (e) => {
     if (edits === sent) {
       drawSettings();
       const newCode = Boolean(settings.remoteUrl) && settings.remoteUrl !== remoteWas;      // the phone still has the old one: this stays until something else is changed
-      note('saved', newCode ? 'Saved. Scan the new code on Home with the phone.' : windowSaved ? 'Saved.' : 'Saved. In use from the next question.', 'good');   // the window says its own "next start"
-      if (!newCode) setTimeout(() => { if (edits === sent && !dirty) { note('saved', ''); } }, 6000);
+      note('saved', noWay ? 'Saved. The phone and the glasses get no answers until “Away from this Wi-Fi” is set up, further down on this page.' : newCode ? 'Saved. Scan the new code on Home with the phone.' : windowSaved ? 'Saved.' : 'Saved. In use from the next question.', 'good');   // the window says its own "next start"
+      if (!newCode && !noWay) setTimeout(() => { if (edits === sent && !dirty) { note('saved', ''); } }, 6000);
     } else {                                                   // more was changed while this was being checked: it stays, unsaved
       asSaved = JSON.stringify(data);
       drawWindow(); drawLines();
