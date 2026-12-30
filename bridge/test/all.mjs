@@ -121,7 +121,7 @@ if (!good) console.log(`\nNot good: ${bad.map(plain).join(' ')}`);
 console.log(sum); still();
 if (good && measure) {
   // Only the files that take more than twice as long as the one in the middle are named: the others hardly change how the parts end.
-  const browser = Object.fromEntries(Object.entries(known.browser ?? {}).map(([n, s]) => [n, github ? s : Math.round(took.get(`${n}.test.mjs`) ?? s)]));
+  const browser = Object.fromEntries(Object.entries(known.browser ?? {}).map(([n, s]) => [n, github ? s : Math.round(took.get(`${n}.test.mjs`) ?? s) || s]));
   const all = [...took].filter(([f]) => !(name(f) in browser)).sort((a, b) => b[1] - a[1]), line = 2 * all[Math.floor(all.length / 2)][1], long = all.filter(([, s]) => s > line), rest = all.slice(long.length);
   const others = Math.max(0.1, Math.round(rest.reduce((n, [, s]) => n + s, 0) / rest.length * 10) / 10);
   fs.writeFileSync(path.join(dir, 'times.json'), `${JSON.stringify({ others, files: Object.fromEntries(long.map(([f, s]) => [name(f), Math.round(s)])), browser, beside: known.beside }, null, 1)}\n`);
