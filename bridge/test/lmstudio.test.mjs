@@ -481,10 +481,10 @@ test('the window of its own is a choice in Settings, and asking again clears the
 // closed. How LM Studio is opened with its window is in lm-window.test.mjs.
 
 /** A stand-in lms at `file` that writes down what it was asked into `argsFile`, says `said`
- *  and ends with `code`. */
-function lmsStandIn(file, argsFile, { said = '', code = 0 } = {}) {
+ *  and ends with `code`. more: a line for each time it is run. */
+function lmsStandIn(file, argsFile, { said = '', code = 0, more = false } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `#!/bin/sh\necho "$@" > "${argsFile}"\n${said ? `echo "${said}"\n` : ''}exit ${code}\n`, { mode: 0o755 });
+  fs.writeFileSync(file, `#!/bin/sh\necho "$@" ${more ? '>>' : '>'} "${argsFile}"\n${said ? `echo "${said}"\n` : ''}exit ${code}\n`, { mode: 0o755 });
 }
 
 /** startLmStudio(url) in a node of its own, with `home` as the home folder and only `pathDirs`
@@ -625,15 +625,14 @@ const stopGroup = (child) => { try { process.kill(-child.pid, 'SIGKILL'); } catc
 test('two requests to start LM Studio at the same time run lms once', { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-twice-'));
   const starts = path.join(home, 'starts');
-  slowLms(home, starts);
+  lmsStandIn(path.join(home, '.lmstudio', 'bin', 'lms'), starts, { more: true, code: 1 });
   const url = `http://127.0.0.1:${await freePort()}/v1`;
   const child = spawn(process.execPath, ['--input-type=module', '-e',
-    `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); startLmStudio(process.argv[1]); startLmStudio(process.argv[1]);`, url], {
+    `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); await Promise.all([startLmStudio(process.argv[1]), startLmStudio(process.argv[1])]); process.exit(0);`, url], {
     env: { HOME: home, USERPROFILE: home, PATH: process.env.PATH, LM_STUDIO_WINDOW: '0' }, detached: true, stdio: 'ignore',
   });
   try {
-    for (const t0 = Date.now(); !fs.existsSync(starts); await sleep(20)) assert.ok(Date.now() - t0 < 5000, 'lms was not run');
-    await sleep(1000);                                                     // time for a second lms, if there were one
+    assert.equal(await new Promise((r) => { child.once('exit', r); }), 0, 'both have their answer');      // each after its lms, if there were two
     assert.deepEqual(fs.readFileSync(starts, 'utf8').trim().split('\n'), [`server start --port ${new URL(url).port}`]);
   } finally {
     stopGroup(child);
@@ -731,7 +730,9 @@ test('without LM Studio the start window says so at once, and never to wait for 
     assert.match(said, /^LM Studio was not found on this computer\. The app screen shows the ways to get answers\./);
     assert.doesNotMatch(said, /Asking LM Studio|LM Studio is starting|nothing to press/);
     assert.match(said, /AI model: not chosen yet/);
-    await sleep(1500);                                                    // the start of the server has given up by now
+    await until('the last line about the start', () => /Leave this window open/.test(said), 20000);
+    // what became of the server's start is said right after that line; two questions answered later, it has been
+    for (let i = 0; i < 2; i++) assert.equal((await fetch(`http://127.0.0.1:${env.PORT}/k/${KEY}/lmstudio`, { headers: { Host: `localhost:${env.PORT}` } })).status, 200);
     assert.equal(said.match(/LM Studio (was not found|is not on this computer)/g).length, 1, `said twice:\n${said}`);
     assert.doesNotMatch(said, /Developer tab/, 'nothing has to be set up inside LM Studio');
   } finally {
@@ -743,14 +744,16 @@ test('without LM Studio the start window says so at once, and never to wait for 
 test('LM Studio loads its model while the speech model is being opened, not after it', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-beside-')), l = smallLm([{ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] }]), at = await l.on(), bridgePort = await freePort();
   let said = '';
-  // the speech model takes three seconds: whoever waits for it is seen
-  const child = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.mjs')).href, path.join(here, '..', 'start.mjs')], { env: cleanEnv({
+  // the speech model opens only when this check lets it: whoever waits for it is seen
+  const go = path.join(home, 'open it'), held = `data:text/javascript,${encodeURIComponent(`import fs from 'node:fs'; const wait = setTimeout;
+    globalThis.setTimeout = (f, ms, ...args) => { if (ms !== 3000000) return wait(f, ms, ...args); const look = setInterval(() => { if (fs.existsSync(${JSON.stringify(go)})) { clearInterval(look); f(...args); } }, 20); return look; };`)}`;
+  const child = spawn(process.execPath, ['--import', held, '--import', pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.mjs')).href, path.join(here, '..', 'start.mjs')], { env: cleanEnv({
     HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0',
-    LLM_URL: `http://127.0.0.1:${at}/v1`, STT_URL: '', STT_CMD: '', FAKE_ASR_DELAY_MS: '3000' }) });
+    LLM_URL: `http://127.0.0.1:${at}/v1`, STT_URL: '', STT_CMD: '', FAKE_ASR_DELAY_MS: '3000000' }) });
   child.stdout.on('data', (d) => { said += d; }); child.stderr.on('data', (d) => { said += d; });
   try {
     await until('the model being loaded', () => l.models[0].loaded_instances.length, 20000);
-    assert.doesNotMatch(said, /Speech-to-text:/, 'the speech model is still being opened');
+    assert.doesNotMatch(said, /Speech-to-text:/, 'the speech model is still being opened'); fs.writeFileSync(go, '');
     await until('the window saying how it is', () => /Speech-to-text: .*OK/.test(said), 20000);
     await sleep(200);
     assert.equal(l.loads, 1, 'and it is asked for once');
@@ -925,7 +928,8 @@ test('LM Studio is opened for the first time, with no model in it: Home asks for
     await until('lms being asked, without a press', async () => { await b.view(); return starts().length; });
     await l.on(closed);
     await until('LM Studio being seen with no model', async () => (await llm()).code === 'no model', 15000);
-    await sleep(1500);                                                       // the start is over, and with it the first look for a model to load
+    // the start is over, and with it the first look for a model to load: it began before these two looks
+    await until('the start being over', async () => !(await b.view()).starting); await llm();
     assert.equal((await llm()).code, 'no model'); assert.equal(l.loads ?? 0, 0);
     l.models.push({ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] });
     const now = await llm();
@@ -946,18 +950,19 @@ test('lms that cannot be run yet, because LM Studio is still putting it in place
   // a child whose spawn answers as Windows does for a file that is still being written, then as lms that has a reason of its own
   const at = (code) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['--input-type=module', '-e', `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; import { EventEmitter } from 'node:events';
-      let runs = 0; cp.spawn = () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); const first = ++runs === 1;
+      let runs = 0, waited = 0; const wait = setTimeout; globalThis.setTimeout = (f, ms, ...args) => { if (ms !== 2000) return wait(f, ms, ...args); waited += ms; return wait(f, 1, ...args); };      // the pause before the second try is counted, not sat out
+      cp.spawn = () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); const first = ++runs === 1;
         setImmediate(() => { if (first) c.emit('error', Object.assign(new Error('x'), { code: ${JSON.stringify(code)} })); else { c.stdout.emit('data', 'Error: not yet'); c.emit('close', 1, null); } }); return c; };
       syncBuiltinESMExports();
-      const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = await startLmStudio(${JSON.stringify(url)}); process.stdout.write(JSON.stringify({ ...r, runs }), () => process.exit(0));`], { env: cleanEnv({ HOME: home, USERPROFILE: home, LM_STUDIO_WINDOW: '0' }) });
+      const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = await startLmStudio(${JSON.stringify(url)}); process.stdout.write(JSON.stringify({ ...r, runs, waited }), () => process.exit(0));`], { env: cleanEnv({ HOME: home, USERPROFILE: home, LM_STUDIO_WINDOW: '0' }) });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     child.on('close', () => { try { resolve(JSON.parse(out)); } catch { reject(new Error(out)); } });
   });
   try {
     fs.mkdirSync(dir, { recursive: true }); for (const name of ['lms', 'lms.exe']) fs.writeFileSync(path.join(dir, name), '');
     const [busy, refused] = await Promise.all([at('EBUSY'), at('EACCES')]);
-    assert.equal(busy.runs, 2); assert.match(busy.why, /it said: Error: not yet/);
-    assert.equal(refused.runs, 1); assert.match(refused.why, /did not let CanUEven run/);
+    assert.equal(busy.runs, 2); assert.equal(busy.waited, 2000); assert.match(busy.why, /it said: Error: not yet/);
+    assert.equal(refused.runs, 1); assert.equal(refused.waited, 0); assert.match(refused.why, /did not let CanUEven run/);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
