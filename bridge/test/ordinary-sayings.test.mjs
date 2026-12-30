@@ -18,6 +18,8 @@ test('"thanks, that\'s all" right after a timer or a reminder leaves it running'
   }
   await said('remind me in three hours to take my pills', "thanks, that's all"); assert.deepEqual(names(), ['take my pills']);
   await said('set a tea timer for five minutes', 'set a rice timer for ten minutes', "ok thanks, that's all"); assert.deepEqual(names(), ['tea', 'rice']);
+  for (const order of ['add five minutes', 'five minutes more', 'pause it']) { await said('set a pasta timer for nine minutes', order, "thanks, that's all"); assert.deepEqual(names(), ['pasta'], order); }
+  await said('set a pasta timer for nine minutes', 'set a tea timer for five minutes', 'cancel the tea timer', "thanks, that's all"); assert.deepEqual(names(), ['pasta']);
 });
 
 test('... and what is meant for the timer still stops it, above all one that rings', async () => {
