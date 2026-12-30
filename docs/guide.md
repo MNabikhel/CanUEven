@@ -438,7 +438,7 @@ question is in. The answer comes back in the language of the question.
   permitted". Read it before you use it for work.
 - Add names that are misheard under **Names** on the screen **My things**.
 - The glasses answer Mandarin in Chinese. Every screen on the computer and
-  the page on the phone can be read in Chinese too. No native speaker has read the Chinese texts yet.
+  the page on the phone can be read in Chinese too. The Chinese texts are not checked by a native speaker yet.
 - The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
   Chinese well.
 - Speech is turned into text on the computer, also when a cloud model is in use. Only a speech
@@ -494,7 +494,7 @@ question to the AI [does go](security.md#what-travels-where), switch or not.
 ## Use GitHub Copilot instead (cloud)
 
 If you have a paid GitHub Copilot plan, or your company gives you one, CanUEven can ask Copilot. It is off until
-you choose it. **Nobody has tried this with a real key yet.**
+you choose it. **It is not tested with a real key yet.**
 
 > **This is a cloud option.** Every question, and every answer, goes to GitHub and from there to the company that
 > made the model: OpenAI, Anthropic, Google or xAI. It uses your Copilot allowance, or your company's, and beyond
@@ -974,8 +974,8 @@ Outside the folder, and not under CanUEven's control:
 
 ## What comes next
 
-1. **Try it on real glasses, and write down what works.** One person has tried CanUEven with real G2 glasses, but whether the display,
-   the taps, the microphone and the answers worked is not known. This is still the main open step.
+1. **Try it on real glasses, and write down what works.** Whether the display, the taps, the microphone
+   and the answers work there is not confirmed. This is still the main open step.
 2. **Everyday use.** Loading by code stops when the phone locks. The lasting route is to
    package the app and install it on the owner's phone as a beta tester (`evenhub pack`,
    then invite their email). That needs the bridge on a stable `https://` address: see

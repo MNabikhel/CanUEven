@@ -276,15 +276,15 @@ zh: 常用端口被别的程序占了时，CanUEven 可能改用另一个端口�
 when: glasses!=now
 ask: the glasses show nothing; glasses stay dark; my glasses are blank; phone works but glasses do not; glasses not lighting up; nothing on the glasses; why do my glasses not answer
 问: 眼镜上什么都没有; 眼镜不亮; 眼镜黑屏; 手机连上了眼镜没有; 眼镜没有显示
-en: In the Even app, check that the glasses are connected, put them on, and scan the code on Home again. So far one person has tried CanUEven on real glasses; what worked is not known.
-zh: 请在 Even 应用里看眼镜是否已连接，戴上眼镜，再扫一次主页上的码。目前只有一个人在真眼镜上试过 CanUEven，哪些部分能正常用，还不知道。
+en: In the Even app, check that the glasses are connected, put them on, and scan the code on Home again. This is a beta, not confirmed on real glasses yet.
+zh: 请在 Even 应用里看眼镜是否已连接，戴上眼镜，再扫一次主页上的码。这是测试版，在真眼镜上能否正常用还没有确认。
 place: home.trouble
 
 ## real-glasses
 ask: has it been tested on real glasses; does it work on the real g2; is it tested; which glasses work
 问: 在真眼镜上测过吗; 支持哪些眼镜; 真的能在 g2 上用吗
-en: It is made for Even Realities G2. So far one person has tried it on real glasses; what worked is not known. We test it with Even's simulator on Linux.
-zh: 它是为 Even Realities G2 做的。目前只有一个人在真眼镜上试过，哪些部分能正常用，还不知道。我们是在 Linux 上用 Even 的模拟器测试的。
+en: It is made for Even Realities G2. This is a beta: checked in Even's simulator on Linux, not confirmed on real glasses yet.
+zh: 它是为 Even Realities G2 做的。这是测试版：在 Linux 上用 Even 的模拟器检查过，在真眼镜上能否正常用还没有确认。
 
 ## touchpad
 ask: how do i use the touchpad; how do i ask a question on the glasses; what does a double tap do; how do i stop an answer; how do i turn the page
@@ -295,8 +295,8 @@ zh: 轻点开始听，再轻点一下发送。向下滑翻页。点两下返回�
 ## battery
 ask: battery drains fast; kills my phone battery; battery on g2; does it drain the battery; battery life; how long does the battery last; uses a lot of battery
 问: 很费电吗; 耗电吗; 电池能用多久
-en: I do not know: nobody has measured it on real glasses. The phone has to stay unlocked with the Even app open, which uses its battery.
-zh: 我不知道，还没有人在真眼镜上量过耗电。手机要一直亮着并开着 Even 应用，会耗电。
+en: I do not know: it has not been measured on real glasses. The phone has to stay unlocked with the Even app open, which uses its battery.
+zh: 我不知道，还没有在真眼镜上量过耗电。手机要一直亮着并开着 Even 应用，会耗电。
 
 ## no-glasses
 ask: i do not have the glasses yet; i dont have glasses; i do not have glasses; i have no glasses; can i try it without glasses; try without glasses; simulator; test it first

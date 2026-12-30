@@ -64,6 +64,8 @@ a minute, and there it also presses the buttons in a browser.
 - **Some decisions belong to the person at the computer.** Do not accept Microsoft's
   licence terms for Work IQ for anyone, do not sign in for them, and do not write LM
   Studio's own files. Talk to LM Studio only through its server and its `lms` command.
+  One exception, decided by the owner on 2026-12-29: CanUEven may start LM Studio's own program
+  the way a person does (docs/product.md).
   (`lms get <model>` downloads several GB at once without asking: do not use it to look
   a model up.)
 - **The promises in docs/security.md hold.** Questions and answers are not logged or
@@ -93,7 +95,9 @@ that was given another branch to work on asks the owner which one holds before i
   reads each lane, tries it, and merges it into the development branch; it deletes nothing.
 - **The owner** alone decides about merging, releasing, branch protection and the default
   branch. The owner has no G2 glasses: do not ask for a try on them. Use Even's simulator
-  (`test/run-simulator-test.sh`), and say that nobody has tried real ones.
+  (`test/run-simulator-test.sh`), and say that the change is not confirmed on real ones. Never
+  write that anything works on them. Say what is tested and what is not tested yet, not how many
+  people have tried it.
 
 **Is it worth doing?** The owner asked for this on 2026-12-24. Before a piece of work starts, and
 again when its result is in, whoever does it asks: would a person using CanUEven notice, and is

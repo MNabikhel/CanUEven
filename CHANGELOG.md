@@ -5,9 +5,9 @@ see [Updating CanUEven](README.md#updating-canueven).
 
 ## 0.7.4
 
-One person has now tried CanUEven with real G2 glasses, and it seemed broken to them: a vision model (one for pictures) was in
-use in LM Studio. The QR code also disappeared, and getting it back was confusing. We do not know which model it was, nor what
-worked on the glasses. The first three points are about that. It is still a beta.
+The first three points are about two things that were confusing. When a vision model (one for pictures) was in use in LM Studio,
+CanUEven could seem broken. And the QR code disappeared after the scan, without a word on how to get it back. It is still a beta,
+and not confirmed on real glasses.
 
 To install a downloaded update, close CanUEven, its small start window too, not only the page, and start it again. Then scan the
 code on Home: a page that is still open on your phone stays the old one until you do. If timers or lists are on it, wait two
@@ -62,7 +62,7 @@ minutes after the start before you scan. Coming from 0.6.0 or older, read first 
   - When you tick your way down to the end of a list, it goes back to what you left out above.
   - Captions and Listen along say on every screen that a double tap ends them. What was said is gone then.
 
-Nobody has tried these changes on real glasses, with the real LM Studio, in a company network, or by hand on Windows or a Mac.
+Not tested yet: these changes on real glasses, with the real LM Studio, in a company network, or by hand on Windows or a Mac.
 They were checked on Linux with stand-ins for the AI, the phone and the glasses. More is in [what was tested](docs/tested.md),
 and what still goes wrong in [the known faults](docs/known-faults.md).
 

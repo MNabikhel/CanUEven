@@ -1,21 +1,19 @@
 # What was tested, in detail
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
-each part was tried, with what, and what nobody has tried. Most of it was written up for version 0.6.0, on
+each part was tried, with what, and what is not tested yet. Most of it was written up for version 0.6.0, on
 December 22 and 23, 2026; what is new in 0.7.0 was added on December 26 and 29, and what is new in 0.7.1 on December 29, what is new in 0.7.2 on December 29 and 30, and what is new in 0.7.3 and 0.7.4 on December 30. Many parts were tried on their own,
 before the finished version was put together. The automated checks were run on the finished version.
 
-**One person has used version 0.7.0 on a Windows computer with the real LM Studio,** on December 29, 2026. Questions
+**Version 0.7.0 was used on a Windows computer with the real LM Studio,** on December 29, 2026. Questions
 were answered. LM Studio's own window did not open; with a test version of 0.7.1 it did, the same day. That was ordinary use, not a test of every part: where this page says that
 something was not tried on Windows or with LM Studio, nothing more is known about it than before.
 
-**One person with real G2 glasses has tried CanUEven.** Two things confused them. A vision model (one for pictures) was in
-use in LM Studio, so that CanUEven seemed broken. And the QR code disappeared, and they had trouble getting it back. Which model it
-was is not known, nor whether the display, the taps, the microphone and the answers worked. So nothing on this page counts as
-working on real glasses. Where it says that real glasses, a real phone or the real Even app were not tried, nothing more is known than before.
+**CanUEven is not confirmed on real glasses.** Whether the display, the taps, the microphone and the answers work there is not
+known. So nothing on this page counts as working on real glasses.
 
 **What is new in 0.7.4.** All of it was checked on Linux with stand-ins, and none of it on real glasses, in the real Even app, with a
-real model in LM Studio, or by hand on Windows or a Mac. No native reader has read the new Chinese words:
+real model in LM Studio, or by hand on Windows or a Mac. The new Chinese words are not checked by a native reader yet:
 
 | New | Tried with | Not tried |
 | --- | --- | --- |
@@ -88,21 +86,20 @@ code and looked at. "Helper" means an AI helper, not a person.
 | The 28 included apps | Their own checks and painted pictures; most also random touches; some in the simulator. The newest nine: see [Apps](#apps) |
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |
-| LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins. One person used 0.7.0 with it on Windows |
+| LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins. 0.7.0 was used with it on Windows |
 | Hiding from listeners on the same Wi-Fi | A recorder between Chromium and CanUEven, and between a made-up phone and CanUEven. See [below](#the-same-wi-fi) |
 | Start files and updates | For real, by a program, on Linux; GitHub is set up to do the same on its Windows machine and Mac |
 
-## Nobody has tried
+## Not tested yet
 
-- Real G2 glasses with the real Even app, writing down what works. One person has tried CanUEven with real glasses
-  ([above](#what-was-tested-in-detail)), but what worked is not known.
+- Real G2 glasses with the real Even app, writing down what works.
 - A real Microsoft sign-in with a real work question to Work IQ.
 - A real cloud key: no paid AI service has answered a question or built an app. Real cost and waiting
   time are unknown.
 - A real account at any connected service: no calendar, to-do list, notes service or anything else.
 - Breaking out of the locked box for apps on purpose. Have somebody else do that before apps from
   strangers are allowed.
-- Reading the Chinese words: no native Chinese reader has. The interpreter's other languages have not
+- Reading the Chinese words: this is not done by a native Chinese reader yet. The interpreter's other languages have not
   been read by native speakers either.
 - CanUEven used by hand on a Mac, or LM Studio's own window together with CanUEven on a Mac, or with
   a model loaded.
@@ -148,7 +145,7 @@ What it is, and what it cannot do: [security.md](security.md#the-same-wi-fi).
   (`bridge/test/real-day.mjs`). Whether the real app does is not known. Both ways
   were tried with a made-up phone.
 - **Not tried:** a real phone, the real Even app, a real Wi-Fi with a real listener, and a review by somebody
-  outside this project. Nobody but its builder has tried to break it: two helpers were to do that, but the safety filter of the
+  outside this project. Only its builder's own attacks were tried: two helpers were to attack it too, but the safety filter of the
   tool they run on stopped them before they reported anything. That somebody who tampers with the network can still read everything is not a fault that was missed:
   this way cannot stop it.
 
@@ -246,7 +243,7 @@ in wrongly; with a computer voice that happened once.
   **whether they help has not been measured**: that round was stopped before its first answer. A check
   cannot tell whether an app is pleasant or its facts are right.
 - **Making an app by talking to the glasses** was checked with a stand-in for the AI that builds, on Even's
-  simulator and with made-up sentences. Whether anybody has tried it on real glasses is not known. Nobody has tried it with a real ChatGPT, Claude or
+  simulator and with made-up sentences. It is not confirmed on real glasses, and not tested with a real ChatGPT, Claude or
   GitHub Copilot key. What is said while an app is still being made was checked with stand-ins only, not in the
   simulator.
 - **Pages the AI builds for the computer:** in the app's own window with a stand-in model: build, play,
@@ -254,7 +251,7 @@ in wrongly; with a computer voice that happened once.
   7B built a two-player ping pong game twice; both play and both have a flaw. Each build took 10 to 14
   minutes on a computer without a graphics chip. Gemma 3 1B did not make a game.
 - **The locked box** (the closed space apps run in): its author's checks cover endless loops, too much
-  memory, floods of messages and names an app must not see. Nobody else has attacked it.
+  memory, floods of messages and names an app must not see. An attack by somebody else is not tested yet.
 
 ## Calendars and other services
 
@@ -292,7 +289,7 @@ questions, half English, half Chinese. The model was the same 4B one, in another
 | Nothing useful | 27 | 11 |
 
 These were judged by a computer, not by a person: a strict AI helper read both results without being told which was which. Our own
-counting program was kinder (29 before, 46 now). No person has read them.
+counting program was kinder (29 before, 46 now). They were not read by a person.
 
 None of the 60 other sentences changed anything, before or now. In three of the 120 replies, before and now, the helper found a claim
 that something was done or would be, though nothing was. Changed after the count, and so not in it: a finished
@@ -321,7 +318,7 @@ a time and no store. The first order after a start takes about 3 seconds longer 
 A timer read out of a longer sentence ("Love, five more minutes and then bed") waits for one word from the model, at most 4
 seconds; after two answers that came too late, timers start at once for half an hour.
 
-**Not known.** LM Studio itself was not used, neither with this form nor for the time. Whether anybody has spoken such sentences through real glasses is not known.
+**Not known.** LM Studio itself was not used, neither with this form nor for the time. Such sentences spoken through real glasses are not tested yet.
 
 ## Screens on the computer and the phone
 
@@ -337,8 +334,8 @@ seconds; after two answers that came too late, timers start at once for half an 
   Chinese, against stand-ins. No real model or LM Studio, no Safari, Firefox or screen reader. Its rules for
   what is an order were written and counted by the same builder, so those figures flatter them.
 - **The glasses' display on the computer's screen** is painted at the same places and with the same words as the
-  pictures sent to the glasses; a check compares them. It was tried in Chromium on Linux. Nobody has compared it
-  with real glasses, or tried it in Safari, on Windows or on a Mac.
+  pictures sent to the glasses; a check compares them. It was tried in Chromium on Linux. It is not compared
+  with real glasses yet, and not tested in Safari, on Windows or on a Mac.
 - **Take it along:** Chromium on Linux with a real clipboard, wide and 390 dots wide, light and dark, in English and
   Chinese, with the keyboard only, and Even's simulator with stand-ins. 350 made-up pastes: none was changed or
   got a wrong picture. Of the 200 that the program had never seen when they were tried, 51 became a plain text where
@@ -353,10 +350,10 @@ seconds; after two answers that came too late, timers start at once for half an 
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was
   the iPhone's switch for the local network.
-- **The code that hides after the scan** (new in 0.7.4): the person with real glasses was confused when it
-  went and had trouble getting it back. Since then one line on Home says why it went and has the button for it. Checked in
+- **The code that hides after the scan** (new in 0.7.4): before, it went without a word, which was
+  confusing, and it was hard to get back. Now one line on Home says why it went and has the button for it. Checked in
   Chromium at four sizes, in English and Chinese, light and dark, with a stand-in for the phone: scanned, gone and scanned
-  again, a second phone, LM Studio off, no AI, glasses that did not take the page. Nobody has tried it with
+  again, a second phone, LM Studio off, no AI, glasses that did not take the page. Not tested yet:
   real glasses, the real Even app or a phone that really locks.
 - **The pictures in these guides** were made on December 22, 2026. The app pictures are painted from the
   apps' own drawing code, with made-up names, dates and meetings. The screens are from Chromium with a
@@ -365,15 +362,15 @@ seconds; after two answers that came too late, timers start at once for half an 
 ## Setting up, start files and updates
 
 - **Start files:** used for real on Linux, and by a program on GitHub's Windows machine and Mac: first
-  start, second start, an update. One person has used CanUEven on Windows; how the start file behaved there was not
-  written down. **Nobody has written down a double-click on any of them**, also not inside a ZIP. Not tried:
+  start, second start, an update. CanUEven was used on Windows; how the start file behaved there was not
+  written down. **A double-click on any of them is not confirmed**, also not inside a ZIP. Not tried:
   Linux on an ARM chip, a Mac with Apple's chip and a Node.js for Intel, Smart App Control, a virus scanner
   that holds files, and what a Mac or Windows asks on the first opening.
 - **The one line to paste** (new on December 30, 2026): a program pasted each system's line with a
   small made-up ZIP in place of the real one, into an empty folder and again over an older copy. It passed on
   GitHub's Linux and Windows machines (in PowerShell and in the older command window) and on one of its Macs. With the
   real ZIP it was run on Linux as far as the unpacked folder of version 0.7.3; the start itself was left out.
-  Nobody has written down pasting it on their own Windows PC or Mac.
+  Pasting it on a person's own Windows PC or Mac is not confirmed.
 - **The download from GitHub:** on Linux, the ZIP was unzipped and started with its start file, and it answered
   typed and spoken questions in English and Mandarin (version 0.5.0 and before). A phone-sized browser and a
   stand-in for Tailscale's encrypted address were used for the phone's side.
@@ -402,24 +399,24 @@ seconds; after two answers that came too late, timers start at once for half an 
   big for the computer. A real LM Studio's first opening and its download links from a real Mac or PC were
   not tried.
 
-- **LM Studio opening with its window** (new after 0.7.0): **not tried on a Mac.** One person saw the
-  fault on Windows: after CanUEven had started LM Studio, its window could not be opened. Checks with stand-ins
+- **LM Studio opening with its window** (new after 0.7.0): **not tried on a Mac.** The
+  fault was seen on Windows: after CanUEven had started LM Studio, its window could not be opened. Checks with stand-ins
   cover the order and the count of what is started. The real LM Studio 0.4.32 was tried on Linux, on a virtual
   screen, without a model and only as far as its welcome screen: CanUEven opened it, its window came, one copy
   ran, its server was on after 9 to 14 seconds, and it stayed when CanUEven was ended. Closing its window
   there ended LM Studio and its server. That fault was seen there only for a moment: opened within
   about a second of a hidden start, no window came, and opening it once more showed it. On
-  December 29 the person who saw the fault tried a test version of 0.7.1: the window opened.
+  December 29 a test version of 0.7.1 was tried on the computer that had shown the fault: the window opened.
 
 ### First days
 
-No real person's first day was watched or timed. AI helpers played new owners on Linux, but they were stopped
+A real first day with CanUEven has not been watched or timed yet. AI helpers played new owners on Linux, but they were stopped
 before a first answer, so there are no figures for how many steps or minutes it takes. Lines of the start
-window are in Chinese on a Chinese computer; no native speaker has read them.
+window are in Chinese on a Chinese computer; they are not checked by a native speaker yet.
 
 ## LM Studio, cloud services and Work IQ
 
-- **LM Studio, real, on Windows (0.7.0):** one person asked questions and got answers. LM Studio's window did not open.
+- **LM Studio, real, on Windows (0.7.0):** questions were asked and answered. LM Studio's window did not open.
   Which model it was, and how long an answer took, was not written down.
 - **LM Studio, real (Linux, up to 0.5.0):** real models (Gemma 3 1B, Qwen3 1.7B, Qwen2.5 Coder 7B, Gemma 4
   E2B); finding and loading a model, the download route, faster answers without "thinking", spoken and typed
@@ -427,7 +424,7 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   were the later changes.
 - **Cloud services:** stand-ins that follow the companies' published formats, never the real ones. A key
   with no credit is found only when a question is asked.
-- **GitHub Copilot: nobody has tried a real key.** Nobody signed in, and no question went to GitHub. GitHub's real
+- **GitHub Copilot: not tested with a real key.** There was no sign-in, and no question went to GitHub. GitHub's real
   program (`@microsoft/copilot-sdk` 2.0.16) was downloaded and run on Linux, without internet, against a stand-in
   for GitHub that records every request: the words sent, one request for one question asked from the phone, the files on the disk before and
   after, a model that asks for a tool, a kill in the middle, no network, no answer at all, two questions at once, a refused key, a refusal by a company, planted
@@ -458,7 +455,7 @@ it uses stand-ins, on Linux. The app's own window, run for real without a networ
 server for a spelling list; that was repaired afterwards and checked with a stand-in.
 
 Checks for earlier faults were once marked "waiting for a repair". No check in `bridge/test` is marked so now.
-Nobody has gone through those faults again by hand.
+Those faults were not gone through again by hand.
 
 - **What apps keep, with a cloud service:** stand-ins that record every request. Questions, orders and the
   chat on the computer sent none of it; an app's own question to the AI did carry what it keeps. Models on

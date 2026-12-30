@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="The glasses in the morning: 9:12 AM, next at 10:30 call the plumber, in 1 hour 18 minutes, and the day's four reminders on one line"></p>
 
-<p align="center"><b>This is a beta. So far one person has tried it on real glasses, and we do not know yet what worked.</b> The pictures come from the program itself, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
+<p align="center"><b>This is a beta. It is not confirmed on real glasses yet.</b> The pictures come from the program itself, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
 
 - **Your day at a glance.** Say "Remind me today at 5 PM to buy flowers". The glasses then show what is next and how long you have.
 - **Take it along.** Copy a door code or a short list on your computer and press **Ctrl+V** on Home (**Cmd+V** on a Mac). It is on your glasses, until midnight at the latest. Home offers this once an AI is chosen and your glasses are connected. [More](docs/glasses.md#take-it-along)
@@ -93,7 +93,7 @@ On Home, press **Ask it anything: choose an AI**. If you are not sure, take LM S
 
 - **LM Studio: free and the most private.** Install it from [lmstudio.ai](https://lmstudio.ai) (it has its own terms), open it once, then press the button on Home for the model it offers. That is a download of 4 to 8 GB, once. If LM Studio has several models, the one loaded there answers. To pick one for good, press **Always use one model** on Home. Take a chat model, not one made only for reading text in pictures.
 - **ChatGPT or Claude: not private.** You need an API key and pay per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key.
-- **GitHub Copilot: not private.** You need a paid plan and a [Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read). With a plan of your own, GitHub may train its AI with what you send, unless you switch that off there. Nobody has tried it with a real key yet. [Read this first](docs/guide.md#use-github-copilot-instead-cloud)
+- **GitHub Copilot: not private.** You need a paid plan and a [Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read). With a plan of your own, GitHub may train its AI with what you send, unless you switch that off there. It is not tested with a real key yet. [Read this first](docs/guide.md#use-github-copilot-instead-cloud)
 
 ### 3. Connect your glasses
 
@@ -123,9 +123,9 @@ On the same Wi-Fi, people who only listen cannot read what you say. Somebody who
 
 ## What was tested, and what was not
 
-**On real glasses:** one person with G2 glasses has tried CanUEven, and was confused. A vision model (one that can see pictures) was in use in LM Studio, so that CanUEven seemed broken, and the QR code disappeared. We do not know which model it was, nor what worked: the display, the taps, the microphone or the answers. Since version 0.7.4, Home says which model answers when LM Studio has several, and how to get the code back. Nobody has tried that on real glasses yet.
+**On real glasses:** not confirmed yet. We do not know whether the display, the taps, the microphone and the answers work there.
 
-**As far as we know, nobody has tried:**
+**Not tested yet:**
 
 - CanUEven on a Mac, from the start to a spoken answer
 - a paid key for ChatGPT or Claude, or a real key for GitHub Copilot
@@ -135,9 +135,9 @@ On the same Wi-Fi, people who only listen cannot read what you say. Somebody who
 - the one line for Windows under **Start**, on somebody's own computer
 - breaking out, on purpose, of the closed box that apps run in
 
-No native reader has read the Chinese words.
+The Chinese words are not checked by a native reader yet.
 
-**What was tried:** one person used version 0.7.0 on a Windows computer with the real LM Studio, on December 29, 2026. Questions were answered. A day later, version 0.7.3 was installed there from **Settings**, **Updates**. That was ordinary use, not a test of every part. Automated checks cover much of the rest, mostly on Linux and with stand-ins for the AI, the phone and the glasses. GitHub is set up to run them on Windows and Mac machines too; the badge at the foot of this page shows the result. Parts of the glasses' screens were tried in Even's simulator.
+**What was tried:** version 0.7.0 was used on a Windows computer with the real LM Studio, on December 29, 2026. Questions were answered. A day later, version 0.7.3 was installed there from **Settings**, **Updates**. That was ordinary use, not a test of every part. Automated checks cover much of the rest, mostly on Linux and with stand-ins for the AI, the phone and the glasses. GitHub is set up to run them on Windows and Mac machines too; the badge at the foot of this page shows the result. Parts of the glasses' screens were tried in Even's simulator.
 
 **What to expect:** plain orders like the ones on this page do not need an AI. When you word them freely, a small AI model often gets them wrong or does nothing. [The details](docs/tested.md) · [Known faults](docs/known-faults.md)
 

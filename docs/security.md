@@ -30,7 +30,7 @@ Three more things to know:
   [The same Wi-Fi](#the-same-wi-fi).
 - **LM Studio keeps its own log files.** Questions, and sometimes answers, are in them until you
   delete them.
-- **Nobody has tried on purpose to break out of the locked box** that apps run in. See
+- **Breaking out of the locked box** that apps run in **has not been tested** by an attack on purpose. See
   [Apps the AI builds](#apps-the-ai-builds).
 
 ## What travels where
@@ -579,7 +579,7 @@ else. The box is made so that:
   stays until the app takes it away, CanUEven closes, or you say "forget everything". If the app has looked at a connected service and you ticked "only over an
   encrypted connection", no such line is shown on the same Wi-Fi.
 - **An app that hangs or uses too much is stopped.** Nothing apps show, hear or ask is in the log.
-- **Nobody has tried on purpose to break out of the box.** The checks were written by the maker of
+- **An attack on the box on purpose has not been tested.** The checks were written by the maker of
   the box: endless loops, too much memory, floods of calls, and names an app must not see. An
   attack by somebody else has not been done. So use the apps that come with CanUEven and those
   you had built yourself, and none from strangers.
@@ -753,8 +753,8 @@ shows the code; when something more urgent stands there, such as no AI answering
 nobody can read along, it stands under **What is running** once everything is ready.
 
 **If the Even app drops a part of the code.** The secrets stand behind the `#` in the address, a part that
-a browser never sends. Even does not say whether its app hands that part to the page; its simulator does, and
-nobody has tried the real app. If it does not, the page asks for a secret of its own with a
+a browser never sends. Even does not say whether its app hands that part to the page; its simulator does.
+With the real app it is not confirmed. If it does not, the page asks for a secret of its own with a
 word in the address that works once, and Home then shows a new code. A listener hears that
 word too. If two devices come with the same word within ten minutes, both are put out and the phone has to scan again;
 nothing is done for such a phone in its first three seconds. So a listener can make you scan again in that time. One gap
@@ -769,7 +769,7 @@ opened, both make new keys and forget them afterwards, so a secret that gets out
 before, except the first message of each connection, which holds the phone's secret and none of your words. Lengths are rounded up. A
 request that is sent a second time is not carried out again. A computer that could break today's key agreement (a large
 quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
-`bridge/glasses/line.js` and `bridge/glasses/seal.js`. Nobody outside this project has reviewed them, and nobody but their builder has tried to break them: such a trial was planned and did not take place.
+`bridge/glasses/line.js` and `bridge/glasses/seal.js`. They have had no review from outside this project, and no attack except by their builder: such a trial was planned and did not take place.
 
 ## What it cannot guarantee
 
@@ -780,6 +780,9 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
 - **The Even app.** Audio and text pass through Even's app on the phone. Even's
   developer documentation does not say what the app itself records or sends to Even
   Realities. This project cannot see or control that.
+- **LM Studio's own link to other computers (LM Link).** With it, a model on another of your computers can answer
+  as if it were on this one. If you have set that up, questions, pictures and papers can go to that computer, and
+  CanUEven cannot tell: it still says "on this computer".
 - **The glasses' screen.** People nearby cannot read the display, but a phone screen
   showing the app page can be read over a shoulder.
 - **The computer.** Anyone who can use your account on the computer can read
@@ -847,8 +850,8 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   does not read it; CanUEven sets a switch the library has for its own tests, and then it does not
   sign up as a source of reports to Windows. The library does not promise to keep that switch, so a
   check on GitHub's Windows machines watches it: that the library still has it, that CanUEven sets
-  it, and that Windows no longer lists the library as such a source. Nobody has looked on a PC of
-  their own.
+  it, and that Windows no longer lists the library as such a source. This was not looked at on
+  a person's own PC.
 - **Microsoft's Work IQ program**, if that way is chosen. It is Microsoft's software,
   fetched from the npm registry by `npx` each time a newer version is out, so this
   project does not fix which version runs. It holds the Microsoft sign-in, talks to
@@ -937,6 +940,6 @@ made-up data only, and say only that you found a way around a guarantee, not how
 
 ## What was not tried
 
-These rules were checked with automated tests and stand-ins, and by reading the code. Nobody has
-tried them by hand with real glasses, a paid AI service, LM Studio's own window, a real Microsoft
-sign-in, a real connected account, or on a Mac. One person has used CanUEven on Windows, but did not go through these rules.
+These rules were checked with automated tests and stand-ins, and by reading the code. Not tested
+yet: these rules by hand with real glasses, a paid AI service, LM Studio's own window, a real Microsoft
+sign-in, a real connected account, or on a Mac. CanUEven was used on Windows, but these rules were not gone through there.

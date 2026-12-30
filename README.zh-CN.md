@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="早上的眼镜画面：上午 9:12，下一件事是 10:30 给水管工打电话，还有 1 小时 18 分钟，今天的四个提醒排在一条线上（英文画面）"></p>
 
-<p align="center"><b>这是测试版（beta）。目前只有一个人在真的眼镜上试过，哪些部分能正常用，我们还不知道。</b> 图片来自程序本身（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
+<p align="center"><b>这是测试版（beta）。在真的眼镜上能否正常用，还没有确认。</b> 图片来自程序本身（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
 
 - **一眼看到今天。** 说“今天下午五点提醒我买花”，眼镜就会显示下一件事和还剩多少时间。
 - **随身带上。** 在电脑上复制门禁码或一张短清单，在“主页”按 **Ctrl+V**（Mac 上按 **Cmd+V**）。它就出现在眼镜上，最晚保留到午夜。选好 AI 并连接眼镜后，“主页”就会提供这个功能。[详情（英文）](docs/glasses.md#take-it-along)
@@ -94,7 +94,7 @@ cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.z
 
 - **LM Studio：免费，也最保护隐私。** 从 [lmstudio.ai](https://lmstudio.ai) 安装（它有自己的条款），打开一次，再到“主页”点按钮，下载它推荐的模型。只需下载一次，4 到 8 GB。如果 LM Studio 里有好几个模型，由已加载的那个回答。想固定用一个，就在“主页”点“固定用一个模型”。请选聊天模型，不要选只用来识别图片中文字的模型。
 - **ChatGPT 或 Claude：没有隐私。** 你需要 API 密钥，按问题付费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。
-- **GitHub Copilot：没有隐私。** 你需要付费订阅和一个 [Copilot 密钥](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read)。如果是你个人的订阅，GitHub 可能用你发送的内容训练它的 AI，除非你在 GitHub 那里关掉这一项。还没有人用真实的密钥试过。[请先读这里（英文）](docs/guide.md#use-github-copilot-instead-cloud)
+- **GitHub Copilot：没有隐私。** 你需要付费订阅和一个 [Copilot 密钥](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read)。如果是你个人的订阅，GitHub 可能用你发送的内容训练它的 AI，除非你在 GitHub 那里关掉这一项。还没有用真实的密钥测试过。[请先读这里（英文）](docs/guide.md#use-github-copilot-instead-cloud)
 
 ### 3. 连接眼镜
 
@@ -124,9 +124,9 @@ cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.z
 
 ## 测试过什么，没测过什么
 
-**在真的眼镜上：** 有一个人用 G2 眼镜试过 CanUEven，但感到困惑：LM Studio 里正在使用一个视觉模型（能看图片的模型），让人觉得 CanUEven 坏了；二维码也不见了。我们不知道那是哪个模型，也不知道哪些部分能正常用：显示、轻点、麦克风，还是回答。从 0.7.4 版起，如果 LM Studio 里有好几个模型，“主页”会说明由哪个回答，也会说明怎样让二维码回来。这些改动还没有人在真的眼镜上试过。
+**在真的眼镜上：** 还没有确认。显示、轻点、麦克风和回答在那里能否正常用，我们还不知道。
 
-**据我们所知，还没有人试过：**
+**还没有测试过：**
 
 - 在 Mac 上从启动到得到语音提问的回答的全过程
 - ChatGPT 或 Claude 的付费密钥，或 GitHub Copilot 的真实密钥
@@ -136,9 +136,9 @@ cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.z
 - 在自己的 Windows 电脑上粘贴“开始使用”里的那一行
 - 故意攻破应用所在的隔离环境
 
-中文文字没有母语者读过。
+中文文字还没有经过母语者检查。
 
-**试过的：** 有一个人于 2026 年 12 月 29 日在 Windows 电脑上用真的 LM Studio 用过 0.7.0 版。问题得到了回答。一天后，在那台电脑上通过**设置**里的**更新**装上了 0.7.3 版。那是平常使用，不是逐项测试。其余部分很多由自动检查覆盖，大多在 Linux 上进行，用替身代替 AI、手机和眼镜。GitHub 设置为在 Windows 和 Mac 机器上也运行这些检查，结果见本页底部的徽章。眼镜画面的一部分在 Even 的模拟器里试过。
+**试过的：** 2026 年 12 月 29 日，在 Windows 电脑上用真的 LM Studio 用过 0.7.0 版。问题得到了回答。一天后，在那台电脑上通过**设置**里的**更新**装上了 0.7.3 版。那是平常使用，不是逐项测试。其余部分很多由自动检查覆盖，大多在 Linux 上进行，用替身代替 AI、手机和眼镜。GitHub 设置为在 Windows 和 Mac 机器上也运行这些检查，结果见本页底部的徽章。眼镜画面的一部分在 Even 的模拟器里试过。
 
 **可以期待什么：** 像本页这样简单的指令不需要 AI。如果说得很随意，小模型常常会弄错，或者什么都不做。[详情（英文）](docs/tested.md) · [已知问题（英文）](docs/known-faults.md)
 

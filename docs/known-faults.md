@@ -241,7 +241,7 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   example "write a poem about the sea") goes to that app.
 - "Why is that?" after an app's answer reaches the AI without that answer, and the screen does not say so.
 - The app **Home By** says "sent on to todos" on its permission screen, where the rest of CanUEven says
-  "To-do". One tester saw this.
+  "To-do". This was seen in a test.
 
 ## Not checked
 

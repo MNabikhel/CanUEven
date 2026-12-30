@@ -1,7 +1,7 @@
 # Other services: which were looked at
 
 This page goes with [connect.md](connect.md). It was made from the services' public help pages, read on
-December 22, 2026. **Nobody has tried any of these with a real account.** No sign-in was pressed, no
+December 22, 2026. **None of these is tested with a real account.** No sign-in was pressed, no
 program registered and no account opened. Services change their pages, so check theirs if something here
 does not fit.
 

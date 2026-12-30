@@ -246,7 +246,7 @@ Know this before you choose it:
 - **It costs money.** You need an API key, and the company charges your account for every app and
   every change. A ChatGPT or Claude subscription does not cover it. The screen shows a rough
   figure: at the prices of December 22, 2026, some cents to under a dollar for one app. Prices
-  change, and nobody has measured a real one here. Look at the company's price page and set a
+  change, and a real one has not been measured here. Look at the company's price page and set a
   limit in your account there. With [GitHub Copilot](guide.md#use-github-copilot-instead-cloud) an app takes
   several requests from your Copilot allowance, and your wish goes to GitHub and the maker of the model.
 - **Your questions do not go there.** They stay with the model you chose in Settings.
@@ -279,7 +279,7 @@ usually produce something broken. Without a graphics chip a build can take ten m
 - **If it hangs or fails, it is stopped**, and the glasses say so. **Have it repaired** gives the mistake
   to the model that builds.
 
-The box was checked by the people who wrote it. Nobody else has tried to break out of it. So use
+The box was checked only by its makers. Whether somebody else can break out of it is not tested yet. So use
 apps you had built yourself, and do not put in code from strangers.
 
 More about this is in [security.md](security.md). For developers,

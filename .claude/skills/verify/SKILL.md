@@ -143,6 +143,6 @@ tried when this was written; starting and rerunning were not.)
 ## 9. What to report
 The commit; which checks ran and their result (with failed and repeated runs); which parts were
 stand-ins (model, cloud, connectors, recordings, simulator); and what the change was not tried with (real
-glasses, a real LM Studio, a Mac or Windows PC by hand, a real sign-in). One person has tried CanUEven on
-real glasses, before 0.7.4. What worked there is not known: do not report anything as working on them.
+glasses, a real LM Studio, a Mac or Windows PC by hand, a real sign-in). CanUEven is not
+confirmed on real glasses: do not report anything as working on them.
 Keep README.md, "What was tested, and what was not", true.
