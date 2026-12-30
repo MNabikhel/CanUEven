@@ -37,6 +37,9 @@ const ZH_ORDERS = /^(?:帮我|请|给我)?(?:设|定|开|打开|启动|关|停|�
 const ZH_ASKS = /为什么|为何|什么|怎么|怎样|哪|[谁]|多少|几[点个天岁]|是不是|能不能|有没有|要不要|会不会|多[久大高远长]|请问|[吗呢][?？]?$|[?？]$/u;
 // "bread and, what was the other thing, tomatoes" is remembering aloud
 const ASIDE = /^what (?:(?:was|is) (?:the other (?:thing|one)|it again)|else)\b/;
+// "remind me at six to ask Tom when he comes and what he wants": all of it is what the person wants to be reminded of
+const TO_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b.*\b(?:what|when|where|how|who|which|why|whether|if)\b|提醒我.*(?:问|告诉|确认|查|打听|了解).*(?:哪|什么|几点|谁|怎么|多少|是不是|有没有)/iu;
+const REMINDS_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b/i, OF_THEM = /^(?:what|when|where|how|who|which|why|whether|if) (?:he|she|they)\b/i;
 const asksModel = (part) => { const s = simplified(loosen(part).text).toLowerCase(); if (ASIDE.test(s)) return false; return ASKS.test(s) || (/[\u3400-\u9fff]/u.test(s) && ZH_ASKS.test(s) && !ZH_ORDERS.test(s)); };
 // "help", "forget everything", a coin, an app that is not there: no half of a sentence like this
 const fits = (it) => Boolean(it) && !it.leave && it.feature?.name !== 'touch' && !it.asked?.chance && !['none', 'unnamed', 'several', 'delete'].includes(it.asked?.do);
@@ -81,6 +84,9 @@ export async function orderAndQuestion(text, order, claimed, both) {
     for (const [asked, done] of [[halves[1], halves[0]], [halves[0], halves[1]]]) {
       const question = part(asked.from, asked.to), wish = part(done.from, done.to);
       if (!question || !wish || !asksModel(question) || asksModel(wish)) continue;
+      // the last order before the question, and nothing before that one: "ask Tom when he comes, set a timer, and what is ..." is still cut
+      const last = asked.from > done.from && done.has.findLast((p) => !asksModel(part(p.from, p.to))), tail = last ? part(last.from, done.to) : '';
+      if (TO_ASK.test(simplified(tail)) || (REMINDS_ASK.test(tail) && OF_THEM.test(question))) continue;
       // "a litre over eight hours, what's that per hour": the question is about the first half, which is then no order
       if (/^(?:so |and )?(?:what(?:'s| is| does) (?:that|it)|how (?:much|many) is (?:that|it))\b|\bper (?:hour|minute|day)\b/i.test(question)) continue;
       // nothing in the question's half may be an order itself: it would be lost

@@ -58,6 +58,18 @@ test('two orders and a question in one sentence: both orders are done, and the q
   const { lines } = await g.call('chat', undefined, ours); assert.match(lines.at(-1).text, /An ordinary answer/); assert.equal(lines.at(-1).tool.also.length, 2);
 });
 
+test('"ask Mum how she is and what she wants" stays whole in the reminder, and none of it goes to the AI', async () => {
+  for (const [say, all, other] of [['add bread to my shopping list and remind me in three hours to ask Mum how she is and what she wants for Christmas', /^ask Mum how she is and what she wants/, 'list bread'],
+    ['set a timer for ten minutes and remind me in three hours to ask Sam where we meet and who is coming', /^ask Sam where we meet and who is coming$/, 'timer 600'], ['remind me in three hours to ask Tom when he comes and what he wants to eat', /^ask Tom when he comes and what he wan/],
+    ['remind me in three hours to ask Tom about the car and how he is', /^ask Tom about the car and how he is$/], ['定一个十分钟的计时器，三小时后提醒我问老师考试在哪里，还有考官是谁', /问老师考试在哪里.*考官是谁/, 'timer 600']]) {
+    const r = await said(say); assert.ok(names().some((n) => all.test(n)), `${say}: ${names().join('|')}`); assert.equal(g.sent.length, 0, say); if (other) assert.ok(did(r).includes(other), say);
+  }
+  // a question of its own after the reminder is still answered, and an order between them done
+  for (const [say, want] of [['remind me in three hours to ask Tom when he comes and set a ten minute timer and what is the capital of Peru', ['timer 600']], ['add milk to my list and remind me in three hours to check the oven and what is the capital of Peru', ['list milk', 'timer check the oven']]]) {
+    const r = await said(say); for (const one of want) assert.ok(did(r).includes(one), `${say}: ${did(r)}`); assert.match(r.screen, /An ordinary answer/, say);
+  }
+});
+
 test('"him" in a reminder stays "him", and is never the milk just put on the list', async () => {
   for (const [say, label] of [['把牛奶加到清单，三小时后提醒我问汤姆他几点来', /问汤姆他几点来/], ['把牛奶加到清單，三小時後提醒我問湯姆他幾點來', /湯姆他幾點來/], ['add milk to my list and remind me in three hours to ask Tom when I can see him?', /ask Tom when I can see him/]]) {
     const r = await said(say); assert.match(names().join('|'), label, say); assert.match(did(r).join('|'), /list (?:milk|牛奶)/, say);
