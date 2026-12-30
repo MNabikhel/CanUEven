@@ -11,6 +11,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { standIns, ran } from './fixtures/stand-ins.mjs';
 import { cleanEnv, cleared, stillRunning } from './helpers.mjs';
 import { reason, codeFrom, forOtherComputer, endAll, AT_ONCE } from '../app/fetch-parts.mjs';
+import { ZH } from '../app/say.mjs';
+import { FOR_IT } from '../panel/setup.js';
+import { ZH as HOME_ZH } from '../panel/screens.js';
 
 const bridgeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const windows = process.platform === 'win32';
@@ -152,6 +155,7 @@ test('a network that is in the way: everything the first start needs is named at
     for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) assert.ok(line?.includes(name), `${NPM_PACK}: ${name}`);
     assert.match(line, /change.*so far/, 'one server alone would not do for long, and nobody promises the names'); assert.doesNotMatch(line, /github/i);
   }
+  assert.equal((await c.run({ NPM_PACK: 'E403' })).out.split('\n').find((l) => l.startsWith('For IT')), FOR_IT, 'Home copies the same words'); assert.equal(HOME_ZH[FOR_IT], ZH[FOR_IT]);
   for (const NPM_PACK of ['ENOSPC', 'EACCES', 'EBUSY', 'EODD']) assert.doesNotMatch((await c.run({ NPM_PACK })).out, /For IT/, NPM_PACK);
   const guide = fs.readFileSync(path.join(bridgeDir, '..', 'docs', 'guide.md'), 'utf8'), company = guide.slice(guide.indexOf('### On a company computer'), guide.indexOf('### A window of its own'));
   const [needed, optional] = company.split('**Only if you want them:**');

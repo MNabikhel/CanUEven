@@ -1271,6 +1271,8 @@ function saidBefore(name, cause) {
   return before;
 }
 const forIt = (server, code, lang) => console.log(`  ${say('For IT or a helper: server {0}, code {1}, Node.js {2}. Needed: huggingface.co and *.hf.co', lang).replace('{0}', server).replace('{1}', code).replace('{2}', process.versions.node)}`);
+/** The same for Home ("Copy the text for IT"): only names, and only where IT can help. Not a server that is too busy, nor a clock that is wrong. */
+const askIt = (met) => (!met || ['busy', 'invalid'].includes(met.kind) ? null : { server: met.from ? `${met.from} > ${met.server}` : met.server, code: met.code, node: process.versions.node });
 /** Nothing arrived for a minute, and it can take four more until that counts as failed. */
 function sayQuiet(name, { server, looking }) {
   if (saidBefore(name, `quiet ${looking || server}`)) return;
@@ -1300,8 +1302,8 @@ async function fetchSpeech(name, force, started, get) {
     if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
     // here: a file could not be written or opened. The connection has nothing to do with that
     const why = [e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), here = e?.notOpened || Boolean(e?.syscall && !e.cause), met = here ? null : connections.get(name)?.met ?? null;
-    const proxyKind = here ? '' : met?.proxyKind ?? '';
-    const plain = e?.notOpened ? e : Object.assign(new Error(speechModelProblem(why, name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay(`https://${met?.handed ? met.server : 'huggingface.co'}`), proxyKind, button: name === MODEL.name, met, offline: await noNetwork() })), { refused: !here && (met?.kind === 'refused' || isRefusal(why, proxyKind)) });
+    const proxyKind = here ? '' : met?.proxyKind ?? '', offline = await noNetwork();
+    const plain = e?.notOpened ? e : Object.assign(new Error(speechModelProblem(why, name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay(`https://${met?.handed ? met.server : 'huggingface.co'}`), proxyKind, button: name === MODEL.name, met, offline })), { refused: !here && (met?.kind === 'refused' || isRefusal(why, proxyKind)), forIt: offline ? null : askIt(met) });
     speechRetry.failed(name, plain);
     sayWhyNot(name, plain, met, e?.notOpened ? '' : withoutPaths(e?.message ?? e));
     throw plain;
@@ -1857,7 +1859,7 @@ async function health(quick = false) {
     out.stt.ok = true;
     if (out.llm.error === LM_COMING) out.llm.error += ' Timers, lists and counters work now.';      // they have to be heard
     out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
-  } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
+  } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; if (sttMode === 'built-in' && e.forIt) out.stt.forIt = e.forIt; }
   finally { clearTimeout(timer); }
   if (sttMode === 'built-in' && sttModel === MODEL.name && speechRetry.last(sttModel) && !downloading.has(sttModel)) out.stt.failed = true;   // Settings has "Try again"
   out.ok = out.llm.ok && out.stt.ok;
