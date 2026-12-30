@@ -16,7 +16,7 @@ const ENOUGH = /^(?:never ?mind|stop|(?:close|hide)(?: (?:this|that|it|the list|
 const ZH_ENOUGH = /^(?:算了|关掉|关闭|关上|关了|够了|不用了|收起来|就这些|就这样|退出|停)(?:它|清单|这个|单子)*(?:了|吧)?$/u;
 const LEFT = /^(?:what(?:'s| is| else is)? (?:left|missing|still (?:open|left|missing|to (?:get|buy|do)))(?: on (?:the|my) list| to (?:get|buy|do))?|what (?:else )?do (?:i|we) still (?:need|have)(?: to (?:get|buy|do))?|what else do (?:i|we) need(?: to (?:get|buy))?|(?:我们?|单子上|清单上)?(?:还差|还剩|还缺|还要买|还有)(?:什么|哪些|哪几[样个])(?:没买|没拿|要买|要拿|东西)?)$/u;
 const ZH_SHOPPING = /(?:要买的?东西的?|要买的|买东西的|买菜的)(?=清单|单子|列表)/u;
-const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|清掉|删掉?|删除|不要)了?|(?:清空|清掉|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
+const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:throw|chuck|toss) (?:the|my|that|this) (?:${TYPE} ?)?list (?:away|out)|(?:throw|chuck|toss) (?:away|out) (?:the|my|that|this) (?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|清掉|删掉?|删除|不要)了?|(?:清空|清掉|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
 
 const LONE = /^(?:(?:oh|and|also),? )*(?:(?:remove|delete|cross off) (?<off>.{1,40}?)|take (?<off2>.{1,40}?) off|add (?<add>.{1,40}?))(?: (?:too|as well|please))*$/;
 const ZH_LONE = /^(?:(?:哦|对了|再|还要|也)[，,]?)*(?:(?:删掉|删除|去掉)(?<off>.{1,20}?)|(?:添加|加上|加)(?<add>.{1,20}?))$/u;

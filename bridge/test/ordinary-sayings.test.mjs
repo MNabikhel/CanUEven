@@ -116,3 +116,14 @@ test('"cancel the one about the bins" stops that timer, and names what it did no
     if (left.length === 2) assert.match(reply, /^No timer or reminder called/, say);
   }
 });
+
+test('"throw the shopping list away" asks before it deletes the list, and "throw milk on the list" still adds', async () => {
+  const list = 'make a shopping list with milk, eggs and bread';
+  for (const say of ['throw the shopping list away', 'throw my list away', 'throw the list out', 'chuck out the shopping list', 'throw away the list']) {
+    const { tool } = await said(list, say); assert.equal(tool.ask, true, say); assert.match(g.screen(), /Delete Shopping list\? 3 things/, say); assert.doesNotMatch(g.screen(), /away|out/, say);
+  }
+  await g.tap(); await g.say('show the list'); assert.match(g.screen(), /Nothing is on the list/);
+  await said(list, 'who wrote Hamlet?', 'throw the shopping list away'); assert.match(g.screen(), /Delete Shopping list/);
+  for (const say of ['throw cheese on the list', 'chuck cheese on my list']) { await said(list, say); assert.match(g.screen(), /0\/4[^]*cheese/, say); }
+  for (const say of ['throw the milk away', 'throw the list of names away', "don't throw the list away"]) assert.notEqual((await said(list, say)).tool?.ask, true, say);
+});
