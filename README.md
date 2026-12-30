@@ -2,27 +2,19 @@
 
 <h1 align="center">CanUEven</h1>
 <h3 align="center">See what is next, and ask out loud, on your Even Realities G2 glasses.</h3>
-<p align="center">CanUEven is a program for your own computer. An AI there answers you (with LM Studio, a free program), or a service such as ChatGPT or Claude if you choose one.</p>
+<p align="center">A free program for your own computer. An AI on that computer answers you, through the free program LM Studio.<br>Or you choose a service such as ChatGPT or Claude.</p>
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="The glasses in the morning: 9:12 AM, next at 10:30 call the plumber, in 1 hour 18 minutes, and the day's four reminders on one line"></p>
 
 <p align="center"><b>This is a beta. Nobody has used it on real glasses yet.</b> The pictures come from the program itself, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
 
 - **Your day at a glance.** Say "Remind me today at 5 PM to buy flowers". The glasses then show what is next and how long you have.
-- **Take it along.** Copy a door code or a short list on your computer and press **Ctrl+V** on Home (**Cmd+V** on a Mac). It is on the glasses, until midnight at the latest. Home offers this once an AI is chosen and your glasses are connected.
+- **Take it along.** Copy a door code or a short list on your computer and press **Ctrl+V** on Home (**Cmd+V** on a Mac). It is on your glasses, until midnight at the latest. Home offers this once an AI is chosen and your glasses are connected. [More](docs/glasses.md#take-it-along)
 - **Ask in your own words.** "Set a ten minute timer for the pasta and add milk to my list." Or get an app of your own: "Make me an app that counts my push-ups."
 
 **Top privacy means LM Studio. With ChatGPT, Claude or any other service on the internet, assume that nothing you say is private.**
 
-<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip"><b>Download (ZIP)</b></a> · <a href="#start">How to start</a> · <a href="docs/guide.md">Guide</a></p>
-
-## Try it without glasses
-
-1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack it into your own user folder. On a computer from work, ask IT first.
-2. Double-click `windows-start.bat`, or `mac-start.command` on a Mac. The first start takes a few minutes. If it is refused, see [Start](#start), also for Linux.
-3. Your web browser opens on Home. Press one of the three sentences or type your own. You need no glasses, no account and no AI for these.
-
-<p align="center"><img src="docs/readme/front-home.png" width="720" alt="Home on the computer, headed Try it now: the glasses' display shows a push-up counter at 12, with buttons for the touches and three sentences to press"></p>
+<p align="center"><a href="#start"><b>Try it without glasses</b></a> · <a href="https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip">Download (ZIP)</a> · <a href="docs/guide.md">Full guide</a></p>
 
 ## What it can do
 
@@ -31,85 +23,128 @@
 <img src="docs/readme/front-along.png" width="410" alt="A card taken along: Room B2.14, door code 0917#, the code in large figures">
 </p>
 
-- **Tap, speak, tap,** in English or Mandarin. "What can you do?" tells you the rest, and so does [this page](docs/glasses.md).
+- **Tap, speak, tap,** in English or Mandarin. It often mishears words, more so in a noisy room; **Hears better** in Settings helps ([measured](docs/tested.md#on-the-glasses)). [Everything you can say](docs/glasses.md)
 - **You keep the last word.** "Undo" takes back a timer or a list. Sending, spending, deleting apps or notes, and any change in a connected service wait for your tap.
-- **Questions of any kind** need an AI: one on your own computer, or a service such as ChatGPT or Claude. It can be wrong: do not rely on it for medicine, contracts or an emergency.
-- **28 apps are included.** **Home By** says when you can really go home. [All the apps](docs/apps.md)
-- **Your own apps:** a counter like the one above is made at once. For most other wishes an AI writes the app, and a small model on your computer often fails at this (3 of 8 simple wishes came out right in our test); ChatGPT and Claude have not been tried for it.
+- **Questions of any kind** need an AI. It can be wrong. Do not rely on it for medicine, contracts or an emergency.
+- **28 apps are included.** **Home By**, for example, says when you can really go home. [All the apps](docs/apps.md)
+- **Your own apps.** A simple counter is made at once. For most other wishes an AI writes the app, and a small one on your computer often fails (3 of 8 simple wishes came out right in our test). ChatGPT and Claude have not been tried for it.
 
 <p align="center"><a href="docs/apps.md"><picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="Sample screens of eight included apps: Next Meeting, Time Plan, Speaking Time, Day Board, Friend Sky, Focus Tree, Look Up and Spin It"></picture></a></p>
 
 ## Start
 
-You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB free plus room for an AI model. **Work computer? [Read this first](docs/guide.md#on-a-company-computer).**
+> [!IMPORTANT]
+> **On a computer from work, ask IT before you download or paste anything.** The guide has [one list of what IT would have to allow](docs/guide.md#on-a-company-computer). If something is refused or blocked there, stop and ask IT. Do not use the one line to get past a refused file, or the other way round.
 
-Already have CanUEven? Do not download it again: open **Settings**, **Updates** in it to get the newest version.
+Already have CanUEven? Do not download it again: open **Settings**, **Updates** in it.
+
+### 1. Get it running
+
+You need about 1.5 GB of free space. Paste the line for your computer and press Enter. It downloads CanUEven from GitHub into your user folder and starts it. If CanUEven is still open, close it first.
+
+You have the ZIP already, or the line does not work on your own computer? Open **By hand** below.
 
 <details open>
-<summary><b>Windows</b></summary>
+<summary><b>Windows</b> (10 or 11)</summary>
 
-1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip), then **Extract All** into your own user folder (not Documents or Desktop, which are often copied to the internet).
-2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. On a computer from work: stop here and ask IT first. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
-3. Your web browser opens. Choose who answers and connect the phone.
+Press the Windows key, type **Terminal** (on Windows 10: **PowerShell**), press Enter, and paste:
+
+```
+cmd /c "cd /d %USERPROFILE% && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && tar -xf CanUEven.zip && CanUEven-main\windows-start.bat"
+```
 </details>
 <details open>
 <summary><b>Mac</b> (Apple silicon, macOS 14 or newer)</summary>
 
-1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack into your own user folder (not Documents or Desktop).
-2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**. On a computer from work: stop here and ask IT first.
-3. Your web browser opens. Choose who answers and connect the phone.
+Press Command and Space, type **Terminal**, press Return, and paste:
+
+```
+cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/mac-start.command
+```
 </details>
 <details>
 <summary><b>Linux</b>: click to open</summary>
 
-1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack into your own user folder.
-2. Right-click `linux-start.sh`, **Run as a Program** (or type `bash linux-start.sh`).
-3. Your web browser opens. Choose who answers and connect the phone.
+Open a terminal and paste. The line needs `curl` and `unzip`; if one is missing, start by hand.
+
+```
+cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/linux-start.sh
+```
+</details>
+<details>
+<summary><b>By hand</b>, with the ZIP: click to open</summary>
+
+1. [Download the ZIP](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack it into your own user folder, not Documents or Desktop: those are often copied to the internet. On Windows, right-click it and choose **Extract All**.
+2. Open the new folder (and the folder inside it, if there is one). Double-click `windows-start.bat`, or `mac-start.command` on a Mac. On Linux, right-click `linux-start.sh` and choose **Run as a Program** (or type `bash linux-start.sh`).
+3. Your own computer may refuse at first. If a computer from work refuses, stop there and ask IT.
+   - Windows: **More info**, **Run anyway**. No such button? In the [guide](docs/guide.md#step-2-start-canueven), open **First start on Windows**.
+   - Mac: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**.
 </details>
 
-The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network. On a computer from work: stop here and ask IT first.
+The first start takes a few minutes. Leave the start window open: closing it stops CanUEven. It uses Node.js 20.17 or newer, or fetches its own copy. Your computer may ask whether **Node.js** (on a Mac, **node**) may accept connections. The phone needs that: on your own computer, allow it for private networks. On one from work, ask IT first.
 
-**Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key. With a paid GitHub Copilot plan you can use that instead ([Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read), [how](docs/guide.md#use-github-copilot-instead-cloud)); nobody has tried it with a real key yet.
+**Your web browser opens on Home. Press one of the three sentences.** They need no glasses, no account and no AI. Nothing opens, or the window shows an error? [What to do](docs/guide.md#if-something-doesnt-work)
 
-**Connect the phone,** on the same Wi-Fi:
-1. Once: sign in at [hub.evenrealities.com](https://hub.evenrealities.com) with your Even app account, then close the app fully and open it again.
-2. In the Even app: **Even Hub**, **Scan QR**, scan the code on the computer, and allow the microphone.
-3. The glasses show **Tap and ask**. Tap, ask, tap again. A double tap goes back.
+<p align="center"><img src="docs/readme/front-home.png" width="720" alt="Home on the computer, headed Try it now: the glasses' display shows a push-up counter at 12, with buttons for the touches and three sentences to press"></p>
 
-Each day: double-click the start file and scan the code. Keep the computer awake, and the phone unlocked with the Even app open.
+### 2. Choose who answers
 
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/computer-dark.png">
-  <img src="docs/readme/computer-light.png" alt="The Apps screen on the computer, with three apps shown as they look on the glasses" width="830">
-</picture></p>
+On Home, press **Ask it anything: choose an AI**. If you are not sure, take LM Studio.
+
+- **LM Studio: free and the most private.** Install it from [lmstudio.ai](https://lmstudio.ai) (it has its own terms), open it once, then press the button on Home for the model it offers. That is a download of 4 to 8 GB, once.
+- **ChatGPT or Claude: not private.** You need an API key and pay per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key.
+- **GitHub Copilot: not private.** You need a paid plan and a [Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read). With a plan of your own, GitHub may train its AI with what you send, unless you switch that off there. Nobody has tried it with a real key yet. [Read this first](docs/guide.md#use-github-copilot-instead-cloud)
+
+### 3. Connect your glasses
+
+You need G2 glasses and a phone with the Even app, on the same Wi-Fi as the computer.
+
+1. Once: sign in at [hub.evenrealities.com](https://hub.evenrealities.com) with your Even app account. Then close the Even app fully and open it again.
+2. No code on Home yet? Press **I have the glasses: connect them** there.
+3. In the Even app: **Even Hub**, **Scan QR**, and scan the code on Home. Allow the microphone. On an iPhone, also allow the app to find devices on your local network.
+4. The glasses show **Tap and ask**. Tap, ask, tap again. A double tap goes back.
+
+It does not connect? [The usual reasons](docs/guide.md#if-something-doesnt-work).
+
+**Each day:** double-click the start file in the CanUEven folder and scan the code. If you pasted the line, that folder is `CanUEven-main` in your user folder. After your first question on the glasses, Home offers a shortcut. Keep the computer awake, and the phone unlocked with the Even app open.
 
 ### From anywhere
-On the same Wi-Fi, people who only listen cannot read what you say; somebody who tampers with the network still can. So use a network you trust ([more](docs/security.md#the-same-wi-fi)). For any internet connection, put [Tailscale](https://tailscale.com) on the computer and the phone, switch it on, and pick **From anywhere, with the VPN on**. Do not use a public tunnel service: it puts CanUEven on the open internet. On work devices, ask IT first. [Steps](docs/guide.md#from-anywhere).
+
+To use the glasses away from your Wi-Fi, put [Tailscale](https://tailscale.com) on the computer and the phone, switch it on, and pick **From anywhere, with the VPN on** under the code ([steps](docs/guide.md#from-anywhere)). On work devices, ask IT first. Do not use a public tunnel service: it puts CanUEven on the open internet.
+
+On the same Wi-Fi, people who only listen cannot read what you say. Somebody who tampers with the network can, so use one you trust ([more](docs/security.md#the-same-wi-fi)).
 
 ## Private by default
 
-- **By default:** your voice becomes text on your computer and an AI there answers. CanUEven does not log or save questions and answers. LM Studio keeps its own logs on your computer. The speech part would send Microsoft reports on its own use; CanUEven switches them off, on Windows too.
-- **What leaves:** with ChatGPT or Claude, your questions go to that company. With GitHub Copilot they go to GitHub and to the company that made the model you chose. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app (an app with nothing saved is the exception: your sentence is then handled like any other, and nothing from the app goes with it); your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case, and what it has saved can be part of that question. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
-- **With a proxy:** updates, the speech model and a cloud service go through the computer's proxy; nothing else does, unless `NODE_USE_ENV_PROXY` is set on the computer (then Node.js sends everything through it except what `NO_PROXY` names). The first start's downloads (Node.js, the parts) are made by other programs: they follow `HTTPS_PROXY` by their own rules, but not a proxy typed into Windows or macOS network settings. Tried only with a stand-in, never on a company network. [More](docs/guide.md#on-a-company-computer).
-- **What we cannot promise:** the Even app carries sound and text, and Even does not say what it sends on. Ask IT before company information goes through the glasses. [The full picture](docs/security.md).
+- **What stays:** your voice becomes text on your computer, and with LM Studio an AI there answers. CanUEven does not log or save questions and answers. LM Studio keeps its own logs on your computer.
+- **What leaves:** with ChatGPT or Claude, your questions go to that company; with GitHub Copilot, to GitHub and the company that made the model. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet.
+- **What your apps have saved** stays, unless you switch that on and then tap **Send**, each time. Even then your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). An app that asks the AI itself sends its own question in any case, and that can contain what it saved. [The exact rules](docs/security.md#the-apps-switch-an-app-after-a-tap)
+- **What we cannot promise:** the Even app carries sound and text, and Even does not say what it sends on. Ask IT before company information goes through the glasses. [The full picture](docs/security.md)
 
 ## What was tested, and what was not
 
-**Making an app by talking to the glasses** was checked with a stand-in for the AI that builds, on Even's
-simulator and with made-up sentences. Nobody has tried it on real glasses, or with a real ChatGPT, Claude or GitHub Copilot key. What is said while an app is still being made was checked with stand-ins only, not in the simulator.
+**Nobody has tried:**
 
-**The same Wi-Fi, hidden from listeners** was checked on Linux with a program that wrote down everything between a
-browser and CanUEven: no question, answer, sound or key could be read in it. Nobody has tried it on a real phone or in the real Even app, and nobody outside this project has reviewed it. It does not stop somebody who tampers with the network.
+- real G2 glasses, or the Even app on a real phone
+- CanUEven on a Mac, from the start to a spoken answer
+- a paid key for ChatGPT or Claude, or a real key for GitHub Copilot
+- a real calendar or other account, or a real Microsoft sign-in
+- a real VPN, which **From anywhere** needs
+- a real company network with a proxy or certificates of its own
+- the one line for Windows under **Start**, on somebody's own computer
+- breaking out, on purpose, of the closed box that apps run in
 
-**The glasses' display on the computer's screen** is painted at the same places and with the same words as the pictures sent to the glasses; a check compares them. It was tried in Chromium on Linux. Nobody has compared it with real glasses, or tried it in Safari, on Windows or on a Mac.
+No native reader has read the Chinese words.
 
-**One person has used version 0.7.0 on a Windows computer with the real LM Studio,** on December 29, 2026. Questions were answered; LM Studio's own window did not open. That was ordinary use, not a test of every part. With a test version of 0.7.1 the window opened on that computer. Everything else that is new in 0.7.1 was checked with stand-ins only, and the window also with the real LM Studio on Linux.
+**What was tried:** one person used version 0.7.0 on a Windows computer with the real LM Studio, on December 29, 2026. Questions were answered. A day later, version 0.7.3 was installed there from **Settings**, **Updates**. That was ordinary use, not a test of every part. Automated checks cover much of the rest, mostly on Linux and with stand-ins for the AI, the phone and the glasses. GitHub is set up to run them on Windows and Mac machines too; the badge at the foot of this page shows the result. Parts of the glasses' screens were tried in Even's simulator.
 
-Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac, LM Studio's own window together with CanUEven on a Mac, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), an earlier version did what was asked in about one of three freely worded instructions, some with several wishes at once, and got about one in four wrong. Now it offers more of them as a line to tap: of 60 new single orders for timers, reminders and lists, 43 were done or offered rightly, one was done wrongly and five got only a wrong line to tap. An AI helper judged that, no person, and LM Studio itself was not used. Plain orders like the ones on this page do not need the model. [The details](docs/tested.md) · [Known faults](docs/known-faults.md).
+**What to expect:** plain orders like the ones on this page do not need an AI. When you word them freely, a small AI model often gets them wrong or does nothing. [The details](docs/tested.md) · [Known faults](docs/known-faults.md)
 
 ## Updating CanUEven
 
-**Settings**, **Updates**, **Look for an update**, **Download version**, then close CanUEven and start it again. Your things stay. Coming from 0.6.0 or earlier, scan the code on Home again with every phone, before you leave the house; timers and lists on the phone end with that ([what to do first](docs/guide.md#new-after-an-update-from-060-or-earlier)). [More](docs/guide.md#updating-canueven).
+**Settings**, **Updates**, **Look for an update**, **Download version**. Then close CanUEven and start it again. Your things stay. [More](docs/guide.md#updating-canueven)
+
+Coming from 0.6.0 or earlier? Every phone has to scan the code again before you leave the house, and timers and lists on the phone end with that. [What to do first](docs/guide.md#new-after-an-update-from-060-or-earlier)
 
 ## Help and more
 

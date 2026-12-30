@@ -223,6 +223,10 @@ in wrongly; with a computer voice that happened once.
   right, before the drawn screens. The instructions given to the model were rewritten after that, and
   **whether they help has not been measured**: that round was stopped before its first answer. A check
   cannot tell whether an app is pleasant or its facts are right.
+- **Making an app by talking to the glasses** was checked with a stand-in for the AI that builds, on Even's
+  simulator and with made-up sentences. Nobody has tried it on real glasses, or with a real ChatGPT, Claude or
+  GitHub Copilot key. What is said while an app is still being made was checked with stand-ins only, not in the
+  simulator.
 - **Pages the AI builds for the computer:** in the app's own window with a stand-in model: build, play,
   change, fix, delete. A test page that tried 13 ways out of its box was stopped every time. Qwen2.5 Coder
   7B built a two-player ping pong game twice; both play and both have a flaw. Each build took 10 to 14
@@ -310,6 +314,9 @@ seconds; after two answers that came too late, timers start at once for half an 
 - The chat line at the foot of the computer's page: tried in Chromium only, wide and narrow, in English and
   Chinese, against stand-ins. No real model or LM Studio, no Safari, Firefox or screen reader. Its rules for
   what is an order were written and counted by the same builder, so those figures flatter them.
+- **The glasses' display on the computer's screen** is painted at the same places and with the same words as the
+  pictures sent to the glasses; a check compares them. It was tried in Chromium on Linux. Nobody has compared it
+  with real glasses, or tried it in Safari, on Windows or on a Mac.
 - **Take it along:** Chromium on Linux with a real clipboard, wide and 390 dots wide, light and dark, in English and
   Chinese, with the keyboard only, and Even's simulator with stand-ins. 350 made-up pastes: none was changed or
   got a wrong picture. Of the 200 that the program had never seen when they were tried, 51 became a plain text where
@@ -335,6 +342,11 @@ seconds; after two answers that came too late, timers start at once for half an 
   written down. **Nobody has written down a double-click on any of them**, also not inside a ZIP. Not tried:
   Linux on an ARM chip, a Mac with Apple's chip and a Node.js for Intel, Smart App Control, a virus scanner
   that holds files, and what a Mac or Windows asks on the first opening.
+- **The one line to paste** (new on December 30, 2026): a program pasted each system's line with a
+  small made-up ZIP in place of the real one, into an empty folder and again over an older copy. It passed on
+  GitHub's Linux and Windows machines (in PowerShell and in the older command window) and on one of its Macs. With the
+  real ZIP it was run on Linux as far as the unpacked folder of version 0.7.3; the start itself was left out.
+  Nobody has written down pasting it on their own Windows PC or Mac.
 - **The download from GitHub:** on Linux, the ZIP was unzipped and started with its start file, and it answered
   typed and spoken questions in English and Mandarin (version 0.5.0 and before). A phone-sized browser and a
   stand-in for Tailscale's encrypted address were used for the phone's side.
