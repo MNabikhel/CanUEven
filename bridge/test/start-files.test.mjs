@@ -137,8 +137,9 @@ const CHECKS_FILE = [
   '      fail-fast: false',
   '      matrix:',
   '        include:',
-  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '1/2' }",
-  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '2/2' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '1/3' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '2/3' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '3/3' }",
   "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }",
   "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '2/2' }",
   "          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version', part: '1/2' }",
@@ -149,8 +150,6 @@ const CHECKS_FILE = [
   "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '1/2' }",
   "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
   "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }",
-  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '2/2' }",
-  "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '1/2' }",
   "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '2/2' }",
   '    steps:',
   '      - name: Get the code',
@@ -286,7 +285,9 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   const shares = new Map();
   for (const line of under('        include:')) {
     const [, run, part] = line.match(/ (machine: [\w-]+, +node: '[^']+'), .* part: '([1-9]\/[1-9])'(?:, start: true)? \}$/) ?? assert.fail(`"${line.trim()}" names no part of the check files, such as part: '1/1'`);
-    const what = run.replace(/ +/g, ' '); shares.set(what, [...(shares.get(what) ?? []), part]);
+    // The Macs are the exception: the two share the files, each on its own version of Node.js, because GitHub seldom has more of them free.
+    // What that can miss: a fault that needs a Mac and the version the other one has. checks.yml says so too.
+    const what = /macos/.test(run) ? 'the Macs' : run.replace(/ +/g, ' '); shares.set(what, [...(shares.get(what) ?? []), part]);
   }
   for (const [what, parts] of shares) {
     const of = Number(parts[0].slice(2));
