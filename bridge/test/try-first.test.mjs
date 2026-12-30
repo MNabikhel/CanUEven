@@ -29,6 +29,11 @@ async function opened(t, w, { width = 1200, height = 800, locale = 'en-GB', at =
   await page.goto(`http://localhost:${w.port}/k/${KEY}/panel${at}`);
   return page;
 }
+/** The page gets this answer of the bridge changed. At the end of a check the bridge goes before the page: a question still on its way then
+ *  gets no answer, as in life, instead of an error that belongs to no check and fails the whole file. */
+const changed = (page, url, how) => page.route(url, async (r) => {
+  try { const got = await r.fetch(), json = await got.json(); await r.fulfill({ response: got, json: how(json) }); } catch { await r.abort().catch(() => {}); }
+});
 const words = (page) => page.locator('#lens').textContent();
 /** How much light the painted display has: a picture is there, not only its words. */
 const light = (page) => page.evaluate(() => { const c = document.querySelector('#glasses .lens canvas'); if (!c?.getClientRects().length) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 1; i < d.length; i += 4) if (d[i] > 60) n++; return n; });
@@ -270,7 +275,7 @@ test('Apps without an AI: its first line in Chinese, a game for the computer is 
 test('an AI came and went again: Home begins closed, without a sentence about an old question', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
   await type(page, 'tell me a joke'); await until('the choice', () => page.locator('#home-why').isVisible());
-  await page.route('**/health*', async (r) => { const got = await r.fetch(), all = await got.json(); await r.fulfill({ response: got, json: { ...all, llm: { ok: true, model: 'made-up', loaded: true } } }); });
+  await changed(page, '**/health*', (all) => ({ ...all, llm: { ok: true, model: 'made-up', loaded: true } }));
   await until('an AI answers', async () => !await page.locator('#home-try').isVisible());
   await page.unroute('**/health*'); await until('it is gone', () => page.locator('#home-try').isVisible());
   assert.equal(await page.locator('#home-why').isVisible(), false); assert.equal(await page.locator('#where-from').isVisible(), false);
@@ -467,7 +472,7 @@ test('the code closes by itself also after a choice in its list or its help, and
   const focus = (page) => page.evaluate(() => document.activeElement.id);
   for (const last of ['#way', '#no-connect summary']) {
     const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w), code = page.locator('#connect'), title = page.locator('#headline');
-    await page.route('**/pc', async (r) => { const got = await r.fetch(), pc = await got.json(); if (pc.targets?.length === 1) pc.targets.push({ ...pc.targets[0], label: 'Another way: 192.0.2.2' }); await r.fulfill({ response: got, json: pc }); });      // two ways in, on every computer
+    await changed(page, '**/pc', (pc) => { if (pc.targets?.length === 1) pc.targets.push({ ...pc.targets[0], label: 'Another way: 192.0.2.2' }); return pc; });      // two ways in, on every computer
     await page.locator('#home-code').click(); await code.waitFor();
     if (last === '#way') { await page.locator(last).waitFor(); await page.locator(last).focus(); await page.locator(last).selectOption({ index: 1 }); assert.equal(await focus(page), 'way'); } else await page.locator(last).click();
     await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('do/seen', { page: 'evenapp1', glasses: 'glasses', asked: '' });
@@ -579,7 +584,7 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
   for (const [width, height, locale] of [[1280, 660, 'en-GB'], [390, 800, 'zh-CN']]) {
     const w = await watched(t, { env: { ...NONE.env, REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height, locale, at: '#settings' });
     let stt = { ok: false, error }; const line = page.locator('#home-hearing'), look = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await page.route('**/health*', async (r) => { const real = await r.fetch(), h = await real.json(); await r.fulfill({ response: real, json: { ...h, ok: false, stt: { ...h.stt, error: undefined, ...stt } } }); });
+    await changed(page, '**/health*', (h) => ({ ...h, ok: false, stt: { ...h.stt, error: undefined, ...stt } }));
     await page.reload(); await page.locator('#menu [data-go="home"]').evaluate((b) => b.click()); await line.waitFor();
     assert.match(await line.textContent(), locale === 'zh-CN' ? /huggingface\.co[^]*公司/ : /^The hearing is not readyThe speech model .*ask IT whether huggingface\.co is allowed/);
     // the reason is below what a laptop shows: a line at the top says it, and leads there, clear of the box at the foot
