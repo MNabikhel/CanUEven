@@ -201,9 +201,11 @@ if (opts.phoneLang) Object.defineProperty(globalThis, 'navigator', { configurabl
 if (opts.evenApp && opts.evenAppLateMs) nativeSetTimeout(() => { window.flutter_inappwebview = evenAppSide; }, opts.evenAppLateMs);
 else if (opts.evenApp) window.flutter_inappwebview = evenAppSide;
 const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
-// the real way to a computer (opts.computer), as fetch is; from a phone unless a step says otherwise. Not Node's own fetch: it cannot do with the SDK's setTimeout
-globalThis.reach = (route, { method = 'GET', headers = {}, body, signal, from = '192.168.1.20' } = {}) => new Promise((yes, no) => {
+// the real way to a computer (opts.computer), as fetch is; from a phone unless a step or opts.from says otherwise. Not Node's own fetch: it cannot do with the SDK's setTimeout
+globalThis.reach = (route, { method = 'GET', headers = {}, body, signal, from = opts.from ?? '192.168.1.20' } = {}) => new Promise((yes, no) => {
   const to = new URL(route, opts.computer), r = http.request(to, { method, signal, headers: { ...headers, Host: from + ':' + to.port } }, (res) => {
+    // (pieces) the answer comes piece by piece, as on a phone; without it, whole
+    if (opts.pieces) return yes(new Response(new ReadableStream({ start(c) { res.on('data', (d) => c.enqueue(new Uint8Array(d))).on('error', (e) => c.error(e)).on('end', () => c.close()); } }), { status: res.statusCode, headers: { 'content-type': res.headers['content-type'] ?? '' } }));
     const parts = []; res.on('data', (c) => parts.push(c)).on('error', no).on('end', () => yes(new Response(Buffer.concat(parts), { status: res.statusCode, headers: { 'content-type': res.headers['content-type'] ?? '' } })));
   });
   r.on('error', no).end(body);
