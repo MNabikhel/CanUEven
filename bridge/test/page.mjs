@@ -215,7 +215,12 @@ globalThis.fetch = async (route, init = {}) => {
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
   record.fetches.push({ route, method: init.method || 'GET', body, shown: init.headers?.['X-CanUEven-Shown'] });
   // (computer: the address of a real bridge, with its key: that answers then, and nothing here does. A step can hold an answer back: page.after(route))
-  if (opts.computer) { const r = await reach(route, init); await page.after?.(route); return r; }
+  // A request that is called off meanwhile ends at once, as a real one does
+  if (opts.computer) {
+    const r = await reach(route, init), held = page.after?.(route), off = () => new DOMException('This operation was aborted', 'AbortError');
+    if (held) await Promise.race([held, new Promise((_, no) => { if (init.signal?.aborted) no(off()); init.signal?.addEventListener('abort', () => no(off())); })]);
+    return r;
+  }
   if (route === 'health') {
     // (health: what becomes of each check in order, the last one stays: { after } ms, then { down }, { oldCode }, { notRunning } or ready)
     if (opts.health) {

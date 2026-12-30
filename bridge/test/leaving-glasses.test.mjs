@@ -115,10 +115,26 @@ test('"forget everything" said here says that it is done, also when a check of t
     page.foregroundEnter(); await page.wait(400); go(); await page.until('it is done', () => /Forgotten/.test(page.last()), 3000); await page.wait(800); if (!/Forgotten/.test(page.last())) throw new Error(page.last());`);
 });
 
+// The page has heard of the deletion once it asks for the day anew (heardWiped in app.html). Nothing the computer says about the question gets through in the first two.
+const heardOfIt = `const days = page.sent('do/day'); await forget(); await page.until('the page heard of the deletion', () => page.sent('do/day') > days);`;
+const SILENT = `await page.until("ready", ready); await page.until("it waits for news", () => page.sent("stage-wait")); page.after = (route) => (route.startsWith('ask') ? new Promise(() => {}) : null);`;
 test('a question that was stopped at once, and then deleted: its words go too', async () => {
-  await onPage(`await page.until("ready", ready); await page.until("it waits for news", () => page.sent("stage-wait")); page.after = (route) => (route.startsWith('ask') ? page.wait(5000) : null);
-    ${HELD} askText('What is the Quastelhof?'); await page.until('the glasses are busy', () => holds); page.tap(); await page.wait(50); await forget(); await page.wait(300); go();
-    await page.until('the first screen', ready, 3000); await nothing();`);
+  await onPage(`${SILENT} ${HELD} askText('What is the Quastelhof?'); await page.until('the glasses are busy', () => holds); page.tap(); ${heardOfIt} go();
+    await page.until('the first screen', ready); await nothing();`);
+});
+
+test('a question that was deleted, and then stopped before the computer said a word about it: its words go too', async () => {
+  await onPage(`${SILENT} askText('What is the Quastelhof?'); await page.until('the question', here); ${heardOfIt} page.tap();
+    await page.until('it can be asked again', () => !document.getElementById('s').disabled); await page.until('the first screen', ready); await nothing();`);
+});
+
+test('the first deletion this computer ever had: a question from before it goes too, and its answer does not come', async (t) => {
+  const fresh = await watched(t, { answer: 'The Quastelhof is a farm.' });
+  assert.equal((await fresh.get('health', onPc)).json.wiped, undefined, 'nothing was ever deleted there');
+  await runPage({ computer: `http://127.0.0.1:${fresh.port}/k/${KEY}/`, pieces: true, steps: `async (page) => { ${START} await page.until("ready", ready); await page.until("it waits for news", () => page.sent("stage-wait"));
+    let arrived = false, go; const held = new Promise((r) => { go = r; }); page.after = (route) => { if (!route.startsWith('ask')) return null; arrived = true; return held; };
+    askText('What is the Quastelhof?'); await page.until('the computer has it', () => arrived); ${heardOfIt} go();
+    await page.until('it can be asked again', () => !document.getElementById('s').disabled); await page.until('the first screen', ready); await nothing(); }` });
 });
 
 test('a check that was asked before the deletion and comes late takes nothing away that was asked after it', async () => {
