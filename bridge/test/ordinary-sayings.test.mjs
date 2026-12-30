@@ -58,6 +58,12 @@ test('two orders and a question in one sentence: both orders are done, and the q
   const { lines } = await g.call('chat', undefined, ours); assert.match(lines.at(-1).text, /An ordinary answer/); assert.equal(lines.at(-1).tool.also.length, 2);
 });
 
+test('"him" in a reminder stays "him", and is never the milk just put on the list', async () => {
+  for (const [say, label] of [['把牛奶加到清单，三小时后提醒我问汤姆他几点来', /问汤姆他几点来/], ['把牛奶加到清單，三小時後提醒我問湯姆他幾點來', /湯姆他幾點來/], ['add milk to my list and remind me in three hours to ask Tom when I can see him?', /ask Tom when I can see him/]]) {
+    const r = await said(say); assert.match(names().join('|'), label, say); assert.match(did(r).join('|'), /list (?:milk|牛奶)/, say);
+  }
+});
+
 test('... and one order with a question, or a question that holds "and", goes where it went', async () => {
   for (const [text, want] of [['set a timer for ten minutes, and why is the sky blue?', ['timer 600']], ['set a timer for two hours and ten minutes and who wrote Hamlet', ['timer 7800']], ['add milk, eggs and bread to my list and how long do eggs keep', ['list milk', 'list eggs', 'list bread']],
     ['remind me in three hours to call Anna and Tom and who wrote Hamlet', ['timer call Anna and Tom']], ["what's the capital of Peru and set a timer for three minutes", ['timer 180']], ["what's the capital of Peru and who wrote Hamlet", []]]) {

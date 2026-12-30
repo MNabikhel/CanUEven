@@ -47,7 +47,8 @@ const namedBy = (text, ctx, may) => namedApps([text, ...ways(text).flat()], usab
 /** Every way to do one part, the surest first. before: what the part before it was about. */
 async function waysOf(part, ctx, may, before = {}, how = {}) {
   // "... and what did I promise her": a question about the person named just before is asked by name
-  if (before.about && ASKED.test(part) && THEY.test(part)) part = part.replace(THEY, before.about);
+  // a reminder keeps its own words: "ask Tom when he comes" is about Tom
+  if (before.about && ASKED.test(part) && THEY.test(part) && !/\bremind\b|提醒/iu.test(part)) part = part.replace(THEY, before.about);
   const c = { ...ctx, text: part }, opts = { may, named: how.named, words: how.words, onDisplay: at(ctx) };
   const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
   const own = named.length ? null : await byRule(part, c, may, { ...how, it: before.about });
