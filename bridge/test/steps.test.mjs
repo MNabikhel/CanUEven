@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv, stopped } from './helpers.mjs';
+import { cleanEnv, cleared, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { stepsRequest, duringSteps, readSteps, timeIn, aboutStep, STEPS_RULES } from '../features/steps.mjs';
 import { lengthOfTime } from '../features/said.mjs';
@@ -130,7 +130,7 @@ test('a time in a step is one to wait for', () => {
 function setUp(more = {}) {
   const got = { drawn: [], home: [], said: [], t: 1_000_000 };
   got.tools = makeTools({ draw: (s) => got.drawn.push(s), say: (s) => got.said.push(s), home: (under) => got.home.push(under), now: () => got.t, ...more });
-  got.pass = (s) => { for (let i = 0; i < s; i++) { got.t += 1000; got.tools.tick(); } };
+  got.pass = (s, step = 1) => { for (let i = 0; i < s; i += step) { got.t += step * 1000; got.tools.tick(); } };       // step: only every so many seconds is looked at
   Object.defineProperty(got, 'screen', { get: () => got.drawn.at(-1) });
   return got;
 }
@@ -330,7 +330,10 @@ test('every screen of the new tools fits on the display, in each language', () =
     g.tools.close(); g.pass(125); g.tools.tap();
     for (let i = 0; i < 8; i++) g.tools.take({ kind: 'timer', do: 'start', seconds: 86400 - i, label: text.slice(0, 40), lang });
     for (const more of [{ do: 'stop' }, { do: 'stop', name: 'xyz' }, { do: 'add', seconds: 300 }, { do: 'show' }]) g.tools.take({ kind: 'timer', lang, ...more });
-    g.tools.tap(); g.tools.tap(); assert.ok(widthOf(g.tools.note) <= LINE_WIDTH + 4); g.pass(90000); g.tools.tap();
+    g.tools.tap(); g.tools.tap(); assert.ok(widthOf(g.tools.note) <= LINE_WIDTH + 4);
+    // 25 hours. Every second while the words change (the start, the narrowest digits a list shows, 11:11:10, and the ringing); every 59th in between, where only digits do
+    for (const [seconds, step] of [[60, 1], [59 * 779, 59], [180, 1], [59 * 678, 59], [500, 1], [59 * 60, 59]]) g.pass(seconds, step);
+    g.tools.tap();
     g.tools.take({ ...focus(25, 5), lang }); g.tools.tap(); g.tools.tap(); g.pass(1501); g.pass(301);
     g.tools.take({ ...breaths([4, 0, 6, 0], 3), lang }); g.tools.away();
     for (const s of g.drawn) {
@@ -449,52 +452,62 @@ test('steps left by a stray double tap come back with a swipe, but only from the
 
 // ---- with the real bridge, and a stand-in for the model that writes slowly --------------------
 const KEY = 'test-key-0123456789abcdefghijklmn', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-'));
-const lm = { requests: [], lines: [], pause: 0, stopped: 0, other: '' };      // other: the answer, at once, to whatever is not a wish for steps
-let bridge, port, log = '';
+const lm = { requests: [], lines: [], wait: null, stopped: 0, other: '' };      // wait: (n) => a promise to wait for after line n. other: the answer, at once, to whatever is not a wish for steps
+/** A model that stops after line n (the first is 0) until go() is called, or the check t is over: the ones after it need the model. The page gets step 1 once the model has begun step 3. */
+const held = (t, n) => { let go; const gate = new Promise((r) => { go = r; }); t.after(() => go()); return { go, wait: (line) => (line >= n ? gate : null) }; };
+let bridge, port;
 const fake = http.createServer((req, res) => {
   let body = ''; req.on('data', (c) => { body += c; });
   req.on('end', async () => {
     if (req.url === '/v1/models') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ data: [{ id: 'stand-in' }] })); }
     if (req.url !== '/v1/chat/completions') { res.statusCode = 404; return res.end('{}'); }
-    const mine = JSON.parse(body); lm.requests.push(mine);
-    res.on('close', () => { if (!res.writableEnded) lm.stopped++; });
+    const mine = JSON.parse(body), { wait } = lm; lm.requests.push(mine);
+    const gone = new Promise((r) => { res.on('close', () => { if (!res.writableEnded) lm.stopped++; r(); }); });
     const quick = lm.other && mine.messages[0].content !== STEPS_RULES;
     if (!mine.stream) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: quick ? lm.other : lm.lines.join('') } }] })); }
     res.setHeader('Content-Type', 'text/event-stream');
     for (const [n, line] of (quick ? [lm.other] : lm.lines).entries()) {
       if (res.destroyed) return undefined;
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: line } }] })}\n\n`);
-      await new Promise((r) => { const wait = setTimeout(r, quick ? 0 : typeof lm.pause === 'function' ? lm.pause(n) : lm.pause); res.once('close', () => { clearTimeout(wait); r(); }); });
+      if (!quick) await Promise.race([wait?.(n), gone]);
     }
     return res.end('data: [DONE]\n\n');
   });
 });
-const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
+fake.keepAliveTimeout = 120000;                                             // as a real one: after Node's own 5 s, a bridge that a busy computer held up would ask on a connection just closed
+const until = async (what, ms = 60000) => { for (const end = Date.now() + ms; ;) { const got = await what(); if (got) return got; assert.ok(Date.now() < end, 'it did not come to that'); await new Promise((r) => setTimeout(r, 20)); } };
+const HELD = { timeout: 120000 };                                            // for a check that holds the model: what waits for the model there would wait for ever
+/** The bridge, with this folder for its data; its `said` is all it prints. */
+function start(folder, at, env = {}) {
+  const child = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
+    DATA_DIR: folder, SETTINGS_FILE: path.join(folder, 'settings.env'), PORT: String(at), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x', ...env }) });
+  child.said = ''; for (const out of [child.stdout, child.stderr]) out.on('data', (d) => { child.said += d; });
+  return child;
+}
+// not kept open: the checks above take longer than the bridge keeps a quiet connection, and the first question would go into a closed one
+const up = (child, at) => until(() => { assert.equal(child.exitCode, null, `the bridge did not start:\n${child.said}`); return fetch(`http://127.0.0.1:${at}/k/${KEY}/health`, { headers: { Connection: 'close' } }).then((r) => r.ok, () => false); });
+const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', r));
 before(async () => {
-  const lmPort = await listen(fake);
-  port = await freePort();
-  bridge = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
-    DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lmPort}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x' }) });
-  for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
-  // not kept open: the checks above take longer than the bridge keeps a quiet connection, and the first question would go into a closed one
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/k/${KEY}/health`, { headers: { Connection: 'close' } })).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
-  throw new Error(`the bridge did not start:\n${log}`);
+  await listen(fake); port = await freePort();
+  bridge = start(dir, port); await up(bridge, port);
 });
 after(async () => {
   await stopped(bridge);
-  fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true });
+  fake.closeAllConnections(); fake.close(); await cleared(dir);
 });
 const ask = async (text, about, page = '') => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', body: JSON.stringify({ text }),
   headers: { 'Content-Type': 'application/json', ...(page ? { 'X-Page': page } : {}), ...(about === undefined ? {} : { 'X-Tools': Buffer.from(JSON.stringify({ about })).toString('base64') }) } })).json();
 /** The mark steps on the page came with; the program answers questions about them only with the one it has now. */
 const mark = async () => (await ask('next', { kind: 'steps', title: 'x', need: [], steps: ['a', 'b'], at: 1 })).tool.since;
 const fetchMore = async (id) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/do/steps-more?id=${id}`)).json();
+const whole = (id) => until(async () => { const got = await fetchMore(id); return got.done && got; });
 
-test('the first step is there before the model has written the others; the page fetches those', async () => {
-  Object.assign(lm, { lines: ['NEED: a jack\n', '1. Park.\n', '2. Lift.\n', '3. Turn for 2 minutes.\n', '4. Lower.\n'], pause: 300 });
+test('the first step is there before the model has written the others; the page fetches those', HELD, async (t) => {
+  const later = held(t, 3); Object.assign(lm, { lines: ['NEED: a jack\n', '1. Park.\n', '2. Lift.\n', '3. Turn for 2 minutes.\n', '4. Lower.\n'], wait: later.wait });
   const first = await ask('Walk me through changing a tyre', null);
   assert.deepEqual([first.tool.need, first.tool.steps, first.tool.lang], [['a jack'], [{ text: 'Park.', seconds: 0 }], 'en']); assert.ok(first.tool.id);
-  let got; for (let i = 0; i < 40 && !got?.done; i++) { got = await fetchMore(first.tool.id); await new Promise((r) => setTimeout(r, 100)); }
+  assert.deepEqual(await fetchMore(first.tool.id), { need: ['a jack'], steps: [{ text: 'Park.', seconds: 0 }], done: false, broken: false }, 'the model has not written more yet');
+  later.go(); const got = await whole(first.tool.id);
   assert.deepEqual([got.steps.map((s) => s.text), got.steps[2].seconds, got.broken], [['Park.', 'Lift.', 'Turn for 2 minutes.', 'Lower.'], 120, false]);
   assert.equal((await fetchMore(first.tool.id)).steps.length, 4, 'an answer that got lost can be fetched again');
   assert.deepEqual(await fetchMore('nothing'), { need: [], steps: [], done: true, broken: true });
@@ -505,7 +518,7 @@ test('the first step is there before the model has written the others; the page 
 });
 
 test('a question about a step goes to the model with that step, and nothing of it is logged or kept', async () => {
-  Object.assign(lm, { lines: ['**Medium** heat.'], pause: 0 });
+  Object.assign(lm, { lines: ['**Medium** heat.'], wait: null });
   const about = { kind: 'steps', title: 'Pancakes', need: ['flour'], steps: ['Mix.', 'Cook it.'], at: 2, before: { q: 'why', a: 'because' }, since: await mark() };
   const got = await ask('How hot should the pan be?', about);
   assert.deepEqual(got.tool, { kind: 'steps', do: 'answer', ask: 'How hot should the pan be?', answer: 'Medium heat.', mark: '', lang: 'en', since: about.since });
@@ -513,43 +526,44 @@ test('a question about a step goes to the model with that step, and nothing of i
   assert.match(sent[0].content, /The task: Pancakes[\s\S]*2\. Cook it\. {3}<- they are on this step/); assert.deepEqual(sent.slice(1, 3).map((m) => m.content), ['why', 'because']);
   assert.deepEqual((await ask('next', about)).tool, { kind: 'steps', do: 'go', by: 1, lang: 'en', since: about.since });
   await ask('why is the sky blue'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /Pancakes|pan be/);
-  assert.doesNotMatch(log, /Pancakes|pan be|Cook it/); assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), []);
+  assert.doesNotMatch(bridge.said, /Pancakes|pan be|Cook it/); assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), []);
   // a header that is not ours is an ordinary question
   const odd = await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tools': 'nonsense' }, body: '{"text":"hello"}' });
   assert.equal(odd.status, 200);
   for (const bad of [{ kind: 'steps' }, { kind: 'steps', steps: [1, {}, null], need: 'x', at: 'y', before: 3 }, 7]) assert.ok((await ask('hello there', bad)).reply);
 });
 
-test('what is asked after the first step is answered beside the rest of the steps, which still arrive', async () => {
-  const about = { kind: 'steps', title: 'Tyre', need: [], steps: ['Park.'], at: 1, since: await mark() }, quick = async (text, on) => { const t0 = Date.now(), got = await ask(text, on, 'onephone1'); return [got.tool?.answer ?? got.reply, Date.now() - t0 < 2000]; };
-  Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Turn.\n', '4. Lower.\n', '5. Drive.\n'], pause: 1000, other: 'Lima.' });
+test('what is asked after the first step is answered beside the rest of the steps, which still arrive', HELD, async (t) => {
+  t.after(() => Object.assign(lm, { wait: null, other: '' }));
+  const about = { kind: 'steps', title: 'Tyre', need: [], steps: ['Park.'], at: 1, since: await mark() }, beside = async (text, on) => { const got = await ask(text, on, 'onephone1'); return got.tool?.answer ?? got.reply; }, later = held(t, 2);     // beside: while the model holds the steps, or it never comes
+  Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Turn.\n', '4. Lower.\n', '5. Drive.\n'], wait: later.wait, other: 'Lima.' });
   const { tool } = await ask('Walk me through changing a tyre', null, 'onephone1');
-  assert.deepEqual(await quick('What is the capital of Peru?', about), ['Lima.', true], 'with the steps on the display');
-  assert.deepEqual(await quick('What is the capital of Peru?', null), ['Lima.', true], 'with the steps closed');
+  assert.equal(await beside('What is the capital of Peru?', about), 'Lima.', 'with the steps on the display');
+  assert.equal(await beside('What is the capital of Peru?', null), 'Lima.', 'with the steps closed');
   assert.equal((await fetchMore(tool.id)).done, false, 'they are still being written');
-  let got; for (let i = 0; i < 80 && !got?.done; i++) { got = await fetchMore(tool.id); await new Promise((r) => setTimeout(r, 100)); }
+  later.go(); const got = await whole(tool.id);
   assert.deepEqual([got.steps.map((s) => s.text), got.broken], [['Park.', 'Lift.', 'Turn.', 'Lower.', 'Drive.'], false], 'whole');
   // a model that goes quiet in the middle of them: two steps at once, the number of the third, and then nothing more
-  const quietNow = { lines: ['1. Park.\n2. Lift.\n', '3.', ' Turn.\n'], pause: (n) => (n ? 30000 : 0) };
+  const quietNow = { lines: ['1. Park.\n2. Lift.\n', '3.', ' Turn.\n'], wait: held(t, 1).wait };
   // Other steps, asked for on the same page, end these; those of another page do not
   Object.assign(lm, quietNow);
   const quiet = await ask('Walk me through changing a tyre', null, 'onephone1'); assert.ok(quiet.tool.id);
-  assert.deepEqual(await quick('What is the capital of Peru?', about), ['Lima.', true]);
-  Object.assign(lm, { lines: ['1. Mix.\n2. Bake.\n'], pause: 0 });
+  assert.equal(await beside('What is the capital of Peru?', about), 'Lima.');
+  Object.assign(lm, { lines: ['1. Mix.\n2. Bake.\n'], wait: null });
   const gone = lm.stopped; await ask('Walk me through baking bread', null, 'another22'); assert.equal((await fetchMore(quiet.tool.id)).done, false);
   // a wish for other steps that comes to nothing takes nothing away: only new steps come in the place of these
   lm.lines = ['Sorry.\n']; const none = await ask('Walk me through making tea', null, 'onephone1'); assert.ok(!none.tool, JSON.stringify(none));
   assert.deepEqual([(await fetchMore(quiet.tool.id)).done, lm.stopped], [false, gone]); lm.lines = ['1. Mix.\n2. Bake.\n'];
-  await ask('Walk me through baking bread', null, 'onephone1'); assert.deepEqual([(await fetchMore(quiet.tool.id)).broken, lm.stopped], [true, gone + 1]);
+  await ask('Walk me through baking bread', null, 'onephone1'); assert.equal((await fetchMore(quiet.tool.id)).broken, true); await until(() => lm.stopped > gone); assert.equal(lm.stopped, gone + 1);
   // "forget everything" ends a quiet one at the model too, at once
   Object.assign(lm, quietNow);
   await ask('Walk me through changing a tyre', null, 'onephone1'); await ask('Forget everything', null, 'onephone1');
-  for (let i = 0; i < 40 && lm.stopped < gone + 2; i++) await new Promise((r) => setTimeout(r, 50));
-  assert.equal(lm.stopped, gone + 2); Object.assign(lm, { pause: 0, other: '' });
+  await until(() => lm.stopped > gone + 1);
+  assert.equal(lm.stopped, gone + 2);
 });
 
 test('a model that gives no steps is said in plain words', async () => {
-  Object.assign(lm, { lines: ['Sorry, no.'], pause: 0 });
+  Object.assign(lm, { lines: ['Sorry, no.'], wait: null });
   const got = await ask('walk me through changing a tyre', null);
   assert.equal(got.tool, undefined); assert.match(got.reply, /did not come up with steps/);
 });
@@ -559,7 +573,7 @@ const TYRE = { kind: 'steps', title: 'Changing a tyre', need: ['a jack'], steps:
 const reset = () => fetch(`http://127.0.0.1:${port}/k/${KEY}/reset`, { method: 'POST' });
 
 test('"continue" and "go on" go to the next step, whatever was asked before; "shorter" is about the step', async () => {
-  Object.assign(lm, { lines: ['Use the jack.'], pause: 0 });
+  Object.assign(lm, { lines: ['Use the jack.'], wait: null });
   const since = await mark(), tyre = { ...TYRE, since }, next = { kind: 'steps', do: 'go', by: 1, since };
   await reset();
   for (const before of ['', 'why is the sky blue']) {
@@ -637,36 +651,35 @@ test('what is over is said to be over, not sent to the model', async () => {
   for (const text of ['Why does breathing stop during sleep', 'how do I stop breathing so fast', '我忘了步骤']) assert.equal(stepsRequest(text), null, text);
 });
 
-test('a new conversation leaves the steps that are being written; "forget everything" ends them', async () => {
-  const written = async (id) => { let got; for (let i = 0; i < 40 && !got?.done; i++) { got = await fetchMore(id); await new Promise((r) => setTimeout(r, 50)); } return [got.steps.length, got.broken]; };
-  const slow = { lines: ['1. Park.\n', '2. Lift.\n', '3. Turn.\n', '4. Lower.\n'], pause: 200 };
+test('a new conversation leaves the steps that are being written; "forget everything" ends them', HELD, async (t) => {
+  const lines = ['1. Park.\n', '2. Lift.\n', '3. Turn.\n', '4. Lower.\n'];
   for (const how of [reset, () => ask('New conversation', null), () => ask('change the subject', null)]) {
-    Object.assign(lm, slow); const { tool } = await ask('Walk me through changing a tyre', null); assert.ok(tool.id);
-    await how(); assert.deepEqual(await written(tool.id), [4, false]);
+    const later = held(t, 2); Object.assign(lm, { lines, wait: later.wait }); const { tool } = await ask('Walk me through changing a tyre', null); assert.ok(tool.id);
+    await how(); later.go(); const got = await whole(tool.id); assert.deepEqual([got.steps.length, got.broken], [4, false]);
   }
-  Object.assign(lm, slow); const { tool } = await ask('Walk me through changing a tyre', null);
+  Object.assign(lm, { lines, wait: held(t, 2).wait }); const { tool } = await ask('Walk me through changing a tyre', null);
   assert.equal((await ask('Forget everything', null)).tool.do, 'forget');
-  assert.deepEqual(await fetchMore(tool.id), { need: [], steps: [], done: true, broken: true }); lm.pause = 0;
+  assert.deepEqual(await fetchMore(tool.id), { need: [], steps: [], done: true, broken: true }); lm.wait = null;
 });
 
-test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their way or an offer on the display', async () => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), its = await freePort();
-  const own = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
-    DATA_DIR: folder, SETTINGS_FILE: path.join(folder, 'settings.env'), PORT: String(its), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x', FORGET_AFTER_MIN: '0' }) });
+test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their way or an offer on the display', HELD, async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), its = await freePort(), own = start(folder, its, { FORGET_AFTER_MIN: '0' });
   const at = (route) => `http://127.0.0.1:${its}/k/${KEY}/${route}`, headers = { 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{"about":null}').toString('base64') };
   const post = async (route, body) => (await fetch(at(route), { method: 'POST', headers, body: JSON.stringify(body) })).json();
+  // the clock has gone on since the last answer: the bridge forgets then, at the latest when it is asked the next thing
+  const over = () => { const from = Date.now(); return until(() => Date.now() > from + 1); };
   try {
-    for (let i = 0; i < 100; i++) { try { if ((await fetch(at('health'))).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
-    Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Lower.\n'], pause: 200 });
+    await up(own, its);
+    const later = held(t, 2); Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Lower.\n'], wait: later.wait });
     const { tool } = await post('ask-text', { text: 'Walk me through changing a tyre' }); assert.ok(tool.id);
     await post('ask-text', { text: 'Set a timer for five minutes' });
-    let got; for (let i = 0; i < 40 && !got?.done; i++) { got = await (await fetch(at(`do/steps-more?id=${tool.id}`))).json(); await new Promise((r) => setTimeout(r, 50)); }
+    await over(); later.go(); const got = await until(async () => { const now = await (await fetch(at(`do/steps-more?id=${tool.id}`))).json(); return now.done && now; });
     assert.deepEqual([got.steps.length, got.broken], [3, false]);
-    await post('pc/kept-switch', { on: true }); lm.pause = 0;
-    const offer = await post('ask-text', { text: 'Remember that the door is red' }); await new Promise((r) => setTimeout(r, 200));
+    await post('pc/kept-switch', { on: true }); lm.wait = null;
+    const offer = await post('ask-text', { text: 'Remember that the door is red' }); await over();
     await post('ask-text', { text: 'Why is the sky blue?' });
     assert.deepEqual(await post('do/kept-yes', { id: offer.tool.id }), { ok: true });
-  } finally { await stopped(own); fs.rmSync(folder, { recursive: true, force: true }); }
+  } finally { await stopped(own); await cleared(folder); }
 });
 
 test('steps: the first screen never counts past the last step, and a recipe cut off shows no total and says so', () => {
