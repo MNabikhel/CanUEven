@@ -53,7 +53,7 @@ function computer(t, { asks = 0, old = false, mode = 0o755, body = '', lms = 0o7
 }
 /** Ends a program and all that is still in its group, and waits until it is gone. */
 const ender = (child) => { const gone = new Promise((r) => { child.once('exit', r); }); return () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* it has ended */ } return gone; }; };
-// The pauses between two looks (over 0.5 s, up to 2 s) are over at once. The one of 0.5 s is real: it is the time LM Studio's server has to answer. For the others, and the clock is moved by as much: a wait is as long as ever by the clock CanUEven reads.
+// The pauses between two looks (over 0.5 s, up to 2 s) are over at once. The one of 0.5 s is real: it is the time LM Studio's server has to answer. The others move the clock by as much: by the clock CanUEven reads, a wait is as long as ever.
 const QUICK = `{ const wait = setTimeout, now = Date.now; let ahead = 0; Date.now = () => now() + ahead;
   globalThis.setTimeout = (f, ms, ...args) => (ms > 500 && ms <= 2000 ? wait(() => { ahead += ms; f(...args); }, 1) : wait(f, ms, ...args)); }`;
 /** startLmStudio in a node of its own, with QUICK; it stays until the check ends it. took: how long, by its clock. */

@@ -3,7 +3,7 @@
 // (fixtures/network.mjs). Never tried in a real company network, or with the certificates a Mac or Windows really keeps.
 import './fixtures/no-proxy.mjs';
 import './fixtures/network.mjs';
-import { test, after } from 'node:test';
+import { describe, test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -193,23 +193,25 @@ async function standInProxy() {
 
 // ---- what a person reads: the start window and Home --------------------------------------------------------------------
 const load = (file) => ['--import', pathToFileURL(path.join(here, 'fixtures', file)).href];
-async function bridge(places, env = {}) {
+async function bridge(places, env = {}, more = []) {
   const port = await freePort(), dir = fs.mkdtempSync(at('data-')), file = path.join(dir, 'network.json');
   const b = { log: '', network: (now) => fs.writeFileSync(file, JSON.stringify(now)) };
   b.network(places);
-  const child = spawn(process.execPath, [...load('network.mjs'), ...load('fake-transformers-hook.mjs'), path.join(here, '..', 'server.mjs')], {
+  const child = spawn(process.execPath, [...load('network.mjs'), ...load('fake-transformers-hook.mjs'), ...more, path.join(here, '..', 'server.mjs')], {
     env: { ...process.env, NODE_OPTIONS: '', NODE_EXTRA_CA_CERTS: '', NETWORK_FILE: file, FAKE_ASR_FAIL: 'fetch', DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'none.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: `http://127.0.0.1:${await freePort()}/v1`, ...env },
   });
   children.push(child);
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { b.log += d; });
   b.call = async (route, init) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, init)).json();
   b.home = async () => (await b.call('health')).stt;
-  b.until = async (words) => { for (let i = 0; i < 150; i++) { if (words.test(b.log)) return; await wait(100); } throw new Error(`waited in vain for ${words}:\n${b.log}`); };
+  b.until = async (words) => { for (const end = Date.now() + 60000; Date.now() < end; await wait(100)) { if (words.test(b.log)) return; if ((child.exitCode ?? child.signalCode) !== null) break; } throw new Error(`waited in vain for ${words}:\n${b.log}`); };
   b.speak = () => { const tone = Buffer.alloc(64000); for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2); return b.call('ask-audio', { method: 'POST', body: tone }); };
   return b;
 }
 const lines = (b, words) => b.log.match(new RegExp(words, 'g'))?.length ?? 0;
 
+// Each has a computer of its own, so they run side by side; what all of them share, the servers above, stays as it is.
+describe('the start window and Home', { concurrency: 3 }, () => {
 test('the start window says why it did not arrive, once for each cause, and when it is here', { skip }, async () => {
   const b = await bridge({ [HUB]: ports.signed, [CDN]: 'ENOTFOUND' }, { SYSTEM_CA: company.file });
   await b.until(/For IT or a helper/);
@@ -263,10 +265,11 @@ test('the window speaks Chinese on a computer in Chinese', { skip: skip || (proc
 });
 
 test('a refusal by the second server is final and named', { skip }, async () => {
-  way.now = 'refuses';
-  const b = await bridge({ [HUB]: ports.signed, [CDN]: ports.signed }, { SYSTEM_CA: company.file });
+  let refuses = true;                                                     // a second server of its own
+  const second = await listen(https.createServer(company.sign([CDN]), (req, res) => { if (refuses) res.writeHead(403, { 'content-type': 'text/html' }); res.end(refuses ? '<html>no</html>' : '{"a":1}'); }));
+  const b = await bridge({ [HUB]: ports.signed, [CDN]: second }, { SYSTEM_CA: company.file });
   await b.until(/server us\.aws\.cdn\.hf\.co, code HTTP 403/);
-  way.now = 'sends';
+  refuses = false;
   await b.speak();
   assert.match((await b.home()).error, /hands the file on to us\.aws\.cdn\.hf\.co, and there the download was refused .* Once it is allowed, start CanUEven again/);
   assert.doesNotMatch(b.log, /Speech-to-text: ready/, 'not asked again');
@@ -282,12 +285,21 @@ test('while the certificates are read, which can take minutes on a company Mac, 
   assert.doesNotMatch(b.log, /NOT READY|Nothing has arrived/);
 });
 
+// the wait until it tries again, five minutes and longer, is over when the check has written the file GO: the timer rings, and the
+// clock is as much further. No other wait is made shorter: cut to half a second, the look among the certificates came too late on a busy computer
+const NEXT_TRY = `import fs from 'node:fs'; const clock = Date.now, wait = setTimeout; let ahead = 0; Date.now = () => clock() + ahead;
+globalThis.setTimeout = (f, ms, ...more) => {
+  if (!(ms > 300000)) return wait(f, ms, ...more);                         // the next try comes after 301 s; 300 s are the limit of the look among the certificates
+  const look = setInterval(() => { if (fs.existsSync(process.env.GO)) { clearInterval(look); ahead += ms; f(...more); } }, 20);
+  return look;
+};`;
+
 test('it is tried again by itself, with no screen open and no question; a proxy that could not get there once is no refusal', { skip }, async () => {
-  const { port, refuse, asked } = await standInProxy();
+  const { port, refuse, asked } = await standInProxy(), go = at('next-try');
   refuse(CDN, 502);
-  const b = await bridge({}, { SYSTEM_CA: company.file, HTTPS_PROXY: `http://127.0.0.1:${port}`, SOONER: '40' });
+  const b = await bridge({}, { SYSTEM_CA: company.file, HTTPS_PROXY: `http://127.0.0.1:${port}`, GO: go }, ['--import', `data:text/javascript,${encodeURIComponent(NEXT_TRY)}`]);
   await b.until(/server us\.aws\.cdn\.hf\.co, code PROXY_REFUSED, HTTP 502/);
-  refuse(''); asked.length = 0;
+  refuse(''); asked.length = 0; fs.writeFileSync(go, '');
   await b.until(/Speech-to-text: ready\./);
   assert.ok(asked.length); assert.equal(lines(b, 'NOT READY'), 1);
 });
@@ -296,4 +308,5 @@ test('a server that takes the connection and sends nothing: the window says so a
   const mute = await listen(net.createServer((s) => { s.on('error', () => {}); servers.push({ close: () => s.destroy() }); }));
   const b = await bridge({ [HUB]: mute }, { SYSTEM_CA: company.file, SOONER: '60' });
   await b.until(/Nothing has arrived from huggingface\.co for a minute\. .*\n  For IT or a helper: server huggingface\.co, code NOTHING_YET/);
+});
 });
