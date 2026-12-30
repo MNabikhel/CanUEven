@@ -103,6 +103,25 @@ test('no room beside another model: both are named, and only the button puts tha
   await g.call('lmstudio/reload', { unload: ['x/good'] }); assert.equal(s.unloads.length, 2);
 });
 
+test('the chat says why the chosen model does not answer, as Home does, and never that there is none to be downloaded', async (t) => {
+  const s = await studio(t, [OCR({ in: true }), GOOD()], { roomGb: 7 }), g = await bridge(t, s);
+  const chat = async (text, language = 'en') => { await g.call('chat/say', { text, language }, { Origin: g.base }); return (await g.call('chat', undefined, { Origin: g.base })).lines.at(-1); };
+  const all = async (en, zh, ...more) => {
+    for (const [text, language, says] of [['why does it not answer', 'en', en], ['it does not answer', 'en', en], ['what is wrong?', 'en', en], ['为什么没有回答', 'zh', zh], ['為什麼沒有回答', 'zh-Hant', /good/i], ...more]) {
+      const line = await chat(text, language); assert.match(line.text, says, `${language}: ${text}`); assert.doesNotMatch(line.text, /4 (?:to|到) 8 GB|no AI|还没有|還沒有/i, `${language}: ${text}`);
+    }
+  };
+  await g.choose('x/good'); await until(async () => (await g.llm()).code === 'not loaded');
+  await all(/^Good did not load\. A OCR may be taking the memory\./, /^没能加载 Good。/);
+  s.models.pop(); await until(async () => (await g.llm()).code === 'model gone', 30000);
+  await all(/^LM Studio no longer has good\. Choose another model on CanUEven's Home screen/, /^LM Studio 里已经没有 good。/, ['为什么不回答', 'zh', /^LM Studio 里已经没有 good。/]);
+  // any other question: the same reason, and a button that leads to the list
+  const line = await chat('what is the capital of France'); assert.match(line.text, /^LM Studio no longer has good\./); assert.deepEqual([line.choose[0].label, line.choose[0].do.values.id], ['Choose another model', 'home.model']);
+  // also where the display is
+  await g.call('chat/say', { text: 'who wrote Hamlet', language: 'en', at: { screen: 'home', trying: true } }, { Origin: g.base }); assert.match((await g.call('chat', undefined, { Origin: g.base })).lines.at(-1).text, /^LM Studio no longer has good\./);
+  assert.match((await chat('法国的首都是哪里', 'zh')).text, /^LM Studio 里已经没有 good。/);
+});
+
 test('a model that is too large by itself: nothing is said to be in its way', async (t) => {
   const s = await studio(t, [OCR({ in: true }), GOOD({ gb: 4000 })], { roomGb: 8 }), g = await bridge(t, s);
   assert.equal((await g.call('settings')).models[1].tooBig, true); assert.equal((await g.call('settings')).models[0].tooBig, undefined);

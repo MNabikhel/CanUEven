@@ -56,6 +56,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     answers, ai: (modelReady || notLoaded) && where !== 'none' ? answers : 'none',
     modelSays: modelReady ? '' : health.llm?.error ?? '',
     noCredit: health.llm?.code === 'no credit',
+    notReady: ['model gone', 'not loaded'].includes(health.llm?.code),   // the chosen model: modelSays says it as Home does
     lm: lmOf(answers, view), modelComing: ['downloading', 'paused'].includes(view.download?.state), lmStarting: Boolean(view.starting), modelOffer: Boolean(view.suggestion), modelReady, modelTooBig: Boolean(view.model?.tooBig), workIq: Boolean(settings.workIq?.on),
     step: 'daily', trouble: '',
     hearing: health.stt?.ok ? 'ready' : health.stt?.loading ? 'downloading' : 'trouble',

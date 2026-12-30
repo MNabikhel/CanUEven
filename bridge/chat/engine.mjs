@@ -226,6 +226,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const words = (id, state, language) => {
     // these two passages name Home's button: while Home has none, what is said there instead
     const gap = ['lm-server', 'lm-model'].includes(id) ? gapOf(state) : null;
+    const chosen = ['no-ai', 'lm-model'].includes(id) && chosenModel(state);
+    if (chosen) return { ...chosen.words, place: chosen.place };
     return gap && !gap.place?.startsWith('home.') ? gap.words : help.words(help.book, id, state, language);
   };
   const found = (text, state, n) => help.find(help.book, text, state, n) ?? [];
@@ -251,7 +253,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     starting: { words: FIXED.lmStarts },            // nor while its server starts: Home has no button for it then
     off: { words: FIXED.serverOff, place: 'home.start-lm', label: say("Start LM Studio's server", '启动 LM Studio 的服务器') },
   };
-  const gapOf = (state) => (state.ai === 'none' && !state.company && GAPS[state.modelComing ? 'coming' : state.lm === 'off' && state.lmStarting ? 'starting' : state.lm === 'no-model' && !state.modelOffer ? 'no-room' : state.lm]) || null;
+  // the chosen model is gone or did not load: there is an AI, and nothing to download
+  const chosenModel = (state) => (state.notReady && state.modelSays && !state.company ? { words: { en: here(state.modelSays).text, zh: here(inChinese(state.modelSays)).text }, place: 'home.model', label: say('Choose another model', '换一个模型') } : null);
+  const gapOf = (state) => (state.ai === 'none' && !state.company && (chosenModel(state) ?? GAPS[state.modelComing ? 'coming' : state.lm === 'off' && state.lmStarting ? 'starting' : state.lm === 'no-model' && !state.modelOffer ? 'no-room' : state.lm])) || null;
   const needAi = (text, language) => newLine({ said: text, text: pick(language, FIXED.needsAi), choose: chooseAi([], language), offer: true, needsAi: true, noAi: true });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {
@@ -442,7 +446,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // on the page with the display, before any AI is chosen, people type what they would ask the glasses: a guess at which
     // control they mean, or another screen, is no answer to that
     // (what the written help surely answers, "is it free?", is about this program too)
-    const free = at.trying === true && state.ai === 'none' && !state.company && !mine && !strict && !/^how (?:do|can) (?:i|we) (?:start|begin)\b|怎么开始/i.test(text.trim())
+    const free = at.trying === true && state.ai === 'none' && !state.company && !state.notReady && !mine && !strict && !/^how (?:do|can) (?:i|we) (?:start|begin)\b|怎么开始/i.test(text.trim())
       && !OF_THE_PAGE.test(text.trim()) && !found(text, state, 3).some((f) => f.sure);
     const small = free ? smallTalk(text) : '';
     if (small) return keep(newLine({ said: text, text: pick(language, FIXED[small]) }));
