@@ -624,6 +624,18 @@ for (const [how, atOnce] of [['the AI', false], ['no AI, at once', true]]) {
   }));
 }
 
+test('a change that hides what an app had saved says so beside Undo, and under Details, as the glasses do', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const app = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], kept: 40, updated: 1 }, settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); }, said = /What it had saved is not shown\. Undo brings it back\./;
+  pc.apps = [app]; await own.refresh(); own.show('push');
+  for (const forgets of [false, true]) {
+    act('app-end', 'change').onclick(); const box = act('app-part', 'change-text'); box.value = 'prettier'; box.oninput();
+    pc.atOnce = () => { pc.apps = [{ ...app, updated: pc.apps[0].updated + 1, canUndo: true, ...(forgets ? { forgets } : {}) }]; }; act('app-part', 'change-go').onclick(); await settle();
+    assert.match(words($('app-part')), /Changed: prettier/); assert.equal(said.test(words($('app-part'))), forgets);
+    act('app-end', 'details').onclick(); assert.equal(said.test(words($('app-end'))), forgets); act('app-end', 'details').onclick();
+  }
+  act('app-part', 'undo').onclick(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push', all: true }, 'back past every change that hides it');
+}));
+
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
   pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];
   await own.refresh(); own.show('push'); act('app-end', 'delete').onclick();

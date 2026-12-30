@@ -150,6 +150,7 @@ export const ZH = {
   'You can undo it.': '可以撤回。',
   'Changed: {n}': '改好了：{n}',
   'Undo': '撤回',
+  'What it had saved is not shown. Undo brings it back.': '之前保存的内容没有显示。按“撤回”就能恢复。',
   'Change it again': '再改一下',
   'Put {n} away? What it has kept is deleted.': '要把“{n}”收起来吗？它保存的内容会删除。',
   "Delete {n} for good? What it has kept goes too. It can't be brought back.": '要永久删除“{n}”吗？它保存的内容也会删除，而且不能恢复。',

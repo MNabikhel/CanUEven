@@ -340,18 +340,19 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated }; wish = text; part = draft = '';
     await refresh(); find('app-part', r.id, 'drop')?.focus();
   }
+  const HIDDEN = 'What it had saved is not shown. Undo brings it back.';
   /** Back to what it was before the change: the version before it, or for a version of one's own the app it was made of. */
   async function undo() {
     const id = one;
-    if (!from) { if (await act('own-apps-undo', { id }, t('{n} is as it was before the last change.', { n: nameOf(here()) }))) { part = ''; draw(); begin(); find('app-end', id, 'change')?.focus(); } return; }
+    if (!from) { if (await act('own-apps-undo', { id, ...(here()?.forgets ? { all: true } : {}) }, t('{n} is as it was before the last change.', { n: nameOf(here()) }))) { part = ''; draw(); begin(); find('app-end', id, 'change')?.focus(); } return; }
     const was = from; stop(); if (await act('own-apps-delete', { id })) { open(was, true); find('app-end', was, 'change')?.focus(); }
   }
   function drawPart(a, j) {
-    if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included])) return;
+    if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included, a.forgets])) return;
     details_.clear();
     const id = j ? j.id : a.id, later = [], kids = j ? [making(j, later)]
       : part === 'ask' ? [field(id, 'change', { label: t('What should be different?'), hint: t('Make the text larger'), go: t('Change it'), send: change, under: [make('span', { textContent: `${a.included ? t('You get your own version. The original stays.') : t('You can undo it.')}${builder?.cloud && builder.company && !draftStays && !a.stays ? t(' The wish is sent to {c}.', { c: builder.company }) : ''}` }), button(t('Cancel'), 'text', id, 'cancel', () => { part = draft = ''; draw(); find('app-end', id, 'change')?.focus(); })] })]
-        : part === 'done' ? [make('div', { className: 'job arrive' }, make('div', {}, make('h3', { textContent: t('Changed: {n}', { n: wish }) })), button(t('Undo'), 'btn', id, 'undo', undo), button(t('Change it again'), 'btn', id, 'change-again', () => { part = 'ask'; draw(); find('app-part', id, 'change-text')?.focus(); }))] : [];
+        : part === 'done' ? [make('div', { className: 'job arrive' }, make('div', {}, make('h3', { textContent: t('Changed: {n}', { n: wish }) }), ...(a.forgets ? [make('p', { textContent: t(HIDDEN) })] : [])), button(t('Undo'), 'btn', id, 'undo', undo), button(t('Change it again'), 'btn', id, 'change-again', () => { part = 'ask'; draw(); find('app-part', id, 'change-text')?.focus(); }))] : [];
     renew('app-part', kids, ['answer-text', 'undo', 'stronger', 'simpler', 'again', 'differently', 'local', 'drop']);
     for (const paint of later) paint();
   }
@@ -361,7 +362,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     if (a.atOnce) facts.push(t('Made at once, without AI.'));
     else if (!a.included && a.model) facts.push(t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }));
     if (a.stays) facts.push(t('Only a model on this computer changes it, because it may hold company words from Work IQ.'));
-    if (a.kept) facts.push(kept(a.kept));
+    if (a.forgets && a.canUndo) facts.push(t(HIDDEN)); else if (a.kept) facts.push(kept(a.kept));
     for (const u of a.uses ?? []) { const n = connectors.find((c) => c.id === u.connector)?.name ?? u.connector; facts.push((Object.hasOwn(USES, u.connector) ? t(USES[u.connector]) : t('Uses {n}', { n })) + dot()); }
     if (a.canUndo && !a.broken) ways.push(button(t('Undo the last change'), 'text', id, 'undo-last', undoLast)); if (a.canRedo) ways.push(button(t('Put the undone change back'), 'text', id, 'redo', async () => { if (await act('own-apps-redo', { id }, t('"{n}" has the change again.', { n: nameOf(a) }))) begin(); }));
     for (const x of a.allowed ?? []) ways.push(button(t('Stop it using {x}', { x: x.name || x.connector }), 'text', id, `deny ${x.connector}`, () => act('glassapp-deny', { id, connector: x.connector }, t('"{n}" has to ask again before it uses {x}.', { n: nameOf(a), x: x.name || x.connector }))));
@@ -445,7 +446,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
       watching = ''; wish = seen.request; seen = null; part = 'done'; const was = from;
       if (one !== a.id) { stop(); open(a.id, true); part = 'done'; from = was; }
       draw(); if (one === a.id && !was) begin();
-      note(''); say(t('Changed: {n}', { n: wish })); return;
+      note(''); say([t('Changed: {n}', { n: wish }), ...(a.forgets ? [t(HIDDEN)] : [])].join('. ')); return;
     }
     draw();
     if (!watching || j?.state === 'building') return;
