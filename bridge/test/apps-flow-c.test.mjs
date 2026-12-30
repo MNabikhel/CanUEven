@@ -45,6 +45,16 @@ test('Ready Together: "the chicken is in" starts the dish as the tap does, and o
   for (const said of ['the light is on', 'the results are in', 'the fish is in', '衣服放进去了']) assert.ok(!(await hears('ready-together', said, { at, kept: dinner() }))?.mine, said);
   const planned = dinner(); planned.plan.going = false; assert.ok(!(await hears('ready-together', 'the chicken is in', { at, kept: planned }))?.mine, 'not started yet'); assert.ok(!(await hears('ready-together', 'the chicken is in', { at }))?.mine);
 });
+test('Ready Together: the line below says that a swipe down takes back the start, once something is started', async () => {
+  const min = 60000, dinner = () => ({ plan: { eat: +at + 90 * min, going: true, dishes: [{ name: 'Roast chicken', min: 75 }, { name: 'Potatoes', min: 40 }] } });
+  for (const [lang, back, undo] of [['en', /Down: back$/, /Down: undo start$/], ['zh', /下滑：返回$/, /下滑：撤销开始$/]]) {
+    const a = open('ready-together', { at: new Date(+at + 15 * min), lang, kept: dinner() }), on = () => a.kept.plan.dishes.map((d) => Boolean(d.on)); await a.start();
+    await a.tap(); assert.deepEqual(on(), [true, false]); assert.match(a.text, undo);
+    await a.wait(35); await a.tap(); assert.deepEqual(on(), [true, true]); assert.match(a.text, undo, 'everything is on');
+    await a.down(); assert.deepEqual(on(), [true, false], 'the start made last');
+    const none = open('ready-together', { at, lang, kept: dinner() }); await none.start(); assert.match(none.text, back);
+  }
+});
 test('Ready Together: looking back at the list leaves the dinner running, and a change there moves its reminders', async () => {
   const min = 60000, eat = +at + 90 * min, dinner = () => ({ plan: { eat, going: true, dishes: [{ name: 'Roast chicken', min: 75 }, { name: 'Potatoes', min: 40 }, { name: 'Beans', min: 8 }] } }), waits = (a) => a.reminders.map((x) => (x.when - +at) / min);
   const a = open('ready-together', { at, kept: dinner(), says: ['potatoes 50'] }); await a.start(); assert.deepEqual(waits(a), [15, 50, 82]); assert.match(a.text, /Down: back$/);
