@@ -52,10 +52,11 @@ jobs:
           # newest long-term version, which is what the README tells people to install.
           # 20.17.0 is the oldest version the app accepts.
           #
-          # part: Linux and Windows share the check files out between two machines, which halves
-          # the wait. 1/2 is every second file and 2/2 the others (bridge/test/all.mjs), so both
-          # have to be here. A Mac runs them all (1/1): GitHub often has few Macs free, and every
-          # further one is one more to wait for.
+          # part: Linux and Windows share the check files out between two machines, so that they
+          # say sooner what failed. 1/2 is every second file and 2/2 the others
+          # (bridge/test/all.mjs), so both have to be here. A Mac runs them all (1/1): GitHub
+          # often has few Macs free, and every further one is one more to wait for. So a run
+          # mostly ends with its Macs, and the sharing hardly makes a whole run shorter.
           - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '1/2' }
           - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '2/2' }
           - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }
