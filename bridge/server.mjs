@@ -209,6 +209,10 @@ try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e
 let oldKey;
 try { oldKey = env.BRIDGE_TOKEN || savedKey(paths.token, AT_START); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 const TOKEN = oldKey || newToken();
+/** Is it certain that nothing of a person is held, here or on a phone? Only on the very first start, before anything was asked and
+ *  before any phone or glasses page came. Not certain is the rule: a phone keeps timers and lists that nobody can count from here. */
+let untouched = !oldKey && ![paths.token, paths.seal, paths.kept, paths.apps].some((f) => fs.existsSync(f));
+const TOUCHES_NOTHING = /^(?:settings(?:\/models)?|start-lm-studio|lmstudio\/\w+|copilot\/\w+|workiq\/\w+|update\/\w+|holding\/told)$/;
 let seal;
 try { seal = makeSeal({ file: paths.seal, token: TOKEN, wasThere: Boolean(oldKey), given: Boolean(env.BRIDGE_TOKEN), log: (line) => log(line) }); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }   // the code for the phone
 /** A folder that cannot be written (or a full disk) is said in plain words, with the
@@ -2296,7 +2300,7 @@ async function pcOnly(req, res, route, query, version) {
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     // everything "forget everything" takes, counted, so that the line which offers it can name it all
-    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length + answersHeld(), texts: textsHeld(), along: alongHeld(), carried: carriedHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length + answersHeld(), texts: textsHeld(), along: alongHeld(), carried: carriedHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold(), ...(untouched && !phoneOldCodeAt ? { nothing: true } : {}) });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'copilot') return json(res, 200, partView(paths.local));
@@ -2410,6 +2414,7 @@ async function api(req, res, route, query) {
   req.cameWith = cameWith;
   const local = onThisPc(req);
   const encrypted = local || arrivedEncrypted(req);
+  if (!local || route === '' || route === 'index.html' || (req.method !== 'GET' && !TOUCHES_NOTHING.test(route))) untouched = false;
   // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
   const refused = Boolean(cfg.workIq) && !encrypted;
   if (/^(?:do\/|ask-|chat(?:\/|$))/.test(route)) forgetIfOld();           // chat/: a sentence typed on the computer

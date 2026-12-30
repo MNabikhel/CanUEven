@@ -73,9 +73,9 @@ export function holdings({ get, post }) {
   const gone = async (name, body) => { const got = await post(name, body); if (got?.left) throw new Error('left'); };
   const each = (name, ids) => async () => { for (const id of ids) await post(name, { id }); };
   return Promise.all([
-    // forget everything: the timers and lists live on the glasses, which this computer cannot count, so this row is always there
-    // forget everything: the timers and lists live on the phone, which this computer cannot count, so this line is always there
-    get('holding').then((h) => ({ id: 'talk', n: h.questions, more: ['texts', 'along', 'carried', 'appReminders', 'building', 'picture'].filter((k) => h[k]).map((k) => [k, Number(h[k])]), wipe: () => post('holding/forget', {}) })),
+    // forget everything: the timers and lists live on the phone, which this computer cannot count, so this line is there
+    // unless nothing was ever asked and no phone ever came (nothing, server.mjs)
+    get('holding').then((h) => (h.nothing ? null : { id: 'talk', n: h.questions, more: ['texts', 'along', 'carried', 'appReminders', 'building', 'picture'].filter((k) => h[k]).map((k) => [k, Number(h[k])]), wipe: () => post('holding/forget', {}) })),
     ...[
       ['notes', 'pc/kept', (d) => d.items.map((i) => i.id), (ids) => () => gone('pc/kept-delete-all', { ids })],
       ['reminders', 'pc/reminders', (d) => d.ids, (ids) => () => gone('pc/reminders-clear', { ids })],
@@ -84,7 +84,7 @@ export function holdings({ get, post }) {
       ['words', 'pc/words', (d) => d.words.map((w) => w.word), (words) => async () => { await post('pc/words', { removeAll: true, words }); }],
       ['papers', 'pc/papers', (d) => d.papers.map((p) => p.id), (ids) => () => gone('pc/papers-clear', { ids })],
       ['cards', 'pc/cards', (d) => d.sets.map((s) => s.id), (ids) => () => post('pc/cards-delete', { ids })],
-    ].map(([id, route, ids, wipe]) => get(route).then((d) => { const list = ids(d); return list.length ? { id, n: list.length, wipe: wipe(list) } : null; }, () => ({ id, n: 0, unread: true }))),
+    ].map(([id, route, ids, wipe]) => get(route).then((d) => { const list = ids(d); return list.length ? { id, n: list.length, wipe: wipe(list) } : null; }).catch(() => ({ id, n: 0, unread: true }))),
   ]).then((rows) => rows.filter(Boolean));
 }
 

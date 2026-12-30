@@ -193,7 +193,42 @@ test('with a real server: a text waiting on Home is counted, forgetting takes it
   for (const [file, route] of [['panel/builder.js', /leave\(service[^\n]*check: \(\) => call\('settings\/models'/], ['panel.js', /const post = async \(route, data\)/]]) assert.match(read(file), route, file);
 });
 
-test('the line for the conversation is always there: the timers and lists on a phone cannot be known of, also right after a start', async () => {
+test('to a new person with nothing here only the change of AI is said, whole; anything held, or that cannot be read, brings the deleting part back', async () => {
+  const before = { ...HELD }, none = { holding: { questions: 0, nothing: true }, 'pc/kept': { items: [] }, 'pc/stage-talks': { talks: [] }, 'pc/glassapps': { apps: [] }, 'pc/words': { words: [] } };
+  try {
+    for (const [language, warning] of [['en', /With ChatGPT, assume nothing is private[^]*what you ask or say to it goes to OpenAI over the internet[^]*Papers and pictures are never sent/], ['zh', /使用 ChatGPT，请当作没有任何隐私[^]*OpenAI/]]) for (const info of [false, true]) {
+      Object.assign(HELD, none); const s = await open({ language, info }), words = s.doc.words();
+      assert.match(words, warning); assert.doesNotMatch(words, /Delete|deleted|cannot be undone|删除/); assert.equal(s.doc.all().filter((e) => e.tag === 'input').length, 0);
+      s.doc.focused.onclick(); await soon(); assert.deepEqual([s.answer, s.did], [info ? 'keep' : false, []]);
+    }
+    for (const [route, has] of [['pc/kept', { items: [{ id: 'a' }] }], ['pc/words', { damaged: true }], ['holding', { questions: 0 }]]) { Object.assign(HELD, none, { [route]: has }); assert.match((await open()).doc.words(), /Delete personal info first\?/, route); }
+  } finally { for (const k of Object.keys(HELD)) delete HELD[k]; Object.assign(HELD, before); }
+});
+
+test('with a real server: "nothing here" is certain only on the first start, until something is asked or a phone page opens', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leaving-')), file = path.join(dir, '.bridge-token'); let child;
+  const start = async (more = {}) => {
+    const port = await freePort();
+    child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: { ...cleanEnv(), PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), LLM_URL: 'http://127.0.0.1:1/v1', STT_CMD: 'x', OPEN_BROWSER: '0', OWN_WINDOW: '0', START_LM_STUDIO: '0', ...more }, stdio: 'ignore' });
+    const ask = async (route, body) => fetch(`http://127.0.0.1:${port}/k/${more.BRIDGE_TOKEN ?? fs.readFileSync(file, 'utf8').trim()}/${route}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) } : {});
+    for (let i = 0; i < 150; i++) { try { if ((await ask('holding')).ok) break; } catch { /* not up yet */ } await new Promise((done) => setTimeout(done, 100)); }
+    return { ask, nothing: async () => (await (await ask('holding')).json()).nothing === true };
+  };
+  const stop = () => new Promise((done) => { child.once('exit', done); child.kill(); });
+  t.after(async () => { await stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  const touches = [(s) => s.ask('ask-text', { text: 'set a timer for 5 minutes' }), (s) => s.ask('chat/say', { text: 'what can you do' }), (s) => s.ask(''), (s) => s.ask('pc/own-apps-build', { request: 'count my push-ups' })];
+  for (const [i, touch] of touches.entries()) {
+    const s = await start(); assert.equal(await s.nothing(), true, `${i}: a first start`);
+    for (const route of ['panel', 'pc', 'pc/setup', 'health', 'chat', 'pc/own-apps']) await s.ask(route);
+    await s.ask('settings/models', { provider: 'openai', apiKey: '' }); assert.equal(await s.nothing(), true, `${i}: looking, and trying a key, leaves nothing`);
+    await touch(s); assert.equal(await s.nothing(), false, String(i));
+    await stop();
+    if (i < touches.length - 1) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+  assert.equal(await (await start()).nothing(), false, 'started again: it cannot know');
+});
+
+test('the line for the conversation is otherwise always there: the timers and lists on a phone cannot be known of, also right after a start', async () => {
   const before = { ...HELD };
   Object.assign(HELD, { holding: { questions: 0 }, 'pc/kept': { items: [] }, 'pc/stage-talks': { talks: [] }, 'pc/glassapps': { apps: [] }, 'pc/words': { words: [] } });
   try {
