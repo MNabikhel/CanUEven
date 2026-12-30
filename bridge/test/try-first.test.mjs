@@ -171,8 +171,9 @@ test('the sentences are in view on a low window; a double click starts one timer
 });
 
 test('from Try it, Home opens at the choice, without the note that sent one there; the same wish makes one app', { skip: why }, async (t) => {
-  const w = await watched(t, NONE), page = await opened(t, w, { at: '#try' });
+  const w = await watched(t, NONE), page = await opened(t, w, { at: '#try', height: 700 });      // lower than the others: without the way there the choice is below the foot
   await until('Try it', async () => await open_(page) === 'try'); await page.locator('#said-first button').first().waitFor();
+  await page.locator('#home[data-state="try first"]').waitFor({ state: 'attached' });      // the page has heard that no AI is chosen: until then it cannot say what is missing
   await page.evaluate(() => { document.querySelector('#q').value = 'why is the sky blue?'; document.querySelector('#ask').click(); });
   await page.locator('#try-home button').click();
   await until('the choice is in view', async () => await open_(page) === 'home' && await page.locator('#home-why').isVisible() && seen(page, '#home-why'));
