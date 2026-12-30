@@ -157,7 +157,9 @@ function lookAt(state, ids, good) {
   const wrong = ids.includes(state.trouble) ? state.trouble : alone();
   return ids.includes(wrong) ? { ...WRONG[wrong], help: wrong } : good;
 }
-const look = (about, label, ids, good) => ({ kind: 'chat', place: 'home.trouble', about, label, run: async (hands) => lookAt(hands.state, ids, good) });
+const MODEL = ['no-ai', 'lm-unopened', 'lm-server', 'lm-model', 'lm-too-big'];
+// nothing wrong with the glasses themselves: what keeps every answer away from them is named
+const look = (about, label, ids, good) => ({ kind: 'chat', place: 'home.trouble', about, label, run: async ({ state }) => lookAt(state, ids, null) ?? (ids.includes('glasses') ? lookAt(state, MODEL, good) : good) });
 
 // ---- the ones that only open a place ----------------------------------------------------
 const NEEDS_PRESS = say('Read it, then press the button yourself.', '请先阅读说明，再亲自按按钮。');
@@ -209,7 +211,7 @@ export const ACTIONS = {
 
   // ---- look ---------------------------------------------------------------------------
   'look.status': look('Check whether everything is working', say('Check everything', '检查一下'), Object.keys(WRONG), say('Everything is working.', '一切正常。')),
-  'look.model-trouble': look('Why there is no answer from the model', say('Check the model', '检查模型'), ['no-ai', 'lm-unopened', 'lm-server', 'lm-model', 'lm-too-big'], say('The model is ready.', '模型没有问题。')),
+  'look.model-trouble': look('Why there is no answer from the model', say('Check the model', '检查模型'), MODEL, say('The model is ready.', '模型没有问题。')),
   'look.hearing-trouble': look('Speech is not understood', say('Check hearing', '检查语音识别'), ['stt'], say('Hearing is ready. Check the spoken language, or add a word it gets wrong.', '语音识别没有问题。请看看说话的语言设置，或者添加它常听错的词。', { place: 'hearing.language' })),
   'look.phone-trouble': look('The phone cannot connect', say('Check the phone', '检查手机连接'), ['firewall', 'old-code', 'phone-refused'], say('A phone has reached this computer.', '手机连到过这台电脑。', { place: 'home.connect' })),
   'look.glasses-trouble': look('The glasses show nothing', say('Check the glasses', '检查眼镜'), ['glasses', 'firewall', 'old-code', 'phone-refused'], say('Nothing wrong with the glasses has reached this computer. Nobody has tried CanUEven on real glasses yet.', '这台电脑没有收到眼镜出错的消息。还没有人在真眼镜上试过 CanUEven。')),

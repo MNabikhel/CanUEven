@@ -289,7 +289,7 @@ zh: 轻点开始听，再轻点一下发送。向下滑翻页。点两下返回�
 ask: battery drains fast; kills my phone battery; battery on g2; does it drain the battery; battery life; how long does the battery last; uses a lot of battery
 问: 很费电吗; 耗电吗; 电池能用多久
 en: I do not know: nobody has measured it on real glasses. The phone has to stay unlocked with the Even app open, which uses its battery.
-zh: 我不知道，还没有人在真眼镜上测过。手机要一直亮着并开着 Even 应用，会耗电。
+zh: 我不知道，还没有人在真眼镜上量过耗电。手机要一直亮着并开着 Even 应用，会耗电。
 
 ## no-glasses
 ask: i do not have the glasses yet; i dont have glasses; i do not have glasses; i have no glasses; can i try it without glasses; try without glasses; simulator; test it first

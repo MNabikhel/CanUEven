@@ -316,6 +316,15 @@ test('what is asked about is looked at by itself: the hearing or a missing AI hi
   assert.match((await ACTIONS['look.model-trouble'].run({ state })).en, /^No model is ready/);
 });
 
+test('"the glasses do not answer" while LM Studio\'s server is off names the server; a fault of the glasses comes first', async () => {
+  const well = { ai: 'here', lm: 'ready', modelReady: true, modelTooBig: false, hearing: 'ready', phone: 'now', glasses: 'now' };
+  const says = async (more) => { const state = { ...well, ...more }; state.trouble = trouble(state); return ACTIONS['look.glasses-trouble'].run({ state }); };
+  const off = await says({ ai: 'none', lm: 'off', modelReady: false });
+  assert.deepEqual([off.en, off.zh, off.place], ["LM Studio's server is off.", 'LM Studio 的服务器没有打开。', 'home.trouble']);
+  assert.match((await says({ ai: 'none', lm: 'off', modelReady: false, glasses: 'trouble' })).en, /^The phone is here, but the glasses/);
+  assert.match((await says({})).en, /^Nothing wrong with the glasses/); assert.match((await says({ hearing: 'trouble' })).en, /^Nothing wrong with the glasses/);
+});
+
 test('the sentences Home offers before a phone is there get the written answer, also with an AI ready', async () => {
   for (const key of ['scan', 'leave', 'company']) for (const text of [START_WORDS.en[key], START_WORDS.zh[key], traditional(START_WORDS.zh[key])]) {
     const s = standIn({ realHelp: true, rules: (said) => rulesFor(said, {}, {}) });
