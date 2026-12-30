@@ -100,6 +100,13 @@ const asPhone = (p) => ({ Host: `192.168.1.20:${p}` });     // how a request fro
 const onPc = (p) => ({ Host: `localhost:${p}` });           // how a browser on the PC itself looks
 const lines = (text) => text.trim().split('\n').map((l) => JSON.parse(l));
 
+/** Waits until the shared bridge has said this, after the first `since` letters of what it said. What it prints comes through a pipe:
+ *  it can be here later than the answer to a request, or than the end of another program. */
+async function bridgeSays(words, since = 0, why = undefined) {
+  for (let i = 0; i < 800 && !words.test(bridgeLog.slice(since)); i++) await new Promise((r) => setTimeout(r, 25));
+  assert.match(bridgeLog.slice(since), words, why);
+}
+
 before(async () => {
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   port = await freePort();
@@ -340,7 +347,7 @@ test("the app's own screen, the QR code and the settings are only for a browser 
   // this bridge listens to 127.0.0.1 only: no Wi-Fi code that could never work, and the start window says why
   assert.equal(info.json.localOnly, true);
   assert.deepEqual(info.json.targets.filter((t) => t.kind === 'wifi' || t.kind === 'vpn'), []);
-  assert.match(bridgeLog, /For the phone: {2}none\. CanUEven listens only to this computer/);
+  await bridgeSays(/For the phone: {2}none\. CanUEven listens only to this computer/);
   assert.doesNotMatch(bridgeLog, /Same Wi-Fi/);
   const qr = await request(port, 'GET', k('qr.svg'), { headers: onPc(port) });
   if (info.json.targets.length) { assert.equal(qr.status, 200); assert.match(qr.headers['content-type'], /svg/); assert.match(qr.text, /^<svg /); }
@@ -976,13 +983,12 @@ test('practice on the glasses: the computer answers in the role, and neither wor
 });
 
 test('when a question fails, the asker gets the reason and the log does not get the question', async () => {
-  lm.refuse = true;
+  lm.refuse = true; const seen = bridgeLog.length;
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `${SECRET_QUESTION} about the merger` }) });
   lm.refuse = false;
   assert.equal(r.status, 500);
   assert.match(r.json.error, /400/);
-  await new Promise((res) => setTimeout(res, 100));
-  assert.match(bridgeLog, /error: a question could not be answered/);
+  await bridgeSays(/error: a question could not be answered[^\n]*\n/, seen);
   assert.doesNotMatch(bridgeLog, /about the merger/);
 });
 
@@ -1035,12 +1041,15 @@ test('refuses to start when the model server is on the internet', () => {
 });
 
 test('started a second time, it asks the copy already running to show its screen; another program on the port is named as such', async () => {
+  // A second start asks with a file, and one that is not new is not answered. The file gets the time of the program's own clock: the same
+  // with a true clock, and with one that is set for all the checks (faketime), which the time of a file does not follow.
+  const sameClock = preload("import fs from 'node:fs'; const write = fs.writeFileSync; fs.writeFileSync = (file, ...rest) => { write(file, ...rest); if (/started-again-\\d+$/.test(String(file))) fs.utimesSync(file, new Date(), new Date()); };");
   const run = (env, args = []) => new Promise((resolve) => {
-    const c = spawn(process.execPath, [...args, serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', ...env } });
+    const c = spawn(process.execPath, [...sameClock, ...args, serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', ...env } });
     let out = '';
     c.stdout.on('data', (d) => { out += d; });
     c.stderr.on('data', (d) => { out += d; });
-    c.on('exit', (code) => resolve({ code, out }));
+    c.on('close', (code) => resolve({ code, out }));                      // closed: all it said is here
   });
   // Whatever else holds the port is sent nothing at all: above all not the bridge key, which
   // the last version sent to find out whether it was CanUEven.
@@ -1068,7 +1077,7 @@ test('started a second time, it asks the copy already running to show its screen
     assert.match(again.out, /If its screen does not come back by itself, copy this address/);
     assert.doesNotMatch(again.out, /opens again/, 'the running copy may be in its own window, which opens no browser');
     assert.ok(again.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
-    assert.match(bridgeLog.slice(seen), /CanUEven was started again/, 'the running copy was asked');
+    await bridgeSays(/CanUEven was started again/, seen, 'the running copy was asked');
     assert.equal(fs.existsSync(ownRequest), false);
     // a key of the person's own is given as it is, whatever is in it
     assert.ok((await run({ PORT: String(port), BRIDGE_TOKEN: 'made$$up$&key' })).out.includes('/k/made$$up$&key/panel'));
