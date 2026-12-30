@@ -30,23 +30,33 @@ const folders = [], runners = [], servers = [];
 const folder = () => { const f = fs.mkdtempSync(path.join(os.tmpdir(), 'clock-')); folders.push(f); return f; };
 after(() => { for (const r of runners) r.end(); for (const s of servers) { s.closeAllConnections(); s.close(); } for (const f of folders) fs.rmSync(f, { recursive: true, force: true }); });
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
-/** From now on the computer's clock reads this much differently: set(ms). */
-function clockOf(t) {
-  const real = Date.now.bind(Date);
+/** What comes, or something else when it takes longer than this; no wait is left over that would keep this file open. */
+const within = (ms, what, instead) => { let over; return Promise.race([what, new Promise((r) => { over = setTimeout(r, ms, instead); })]).finally(() => clearTimeout(over)); };
+/** From now on the computer's clock reads this much differently: set(ms). times: time also passes so much faster, for the clock,
+ *  for the one that only goes forward and for waits of up to a second. The longer ones are how long an app may take before it is
+ *  called stuck: they stay as they are, so a busy computer breaks none of them. */
+function clockOf(t, times = 1) {
+  const real = Date.now.bind(Date), ran = performance.now.bind(performance), wait = globalThis.setTimeout, from = real(), ranFrom = ran();
   let skew = 0;
-  t.mock.method(Date, 'now', () => real() + skew);
+  t.mock.method(Date, 'now', () => from + Math.round((real() - from) * times) + skew);
+  if (times > 1) {
+    t.mock.method(performance, 'now', () => ranFrom + (ran() - ranFrom) * times);
+    t.mock.method(globalThis, 'setTimeout', (f, ms, ...rest) => wait(f, ms <= 1000 ? ms / times : ms, ...rest));
+  }
   return { set(ms) { skew = ms; }, real };
 }
+const COUNTS = `app({ start(g) { this.n = 0; g.show('n0'); }, tick(g) { g.show('n' + (++this.n)); } });`;
+const countOf = (view) => Number(/n(\d+)/.exec((view.lines ?? []).join())?.[1]);
 
 test('the computer clock set back an hour does not freeze an app on the glasses', async (t) => {
-  const clock = clockOf(t);
+  const clock = clockOf(t, 10);
   const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   runners.push(runner);
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
-  const id = store.save('', { name: 'Count' }, `app({ start(g) { this.n = 0; g.show('n0'); }, tick(g) { g.show('n' + (++this.n)); } });`);
+  const id = store.save('', { name: 'Count' }, COUNTS);
   let { view } = await runner.open(id, { lang: 'en', ctx });
-  const look = async (ms) => { const got = await Promise.race([runner.look(view.id, view.n, ctx), sleep(ms).then(() => null)]); if (got) view = got; return got; };
-  const count = () => Number(/n(\d+)/.exec((view.lines ?? []).join())?.[1]);
+  const look = async (ms) => { const got = await within(ms, runner.look(view.id, view.n, ctx), null); if (got) view = got; return got; };
+  const count = () => countOf(view);
   for (let i = 0; i < 20 && !(count() >= 2); i++) await look(3000);
   assert.ok(count() >= 2, 'it counts');
   clock.set(-3600e3);
@@ -176,15 +186,28 @@ test("the computer's clock set forward while steps are being written does not cu
 test("the computer's clock set forward during a first download does not call the download stuck", async (t) => {
   const clock = clockOf(t), root = folder(), dir = path.join(root, 'node_modules', 'electron');
   fs.mkdirSync(dir, { recursive: true });
-  fs.copyFileSync(new URL('./fixtures/fake-electron/install.js', import.meta.url), path.join(dir, 'install.js'));
-  const set = setTimeout(() => clock.set(3600e3), 1200);                  // a new computer setting its clock by itself
-  t.after(() => clearTimeout(set));
-  assert.deepEqual(await fetchProgram({ dir, local: path.join(root, '.local'), stuckMs: 2000, env: { ...process.env, FAKE_FETCH: 'slow', FAKE_FETCH_INTO: dir } }), { ok: true });
+  // a piece arrives, and the rest when this check says so
+  const goOn = path.join(root, 'go on');
+  fs.copyFileSync(new URL('./fixtures/fake-electron/install.js', import.meta.url), path.join(dir, 'rest.js'));
+  fs.writeFileSync(path.join(dir, 'install.js'), `const fs = require('node:fs'); fs.writeFileSync(require('node:path').join(process.env.TMPDIR, 'electron.part'), 'x'.repeat(1000));
+    const wait = setInterval(() => { if (fs.existsSync(process.env.GO_ON)) { clearInterval(wait); require('./rest.js'); } }, 20);`);
+  const every = globalThis.setInterval;
+  let looks = 0, arrived = 0;
+  t.mock.method(globalThis, 'setInterval', (look) => every(() => {
+    look(); looks++;
+    if (arrived && looks === arrived + 1) clock.set(3600e3);              // a new computer setting its clock by itself
+    if (arrived && looks === arrived + 4) fs.writeFileSync(goOn, '');     // looked at three times since then, and nothing new had come
+  }, 20));
+  const env = { ...process.env, FAKE_FETCH: 'works', FAKE_FETCH_INTO: dir, GO_ON: goOn };
+  assert.deepEqual(await fetchProgram({ dir, local: path.join(root, '.local'), env, onProgress: () => { arrived ||= looks + 1; } }), { ok: true });
+  assert.ok(looks >= arrived + 4, 'the clock was set while it waited');
 });
 
 test('the computer clock set back a day, with the bridge running: the answer still streams, and the conversation is still forgotten when idle', async (t) => {
   const asked = [], dir = folder(), clockFile = path.join(dir, 'clock');
   const setClock = (ms) => fs.writeFileSync(clockFile, String(ms));
+  let shown = '';                                                         // what has come of the first answer
+  const comes = async (word) => { for (let i = 0; i < 400 && !shown.includes(word); i++) await sleep(20); };
   const lm = http.createServer((req, res) => {
     let body = '';
     req.on('data', (d) => { body += d; });
@@ -196,7 +219,7 @@ test('the computer clock set back a day, with the bridge running: the answer sti
       const piece = (content) => res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       piece('One, ');
-      if (asked.length === 1) { await sleep(500); setClock(-86400e3); await sleep(500); piece('two, '); await sleep(1500); }
+      if (asked.length === 1) { await comes('One'); setClock(-86400e3); await sleep(350); piece('two, '); await comes('two'); }      // what comes within 300 ms of the last line is shown with the next
       piece('three.');
       return res.end('data: [DONE]\n\n');
     });
@@ -207,7 +230,7 @@ test('the computer clock set back a day, with the bridge running: the answer sti
   const KEY = 'made-up-key-made-up-key-1234';
   const bridge = spawn(process.execPath, ['--import', new URL('./fixtures/no-internet.mjs', import.meta.url).href, '--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href, fileURLToPath(new URL('../server.mjs', import.meta.url))], {
     env: cleanEnv({ NO_INTERNET_LOG: path.join(dir, 'internet'), TEST_CLOCK_FILE: clockFile, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'),
-      OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`, STT_CMD: 'x', FORGET_AFTER_MIN: '0.05' }),
+      OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`, STT_CMD: 'x', FORGET_AFTER_MIN: '10' }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let said = '';
@@ -216,12 +239,13 @@ test('the computer clock set back a day, with the bridge running: the answer sti
   t.after(() => stopped(bridge));
   const at = (p) => `http://127.0.0.1:${port}/k/${KEY}/${p}`;
   for (let i = 0; ; i++) { try { if ((await fetch(at('health'))).ok) break; } catch (e) { if (i > 100) throw new Error(`the bridge did not start: ${e.cause?.code} ${said}`); } await sleep(200); }
-  const ask = async (text, stream = '') => (await fetch(at(`ask-text${stream}`), { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ text }) })).text();
-  const lines = (await ask('tell me about otters', '?stream=1')).trim().split('\n').map((l) => JSON.parse(l));
+  const ask = async (text, stream = '') => fetch(at(`ask-text${stream}`), { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ text }) });
+  for await (const some of (await ask('tell me about otters', '?stream=1')).body.pipeThrough(new TextDecoderStream())) shown += some;
+  const lines = shown.trim().split('\n').map((l) => JSON.parse(l));
   assert.ok(lines.some((l) => /two/.test(l.answer ?? '')), `the answer was still shown as it came: ${JSON.stringify(lines)}`);
-  await ask('set a timer for five minutes');                            // not for the model: the idle time goes on
-  await sleep(4000);                                                    // more than the idle time
-  await ask('why is that');
+  await (await ask('set a timer for five minutes')).text();             // not for the model: the idle time goes on
+  setClock(-86400e3 + 10 * 60000 + 1000);                               // more than the idle time passes
+  await (await ask('why is that')).text();
   assert.equal(asked.at(-1), asked[0], 'nothing of the old conversation goes to the model');
 });
 
@@ -263,16 +287,19 @@ test('a cloud service that could not be reached is asked again after the compute
 });
 
 test("the computer's clock set back does not leave an app running that nobody looks at", async (t) => {
-  const clock = clockOf(t);
+  const clock = clockOf(t, 10);
   const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   runners.push(runner);
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
-  const id = store.save('', { name: 'Count' }, `app({ start(g) { this.n = 0; g.show('n0'); }, tick(g) { g.show('n' + (++this.n)); } });`);
+  const [id, other] = ['Count', 'Looked at'].map((name) => store.save('', { name }, COUNTS));
   const { view } = await runner.open(id, { lang: 'en', ctx });
+  let { view: seen } = await runner.open(other, { lang: 'en', ctx });
   clock.set(-86400e3);                                                    // and the page has gone away
-  await sleep(9000);
+  // the same app beside it, which somebody does look at, says how long that was
+  for (const began = clock.real(); countOf(seen) < 9 && clock.real() - began < 30000;) seen = await within(3000, runner.look(seen.id, seen.n, ctx), seen);
+  assert.ok(countOf(seen) >= 9, `the one that is looked at counts: ${countOf(seen)}`);
   const after = await runner.look(view.id, view.n, ctx);
-  const count = Number(/n(\d+)/.exec((after.lines ?? []).join())?.[1]);
+  const count = countOf(after);
   assert.ok(count <= 5, `it stands still after a few seconds without the page: it counted to ${count}`);
 });
 
@@ -293,7 +320,7 @@ test("the computer's clock set back does not keep 'too often' or a failed downlo
 });
 
 test("the computer's clock set back does not keep a tap good for the microphone", async (t) => {
-  const clock = clockOf(t);
+  const clock = clockOf(t, 10);
   const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   runners.push(runner);
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
@@ -301,7 +328,7 @@ test("the computer's clock set back does not keep a tap good for the microphone"
   let { view } = await runner.open(id, { lang: 'en', ctx });
   view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 1000 }, ctx);
   clock.set(-86400e3);                                                    // as much as a day later, by the computer's clock
-  for (let i = 0; i < 20 && !view.asks; i++) view = await Promise.race([runner.look(view.id, view.n, ctx), sleep(3000).then(() => view)]);
+  for (let i = 0; i < 20 && !view.asks; i++) view = await within(3000, runner.look(view.id, view.n, ctx), view);
   assert.ok(view.asks, 'it asks something');
   assert.equal(view.hear, '', 'the microphone waits for a tap of its own');
 });
