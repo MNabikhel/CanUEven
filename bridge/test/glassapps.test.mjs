@@ -1,7 +1,7 @@
 // Own apps on the glasses: the locked box and its limits, what an app may do outside of it, the screens,
 // the files, what a sentence asks for, and the tool on the phone.
 import './fixtures/engine.mjs';
-import test, { after } from 'node:test';
+import test, { after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,65 +26,114 @@ import { fullDisk } from './helpers.mjs';
 import { standInConnectors } from './glassapps/connectors.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const folders = [], runners = [];
+const folders = [], runners = [], phones = [];
 const folder = () => { const f = fs.mkdtempSync(path.join(os.tmpdir(), 'glassapps-')); folders.push(f); return f; };
-after(() => { for (const r of runners) r.end(); for (const f of folders) fs.rmSync(f, { recursive: true, force: true }); });
-const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const until = async (is, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await is(); if (v) return v; if (Date.now() > end) throw new Error(`waited in vain: ${is}`); await sleep(20); } };
+// No app of one check works on beside the next: a page asks for nothing more, and what it had asked for is through first.
+afterEach(async () => { for (const p of phones.splice(0)) { p.online = false; await p.quiet(); } for (const r of runners.splice(0)) r.end(); });
+after(() => { for (const f of folders) fs.rmSync(f, { recursive: true, force: true }); });
+const { setTimeout: ring, clearTimeout: unring } = globalThis;                                    // the real ones, also while a check holds the time (inHand)
+const sleep = (ms) => new Promise((r) => { ring(r, ms); });
+/** Asks again and again: a busy computer only makes it longer. The end is for a check that fails. */
+const until = async (is, ms = 30000) => { const end = Date.now() + ms; for (;;) { const v = await is(); if (v) return v; if (Date.now() > end) throw new Error(`waited in vain: ${is}`); await sleep(5); } };
+/** All that is ready to go on here has gone on. */
+const breath = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => { setImmediate(r); }); };
+/** Is it done within so many ms? The best of five counts, so that this measures the work and not how busy the computer is. */
+const within = (ms, fn) => { for (let i = 0; i < 5; i++) { const t = performance.now(); fn(); if (performance.now() - t < ms) return true; } return false; };
+
+// What every box was told and has not answered yet. "done" is the last thing a box says of a turn: after it, all that came of the turn is here.
+const working = new Map(), post = Worker.prototype.postMessage;
+Worker.prototype.postMessage = function (m, ...more) {
+  if (m?.turn) {
+    if (!working.has(this)) { const turns = new Set(); working.set(this, turns); this.on('message', (x) => { if (x.t === 'done') turns.delete(x.turn); }); this.on('exit', () => working.delete(this)); }
+    working.get(this)?.add(m.turn);
+  }
+  return post.call(this, m, ...more);
+};
+/** Until the boxes have done all they were told. hung: so many of them never will. */
+const still = (hung = 0) => until(() => [...working.values()].filter((turns) => turns.size).length <= hung);
+
+/** The time of a runner in the check's hand: what it waits for comes when the check lets the time go by, and none goes by while a box
+ *  still works. So nothing depends on how fast the computer is. The boxes, threads of their own, keep the real time, and so do the breaths of up to 20 ms. */
+function inHand(t) {
+  let at = Date.now(); const waits = new Set();
+  globalThis.setTimeout = (f, ms = 0, ...more) => { if (!(ms > 20)) return ring(f, ms, ...more); const it = { at: at + ms, go: () => f(...more), unref: () => it }; waits.add(it); return it; };
+  globalThis.clearTimeout = (it) => { if (!waits.delete(it)) unring(it); };
+  const free = () => { globalThis.setTimeout = ring; globalThis.clearTimeout = unring; };
+  t.after(free);
+  return {
+    now: () => at, free,
+    /** A jump of the clock at which nothing rings. */
+    jump: (ms) => { at += ms; },
+    async pass(ms, { hung = 0 } = {}) {
+      const end = at + ms;
+      for (;;) {
+        await breath(); await still(hung); await breath();
+        const next = [...waits].sort((a, b) => a.at - b.at)[0];
+        if (!next || next.at > end) break;
+        waits.delete(next); at = Math.max(at, next.at); next.go();
+      }
+      at = end;
+    },
+  };
+}
 const example = (name) => ({ code: fs.readFileSync(path.join(here, 'glassapps', name, 'app.js'), 'utf8'), about: JSON.parse(fs.readFileSync(path.join(here, 'glassapps', name, 'about.json'), 'utf8')) });
 
 // ---- the box -----------------------------------------------------------------------------------
-/** Runs an app in a box and writes down what comes out of it. */
-async function box(code, { events = ['start'], limits, after: rest = 60, ...more } = {}) {
+/** For the checks that are not about time: a busy computer may take longer. */
+const PATIENT = { turnMs: 5000, loadMs: 10000, answerMs: 20000, startMs: 60000 };
+/** Runs an app in a box and writes down what comes out of it. till: what has to have come before it is ended. */
+async function box(code, { events = ['start'], limits, till = null, ...more } = {}) {
   const heard = { show: [], failed: [], call: [], save: [], log: [], remind: [], late: 0, ended: '', closed: false };
-  const b = openBox({ code, limits, ...more, on: {
+  const b = openBox({ code, limits: { ...PATIENT, ...limits }, ...more, on: {
     show: (s) => heard.show.push(s), failed: (e) => heard.failed.push(e), call: (c) => heard.call.push(c), save: (m) => heard.save.push(m), log: (l) => heard.log.push(l), remind: (r) => heard.remind.push(r),
     late: () => { heard.late++; }, ended: (why) => { heard.ended = why; }, close: () => { heard.closed = true; },
   } });
   const ready = await b.ready;
   for (const e of events) await b.event(e);
-  await sleep(rest);
+  if (till) await until(() => till(heard));
+  await b.pause(false);                                                                          // answered after all that the box had to say before
   b.end();
   return { ...heard, ready, body: heard.show.at(-1)?.body?.join('\n') };
 }
 
 test('nothing of the computer is inside the box', async () => {
   const names = ['process', 'require', 'module', 'fetch', 'XMLHttpRequest', 'WebSocket', 'WebAssembly', 'Atomics', 'SharedArrayBuffer', 'window', 'document', 'navigator', 'localStorage', 'std', 'os', 'print', 'scriptArgs', 'Worker', 'Buffer', 'host', 'global'];
-  const r = await box(`app({ start(g) {
+  const r = await box(`app({ async start(g) {
     const there = ${JSON.stringify(names)}.filter((n) => { try { return typeof (0, eval)(n) !== 'undefined'; } catch { return false; } });
     // whatever a function of ours is made of, it is the engine's own Function, and that sees the same nothing
     const F = g.show.constructor, outer = F('return typeof process + typeof require + typeof this.process')();
-    g.show({ body: [there.join(' ') || 'nothing', outer] });
+    const imported = await import('node:fs').then(() => 'in', () => 'out');
+    g.show({ body: [there.join(' ') || 'nothing', outer, imported] });
   } });`);
-  assert.equal(r.body, 'nothing\nundefinedundefinedundefined');
-  const imported = await box(`app({ async start(g) { try { await import('node:fs'); g.show('in'); } catch (e) { g.show('out'); } } });`);
-  assert.equal(imported.body, 'out');
+  assert.equal(r.body, 'nothing\nundefinedundefinedundefined\nout');
 });
 
 test('code that does not end is stopped, and cannot catch that', async () => {
+  // a tenth of a second here; that a box has these limits without being given them is seen in the trial run of a loop, below
+  const soon = { limits: { turnMs: 100, loadMs: 100 } };
   const [loop, jobs, load, regex] = await Promise.all([
-    box('app({ start(g) { for (;;) { try { for (;;); } catch { } finally { } } } });'),
-    box('app({ start(g) { const again = () => { Promise.resolve().then(again); }; again(); } });'),
-    box('for (;;);'),
-    box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`),
+    box('app({ start(g) { for (;;) { try { for (;;); } catch { } finally { } } } });', soon),
+    box('app({ start(g) { const again = () => { Promise.resolve().then(again); }; again(); } });', soon),
+    box('for (;;);', soon),
+    box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`, soon),
   ]);
   for (const [name, r] of Object.entries({ loop, jobs, regex })) { assert.ok(r.late >= 1, `${name}: ${JSON.stringify(r)}`); assert.equal(r.ended, '', name); }
   assert.equal(load.ready.ok, false);
   // Jobs that each wait for the next are all kept, so these fill the box's memory. Whether that or the time ends them
   // depends on how fast the computer is: either way the turn is over, inside the box.
-  const kept = await box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });');
+  const kept = await box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });', { limits: { turnMs: 500 } });
   assert.equal(kept.ready.ok, true); assert.equal(kept.ended, '', JSON.stringify(kept));
 });
 
 test('a function of the engine itself that does not come back is ended from outside', async () => {
-  const t = Date.now(), r = await box(`app({ start(g) { new Array(1e9).join('x'); } });`, { limits: { answerMs: 1000 } });
+  // left alone, it takes half a minute
+  const r = await box(`app({ start(g) { new Array(1e9).join('x'); } });`, { limits: { answerMs: 200 } });
   assert.equal(r.ended, 'slow');
-  assert.ok(Date.now() - t < 8000);
 });
 
 test('memory has an end, and so have depth and size', async () => {
   const [much, deep, one, nested] = await Promise.all([
-    box(`app({ start(g) { const a = []; try { for (;;) a.push('x'.repeat(100000) + a.length); } catch (e) { a.length = 0; g.show('stopped'); } } });`),
+    box(`app({ start(g) { const a = []; try { for (;;) a.push('x'.repeat(100000) + a.length); } catch (e) { a.length = 0; g.show('stopped'); } } });`, { limits: { turnMs: 200 } }),
     box(`app({ start(g) { const f = () => f() + 1; try { f(); } catch (e) { g.show('stopped'); } } });`),
     box(`app({ start(g) { try { new ArrayBuffer(2e9); } catch { g.show('stopped'); } } });`),
     box(`app({ start(g) { try { JSON.parse('['.repeat(1e6)); } catch { g.show('stopped'); } } });`),
@@ -96,17 +145,17 @@ test('memory has an end, and so have depth and size', async () => {
 });
 
 test('an app cannot flood the rest of CanUEven: screens, saves, calls and timers', async () => {
-  const room = { limits: { turnMs: 3000 } };                                // on a busy computer so many can take longer than the half second of a turn
-  const shows = await box(`app({ start(g) { for (let i = 0; i < 2000; i++) { g.show('n' + i); g.save('n', i); } } });`, room);
+  const shows = await box(`app({ start(g) { for (let i = 0; i < 2000; i++) { g.show('n' + i); g.save('n', i); } } });`);
   assert.deepEqual([shows.show.length, shows.body, shows.save.length], [1, 'n1999', 1]);
-  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 497) g.show(String(no)); }))); } });`, room);
+  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 497) g.show(String(no)); }))); } });`);
   assert.deepEqual([calls.call.length, calls.body], [3, '497']);
   const often = await box(`app({ async start(g) { let said = ''; for (let i = 0; i < 3; i++) await g.ask('x').catch((e) => { said = e.code; }); g.show(said); } });`, { limits: { often: { ...LIMITS.often, ask: 0 } } });
   assert.deepEqual([often.call.length, often.body], [0, 'limit']);
   const timers = await box(`app({ start(g) { let n = 0; try { for (;;) { setInterval(() => {}, 0); n++; } } catch (e) { g.show(n + ' ' + e.code); } } });`);
   assert.equal(timers.body, '20 limit');
-  const fast = await box(`app({ start(g) { this.n = 0; setInterval(() => { g.show(String(++this.n)); }, 0); } });`, { after: 1050 });
-  assert.ok(fast.show.length <= 11, `${fast.show.length} screens in a second`);
+  // by the box's own clock: a timer rings no sooner than a tenth of a second after the last time it was due, however late it is
+  const fast = await box(`app({ start(g) { const from = Date.now(); let n = 0; setInterval(() => { g.show([String(++n), String(Date.now() - from)]); }, 0); } });`, { till: (heard) => heard.show.length >= 4 });
+  for (const { body: [n, ms] } of fast.show) assert.ok(Number(ms) >= n * LIMITS.timerMs, `${n} screens in ${ms} ms`);
 });
 
 test('storage is small, and comes back as it was', async () => {
@@ -129,7 +178,7 @@ test('what a hurried model writes works: times, formats, timers, a function inst
     const t = g.now(), later = t + 60000;
     setTimeout(() => g.show([typeof later, t.getFullYear() > 2000, new Date(0).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
       new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(0)), (1234.5).toLocaleString('en-US'), Date.now() - t < 5000, null, undefined, 3].map(String)), 100);
-  } }));`, { after: 400 });
+  } }));`, { till: (heard) => heard.show.length });
   assert.equal(r.body, 'number\ntrue\n00:00\nThursday\n1,234.5\ntrue\nnull\nundefined\n3');
 });
 
@@ -193,16 +242,20 @@ test('apps are kept, changed, undone and deleted, and never reach outside their 
 
 // ---- an app that is open ----------------------------------------------------------------------------------
 /** A runner with one app, and a page that looks at it as the phone does. */
-async function opened(code, { uses = [], connectors = null, cfg = {}, write = async () => 'an answer', dir = folder(), limits, id: again = '', ...marks } = {}) {
-  const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000, ...limits } });
+async function opened(code, { uses = [], connectors = null, cfg = {}, write = async () => 'an answer', dir = folder(), limits, id: again = '', clock = null, now = clock?.now, ...marks } = {}) {
+  const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, now, limits: { ...PATIENT, saidMs: 20000, ...limits } });
   runners.push(runner);
   const ctx = { cfg, write, script: async (t) => t, hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' };
-  const id = again || store.save('', { name: 'My App', uses, stays: 'stays' in marks ? marks.stays : false }, code), { view } = await runner.open(id, { lang: 'en', ctx });
+  const id = again || store.save('', { name: 'My App', uses, stays: 'stays' in marks ? marks.stays : false }, code), first = await runner.open(id, { lang: 'en', ctx }), { view } = first;
   const page = { view, since: Date.now(), async see(v) { if (v.n !== page.view.n) page.since = Date.now(); page.view = v; return v; }, text: () => (page.view.lines ?? []).join('\n') };
   page.look = async () => page.see(await runner.look(page.view.id, -1, ctx));
-  page.touch = async (what, seenFor = 5000, n = page.view.n) => page.see(await runner.touch(page.view.id, { what, n, seen: seenFor }, ctx));
+  /** The touch alone: for an app that does not come back from it. */
+  page.press = async (what, seenFor = 5000, n = page.view.n) => page.see(await runner.touch(page.view.id, { what, n, seen: seenFor }, ctx));
+  // The runner answers after 600 ms also when the app is not through with it: on a busy computer the page looks once more.
+  page.touch = async (what, ...more) => { await still(); await page.press(what, ...more); if ([...working.values()].some((turns) => turns.size)) { await still(); await page.look(); } return page.view; };
   page.shows = (re) => until(async () => { await page.look(); return re.test(page.text()); });
-  return { store, runner, ctx, id, page, dir };
+  if (/\nOpening\.\.\./.test(page.text())) await page.shows(/^(?![^]*\nOpening\.\.\.)/);       // more than two and a half seconds for a box: a very busy computer
+  return { store, runner, ctx, id, page, dir, first };              // first: what the phone gets when it opens the app
 }
 
 test('an app opens, answers touches, turns pages, and keeps what it saved', async () => {
@@ -255,13 +308,13 @@ test('g.has says whether a connector is there, asks nobody and looks at nothing'
 });
 test('only what about.json names, and nothing without a connection', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['events'] }];
-  const code = (c, t) => `app({ async start(g) { try { await g.use('${c}', '${t}'); g.show('done'); } catch (e) { g.show(e.code); } } });`;
-  for (const [c, t] of [['example', 'todos'], ['example', 'finish_todo'], ['other', 'events'], ['__proto__', 'events']]) await (await opened(code(c, t), { connectors, uses })).page.shows(/not-allowed/);
-  await (await opened(code('example', 'events'), { uses })).page.shows(/not-connected/);
+  const code = (...calls) => `app({ async start(g) { const out = []; for (const [c, t] of ${JSON.stringify(calls)}) out.push(await g.use(c, t).then(() => 'done', (e) => e.code)); g.show(out.join(' ')); } });`;
+  await (await opened(code(['example', 'todos'], ['example', 'finish_todo'], ['other', 'events'], ['__proto__', 'events']), { connectors, uses })).page.shows(/not-allowed not-allowed not-allowed not-allowed/);
+  await (await opened(code(['example', 'events']), { uses })).page.shows(/not-connected/);
   assert.equal(connectors.calls.length, 0);
   // an app made with the example works with the owner's own, when that has the tools
   connectors.connected = [{ id: 'mine', name: 'My calendar', kind: 'ics', made: 5 }];
-  await (await opened(code('example', 'events'), { connectors, uses })).page.shows(/My calendar/);
+  await (await opened(code(['example', 'events']), { connectors, uses })).page.shows(/My calendar/);
 });
 
 test('"calendar" is what the owner has: their own before the sample, and of two the wearer picks, once', async () => {
@@ -308,18 +361,15 @@ test('what an app kept goes when its source is disconnected, also while CanUEven
 
 test('an app that names a connector asks no cloud model, even before it has looked; codes are the few of api.md', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'calendar', tools: ['events'] }], cfg = { provider: { cloud: true, name: 'Anthropic' } };
-  const code = `app({ async start(g) { g.show('wait'); const got = []; for (const f of [() => g.ask('x'), () => g.use('calendar', 'events')]) try { await f(); got.push('ok'); } catch (e) { got.push(e.code); } g.show(got.join(' ')); } });`;
-  for (const [thrown, seenAs] of [['sign-in', 'not-connected'], ['off', 'not-connected'], ['too-many', 'limit'], ['unreachable', 'failed']]) {
-    connectors.call = async () => { throw Object.assign(new Error('x'), { code: thrown }); };
-    const { page } = await opened(code, { connectors, uses, cfg });
-    await page.shows(/wants to look/); await page.touch('tap'); await page.shows(new RegExp(`not-allowed ${seenAs}`));
-  }
+  const code = `app({ start(g) { g.show('wait'); return this.go(g); }, tap(g) { return this.go(g); }, async go(g) { const got = []; for (const f of [() => g.ask('x'), () => g.use('calendar', 'events')]) try { await f(); got.push('ok'); } catch (e) { got.push(e.code); } g.show(got.join(' ')); } });`;
+  let thrown = 'sign-in'; connectors.call = async () => { throw Object.assign(new Error('x'), { code: thrown }); };
+  const { page } = await opened(code, { connectors, uses, cfg });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/not-allowed not-connected/);
+  for (const [next, seenAs] of [['too-many', 'limit'], ['off', 'not-connected'], ['unreachable', 'failed']]) { thrown = next; await page.touch('tap'); await page.shows(new RegExp(`not-allowed ${seenAs}`)); }
 });
 
 test('a very long sentence is no wish for an app, and is put aside at once', () => {
-  const began = performance.now();
-  for (const s of [`say ${', '.repeat(20000)}`, `open ${' '.repeat(40000)}x`]) assert.equal(appWish(s, [{ id: '1', name: 'Next Up' }], { heard: true }), null);
-  assert.ok(performance.now() - began < 200);
+  for (const s of [`say ${', '.repeat(20000)}`, `open ${' '.repeat(40000)}x`]) assert.ok(within(200, () => assert.equal(appWish(s, [{ id: '1', name: 'Next Up' }], { heard: true }), null)), s.slice(0, 6));
 });
 
 test('Traditional characters for who reads them, on the screen and in a reminder', async () => {
@@ -357,14 +407,20 @@ test('the question before looking fits one page, and an app that only adds does 
   await both.page.shows(/wants to look at/); assert.match(both.page.text(), /before each change[^]*Tap: allow/);
 });
 
-test('after speaking or a yes the old screen does not come back before the result; a touch without an answer says "One moment"', async () => {
-  const { page, runner, ctx } = await opened(`app({ start(g) { g.show('old'); }, async tap(g) { const w = await g.listen('Say'); await g.ask(w); g.show('new'); }, up(g) { new Array(1e9).join('x'); } });`, { write: () => sleep(300).then(() => 'x') });
+test('after speaking or a yes the old screen does not come back before the result; a touch without an answer says "One moment"', async (t) => {
+  const clock = inHand(t); let answer = null;
+  const { page, runner, ctx } = await opened(`app({ start(g) { g.show('old'); }, async tap(g) { const w = await g.listen('Say'); await g.ask(w); g.show('new'); }, up(g) { new Array(1e9).join('x'); } });`, { clock, limits: { answerMs: 4000 }, write: () => new Promise((r) => { answer = r; }) });
   await page.touch('tap'); await page.shows(/Listening/);
-  const seenThere = []; let n = -1; const end = Date.now() + 1500;
-  await runner.sound(page.view.id, { hear: page.view.hear, sound: Buffer.from('hello') }, ctx);
-  while (Date.now() < end) { const v = await runner.look(page.view.id, -1, ctx); if (v.n !== n) { n = v.n; seenThere.push(v.lines.join(' ')); } await sleep(2); }
-  assert.ok(seenThere.some((x) => /new/.test(x))); assert.ok(!seenThere.some((x) => /old/.test(x)), seenThere.join('|'));
-  await page.look(); await page.touch('up'); await page.shows(/One moment/); await page.shows(/too long/);
+  // a page that waits for the next screen gets every one: the clock jumps after each, so none is held back because it comes too soon after the last
+  const { id, hear } = page.view, seenThere = []; let there = true;
+  const watching = (async () => { for (let n = page.view.n; there && n;) { const v = await runner.look(id, n, ctx); n = v.n; seenThere.push((v.lines ?? []).join(' ')); clock.jump(1000); } })();
+  await breath(); clock.jump(1000);
+  await runner.sound(id, { hear, sound: Buffer.from('hello') }, ctx); await until(() => answer); await still(); await breath(); answer('x');
+  await until(() => seenThere.some((x) => /new/.test(x))); assert.ok(seenThere.some((x) => /One moment/.test(x)));
+  assert.ok(!seenThere.some((x) => /old/.test(x)), seenThere.join('|'));
+  there = false; await page.look(); const up = page.press('up'); await clock.pass(990, { hung: 1 }); await up; await page.look(); assert.match(page.text(), /new/);
+  await clock.pass(10, { hung: 1 }); await page.look(); assert.match(page.text(), /One moment/);
+  await clock.pass(4000, { hung: 1 }); await page.shows(/too long/); await watching;
 });
 
 test('the last page does not say "more", and a gap in the top line stays', () => {
@@ -399,9 +455,12 @@ test('a few words from an app that draws become a picture; a list, a long text a
 });
 
 test('a drawn screen has limits, and what is wrong in it is told', async () => {
-  const at = async (shapes, more = '') => (await box(`app({ start(g) { try { g.draw({ shapes: ${shapes}, words: 'x'${more} }); } catch (e) { g.show(e.code + ' ' + e.message); } } });`)).show.at(-1);
-  for (const much of ['Array.from({ length: 601 }, () => ({ circle: [1, 2, 3] }))', '[{ path: Array(8100).fill(1) }]', 'Array.from({ length: 500 }, () => ({ text: "word ".repeat(60), at: [1, 2] }))', '[{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ circle: [1, 2, 3] }] }] }] }] }] }] }] }]']) assert.match((await at(much)).words, /^limit /, much);
-  const odd = await at(`[{ circle: [1, NaN, 3], __proto__: { x: 1 }, onclick: 'x' }, { rect: [1, 2, 3, 4] }, { icon: 'rocket', at: [1, 2] }, { box: [1, 2] }]`);
+  const much = ['Array.from({ length: 601 }, () => ({ circle: [1, 2, 3] }))', '[{ path: Array(8100).fill(1) }]', 'Array.from({ length: 500 }, () => ({ text: "word ".repeat(60), at: [1, 2] }))', '[{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ circle: [1, 2, 3] }] }] }] }] }] }] }] }]'];
+  const { log, show: [odd, ...more] } = await box(`app({ start(g) {
+    ${much.map((shapes) => `try { g.draw({ shapes: ${shapes}, words: 'x' }); console.log('drawn'); } catch (e) { console.log(e.code + ' ' + e.message); }`).join('\n')}
+    g.draw({ shapes: [{ circle: [1, NaN, 3], __proto__: { x: 1 }, onclick: 'x' }, { rect: [1, 2, 3, 4] }, { icon: 'rocket', at: [1, 2] }, { box: [1, 2] }], words: 'x' });
+  } });`);
+  assert.equal(log.length, much.length); log.forEach((line, i) => assert.match(line, /^limit /, much[i])); assert.equal(more.length, 0);
   assert.deepEqual(odd.shapes, [{ circle: [1, 0, 3] }]); assert.equal(odd.odd.length, 4);
   assert.deepEqual((await box(`app({ start(g) { g.draw({ shapes: 'x' }); } });`)).show[0].shapes, []);
 });
@@ -419,7 +478,7 @@ test('g.parts takes apart what was said: numbers, a length of time, times of day
     ['八百', [800], ''], ['一共一万二', [12000], '一共'], ['两百五', [250], ''], ['一百零五', [105], ''], ['3千2百', [3200], ''], ['螺丝三箱二十个', [3, 20], '螺丝'], ['一打', [12], ''], ['不对，是三百', [300], '', { instead: true }], ['改成五百', [500], '', { instead: true }], ['一起吃饭花了三十五块五', [35.5], '一起吃饭花了'], ['小王欠我五十', [50], '小王欠我'], ['一点都不好', [], '一点都不好'], ['五月三号', [], '五月三号'],
     ['三点五', [3.5], ''], ['一个半小时', [1.5], '', { minutes: 90 }], ['周三三个小时', [3], '周三', { minutes: 180 }], ['下午三点半', [], '', { times: ['23 15:30'] }], ['下午三点到四点半 大会议室', [], '大会议室', { times: ['23 15:00', '23 16:30'] }], ['明天早上八点', [], '明天', { times: ['24 8:00'] }], ['', [], ''], [null, [], ''],
   ]) { const { units, money, day, ...p } = parts(said, now); assert.equal(units.length, numbers.length); assert.ok(money === null || typeof money === 'number'); assert.deepEqual({ ...p, times: p.times.map(clock) }, { numbers, minutes: null, times: [], words, instead: false, ...more }, String(said)); }
-  for (const s of ['7 '.repeat(300), 'one '.repeat(200), '一'.repeat(600), '点'.repeat(600), 'from '.repeat(150), 'half '.repeat(150)]) { const t = performance.now(); parts(s, now); assert.ok(performance.now() - t < 300, `${s.slice(0, 9)}: ${performance.now() - t} ms`); }
+  for (const s of ['7 '.repeat(300), 'one '.repeat(200), '一'.repeat(600), '点'.repeat(600), 'from '.repeat(150), 'half '.repeat(150)]) assert.ok(within(300, () => parts(s, now)), s.slice(0, 9));
   const { page } = await opened(`app({ start(g) { const p = g.parts('coffee at noon, two cups'); g.show([p.words, p.numbers[0], p.times[0] > g.now(), p.times[0].getHours()].join('/')); } });`);
   await page.shows(/coffee.*\/2\/true\/12/);
 });
@@ -496,9 +555,9 @@ test('on the phone: a yes counts only from when the question is really on the di
   tools.take({ kind: 'app', do: 'run', app: { id: 'a', name: 'A' }, view: view(1, { picture: { shapes: [], bottom: '', words: 'w' } }) });
   assert.deepEqual(drawn.at(-1), ['screen 1', true, { shapes: [], bottom: '', words: 'w' }]);
   tools.shown(...[drawn.at(-1)[0], drawn.at(-1)[2]]);
-  t = 100; tools.tap(); await sleep(10); assert.equal(posts[0][1].seen, 100); assert.deepEqual(drawn.at(-1), ['screen 2']);
-  t = 9000; tools.tap(); await sleep(10); assert.equal(posts[1][1].seen, 0);                      // the glasses have not drawn it yet
-  tools.shown('screen 2'); t = 10000; tools.tap(); await sleep(10); assert.equal(posts[2][1].seen, 1000);
+  t = 100; tools.tap(); await breath(); assert.equal(posts[0][1].seen, 100); assert.deepEqual(drawn.at(-1), ['screen 2']);
+  t = 9000; tools.tap(); await breath(); assert.equal(posts[1][1].seen, 0);                      // the glasses have not drawn it yet
+  tools.shown('screen 2'); t = 10000; tools.tap(); await breath(); assert.equal(posts[2][1].seen, 1000);
 });
 
 test('changing: every time a yes, for exactly what is shown', async () => {
@@ -538,15 +597,15 @@ test('the microphone needs a touch for each recording', async () => {
 
 test('asking the model: not a cloud service, once the app has looked at a connector', async () => {
   const asked = [], write = async ({ want }) => { asked.push(want); return 'an answer'; };
-  const code = `app({ async start(g) { g.show('wait'); await g.use('example', 'events'); }, async tap(g) { try { g.show(await g.ask('sum up')); } catch (e) { g.show(e.code); } } });`;
+  const code = `app({ async start(g) { g.show('wait'); await g.use('example', 'events'); g.show('ready'); }, async tap(g) { try { g.show(await g.ask('sum up')); } catch (e) { g.show(e.code); } } });`;
   const uses = [{ connector: 'example', tools: ['events'] }], cloud = { provider: { cloud: true, name: 'Anthropic' } };
   const knowsNothing = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show(await g.ask('sum up')); } });`, { cfg: cloud, write });
   await knowsNothing.page.touch('tap'); await knowsNothing.page.shows(/an answer/);
   const seenIt = await opened(code, { connectors: standInConnectors(), uses, cfg: cloud, write });
-  await seenIt.page.shows(/wants to look/); await seenIt.page.touch('tap'); await until(() => seenIt.store.allowed(seenIt.id).looked);
-  const before = asked.length; await sleep(50); await seenIt.page.touch('tap'); await seenIt.page.shows(/not-allowed/); assert.equal(asked.length, before);
+  await seenIt.page.shows(/wants to look/); await seenIt.page.touch('tap'); await seenIt.page.shows(/ready/); assert.equal(seenIt.store.allowed(seenIt.id).looked, true);
+  const before = asked.length; await seenIt.page.touch('tap'); await seenIt.page.shows(/not-allowed/); assert.equal(asked.length, before);
   const yes = await opened(code, { connectors: standInConnectors({ cloudOk: true }), uses, cfg: cloud, write });
-  await yes.page.shows(/wants to look/); await yes.page.touch('tap'); await until(() => yes.store.allowed(yes.id).looked); await yes.page.touch('tap'); await yes.page.shows(/an answer/);
+  await yes.page.shows(/wants to look/); await yes.page.touch('tap'); await yes.page.shows(/ready/); assert.equal(yes.store.allowed(yes.id).looked, true); await yes.page.touch('tap'); await yes.page.shows(/an answer/);
 });
 
 test('what the screens promise about a cloud service is what an app does: what it saved goes along when it asks, and so may what it looked up after the tick', async () => {
@@ -563,47 +622,52 @@ test('what the screens promise about a cloud service is what an app does: what i
 
 test('Work IQ: an app that was made, changed or used while it was on asks no model that is not on this computer', async () => {
   const asked = [], write = async ({ want }) => { asked.push(want); return 'an answer'; }, code = `app({ start(g) { g.show('hi'); }, async tap(g) { try { g.show(await g.ask('sum up')); } catch (e) { g.show(e.code); } } });`;
-  const cloud = { provider: { cloud: true } }, elsewhere = { provider: { cloud: false }, builder: { questionsHere: false } }, here = { provider: { cloud: false }, builder: { questionsHere: true } };
+  const cloud = { provider: { cloud: true } }, elsewhere = { provider: { cloud: false }, builder: { questionsHere: false } }, here = { provider: { cloud: false }, builder: { questionsHere: true } }, apps = {};
   for (const [cfg, stays, used, ok] of [[cloud, false, false, true], [cloud, true, false, false], [cloud, undefined, false, false], [cloud, false, true, false], [elsewhere, true, false, false], [elsewhere, false, false, true], [here, true, true, true]]) {
-    const a = await opened(code, { cfg, write, stays }); if (used) a.store.heardWork(a.id);
+    const a = apps[`${stays} ${used}`] ??= await opened(code, { write, stays }); a.ctx.cfg = cfg; if (used) a.store.heardWork(a.id);
     const n = asked.length; await a.page.touch('tap'); await a.page.shows(ok ? /an answer/ : /not-allowed/); assert.equal(asked.length, n + (ok ? 1 : 0));
   }
   const used = await opened(code, { cfg: { ...here, workIq: true }, write, stays: false }); await used.page.touch('tap'); await used.page.shows(/an answer/);
   assert.equal(used.store.knowsWork(used.id), true); used.store.forgetKept(used.id); assert.equal(used.store.knowsWork(used.id), false);
 });
 
-test('an app that fails or hangs is stopped with a plain sentence, and can be started again', async () => {
-  const hang = await opened('app({ start(g) { for (;;); } });');
+test('an app that fails or hangs is stopped with a plain sentence, and can be started again', async (t) => {
+  const clock = inHand(t);
+  const hang = await opened('app({ start(g) { for (;;); } });', { clock, limits: { turnMs: 100 } });
   assert.match(hang.page.text(), /took too long[^]*Tap: start again/);
   assert.match(hang.runner.fault(hang.id).message, /loop/);
-  const slip = await opened(`app({ start(g) { g.show('fine'); }, tap(g) { nothing.here; }, down(g) { g.show('still here'); } });`);
+  const slip = await opened(`app({ start(g) { g.show('fine'); }, tap(g) { nothing.here; }, down(g) { g.show('still here'); } });`, { clock });
   await slip.page.touch('tap'); await slip.page.shows(/has a mistake[^]*Tap: go on/);
   await slip.page.touch('tap'); assert.match(slip.page.text(), /fine/); await slip.page.touch('down'); assert.match(slip.page.text(), /still here/);
   assert.equal(slip.runner.fault(slip.id).line, 1);
-  const stuck = await opened(`app({ start(g) { g.show('fine'); }, tap(g) { new Array(1e9).join('x'); } });`, { limits: { answerMs: 800 } });
-  await stuck.page.touch('tap'); await stuck.page.shows(/took too long/);
+  const stuck = await opened(`app({ start(g) { g.show('fine'); }, tap(g) { new Array(1e9).join('x'); } });`, { clock, limits: { answerMs: 800 } });
+  const tap = stuck.page.press('tap'); await clock.pass(1050, { hung: 1 }); await tap; await stuck.page.shows(/took too long/);
   await stuck.page.touch('tap'); assert.match(stuck.page.text(), /fine/);
-  assert.match((await opened('let x = 1;')).page.text(), /mistake/);
-  const ticks = await opened(`app({ start(g) { g.show('fine'); }, tick() { nothing.here; } });`);
-  await ticks.page.shows(/mistake[^]*start again/);
+  assert.match((await opened('let x = 1;', { clock })).page.text(), /mistake/);
+  const ticks = await opened(`app({ start(g) { g.show('fine'); }, tick() { nothing.here; } });`, { clock });
+  await clock.pass(2500); await ticks.page.look(); assert.match(ticks.page.text(), /fine/, 'twice is no reason yet');
+  await clock.pass(1000); await ticks.page.shows(/mistake[^]*start again/);
 });
 
-test('without a page an app stands still, and other apps go on beside one that hangs', async () => {
-  const [stuck, good] = await Promise.all([opened(`app({ start(g) { g.show('a'); }, tap() { new Array(1e9).join('x'); } });`, { limits: { answerMs: 2500 } }), opened(`app({ start(g) { this.n = 0; g.show('0'); }, tick(g) { g.show('tick ' + ++this.n); } });`)]);
-  const hanging = stuck.page.touch('tap');
-  await good.page.shows(/tick 2/);
-  await hanging;
-  const from = Number(good.page.text().match(/tick (\d+)/)[1]);
-  await sleep(6000);                                                                                 // nobody looks: it goes on for three seconds
-  await good.page.look();
-  assert.ok(Number(good.page.text().match(/tick (\d+)/)[1]) - from <= 4, good.page.text());
+test('without a page an app stands still, and other apps go on beside one that hangs', async (t) => {
+  const clock = inHand(t), stuck = await opened(`app({ start(g) { g.show('a'); }, tap() { new Array(1e9).join('x'); } });`, { clock, limits: { answerMs: 4000 } });
+  const good = await opened(`app({ start(g) { this.n = 0; g.show('0'); }, tick(g) { g.save('n', ++this.n); g.show('tick ' + this.n); } });`, { clock }), ticks = () => good.runner.kept(good.id, 'n') ?? 0;     // read without looking at the page
+  const hanging = stuck.page.press('tap');
+  await clock.pass(2100, { hung: 1 }); await hanging; assert.equal([...working.values()].filter((turns) => turns.size).length, 1, 'it hangs');
+  await good.page.look(); assert.match(good.page.text(), /tick 2/);
+  await clock.pass(2150, { hung: 1 }); await stuck.page.shows(/too long/);
+  await good.page.look(); const from = ticks();
+  await clock.pass(2500); assert.ok(ticks() >= from + 2, 'nobody looks: it goes on for three seconds');
+  await clock.pass(1000); const stood = ticks(); await clock.pass(20000); assert.equal(ticks(), stood, 'and then stands still');
+  await good.page.look(); await clock.pass(2100); assert.ok(ticks() > stood, 'until somebody looks again');
 });
 
-test('screens nobody touched for come at most about twice a second', async () => {
-  const { runner, page, ctx } = await opened(`app({ start(g) { let n = 0; setInterval(() => g.show(String(n++)), 100); } });`);
-  let n = page.view.n, got = 0;
-  for (const end = Date.now() + 3000; Date.now() < end;) { const v = await runner.look(page.view.id, n, ctx); n = v.n; got++; }
-  assert.ok(got >= 4 && got <= 8, `${got} screens in three seconds`);
+test('screens nobody touched for come at most about twice a second', async (t) => {
+  const clock = inHand(t), { runner, page, ctx, id } = await opened(`app({ start(g) { let n = 0; setInterval(() => { g.show(String(++n)); g.save('n', n); }, 1); } });`, { clock, limits: { timerMs: 5 } });
+  let got = 0, there = true; const watching = (async () => { for (let n = page.view.n; there && n; got++) ({ n } = await runner.look(page.view.id, n, ctx)); })();
+  for (let i = 0; i < 30; i++) { const had = runner.kept(id, 'n') ?? 0; await until(() => runner.kept(id, 'n') > had); await clock.pass(100); }      // ten new screens a second
+  const screens = got; there = false; await until(async () => { await clock.pass(500); return got > screens; }); await watching;
+  assert.ok(screens >= 5 && screens <= 7, `${screens} screens in three seconds`);
 });
 
 test('reminders: ten at most, called off, and gone with the app', async () => {
@@ -634,9 +698,10 @@ test('through the real box: a line for the first screen stays after the app is c
   runner.forgetReminders(); assert.equal(await runner.home(), null);
 });
 test('through the real box: the lines after the first take its place on time, also with the app closed, here and on the phone', async () => {
-  const { runner, page } = await opened(`app({ start(g) { g.home('write', g.now() + 900, [{ text: 'walk', until: g.now() + 1800 }]); g.show('plan'); }, tap(g) { g.close(); } });`);
-  await page.shows(/plan/); assert.equal((await runner.home()).text, 'write'); await page.touch('tap');
-  await until(async () => (await runner.home())?.text === 'walk'); await until(async () => (await runner.home()) === null);
+  let ahead = 0;
+  const { runner, page } = await opened(`app({ start(g) { g.home('write', g.now() + 600000, [{ text: 'walk', until: g.now() + 1200000 }]); g.show('plan'); }, tap(g) { g.close(); } });`, { now: () => Date.now() + ahead });
+  await page.shows(/plan/); assert.equal((await runner.home()).text, 'write'); await page.touch('tap'); assert.equal(page.view.closed, true); assert.equal((await runner.home()).text, 'write');
+  ahead = 660000; assert.equal((await runner.home())?.text, 'walk'); ahead = 1260000; assert.equal(await runner.home(), null);
   const line = { app: 'a', text: 'write', until: 10, then: [{ text: 'walk', until: 20 }, { text: 'rest', until: 30 }] };
   assert.deepEqual([5, 10, 25, 30].map((t) => nextLine(line, t)?.text ?? ''), ['write', 'walk', 'rest', '']); assert.equal(nextLine({ text: 'stays', until: 0 }, 99).text, 'stays');
 });
@@ -656,7 +721,8 @@ test('a trial run names what is wrong, for the model that repairs it', async () 
   const run = (code, more) => tryApp({ code, ...more });
   assert.match((await run('app({ start(g) { } });')).error, /shows nothing/);
   assert.match((await run('let a = 1;')).error, /never calls app/);
-  assert.match((await run('app({ start(g) { for (;;); } });')).error, /loop/);
+  // the box's own half second for a turn, and its second for reading the code: without them it would be "does not come back", seconds later
+  for (const r of await Promise.all([run('app({ start(g) { for (;;); } });'), run('for (;;);')])) assert.match(r.error, /more than half a second[^]*loop/);
   assert.match((await run(`app({ async start(g) { g.show('x'); await g.use('mail', 'send'); } });`)).error, /about\.json does not name/);
   const w = await run(`app({ start(g) { g.show({ body: ['😀 hi'], bottom: 'Tap: this line is far too long to fit on the display of the glasses, which is not that wide' }); } });`);
   assert.equal(w.ok, true); assert.equal(w.warnings.length, 2);
@@ -667,13 +733,13 @@ test('a trial run names what is wrong, for the model that repairs it', async () 
 // ---- what helpers found: reading the code, and writing apps in a hurry ----------------------------------------------
 test('a yes needs the question to have been on the display: not under another tool', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['finish_todo'] }];
-  const { runner, ctx, id, store } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('wait'); await g.use('example', 'finish_todo', { id: 't1' }); } });`, { connectors, uses });
+  const { runner, ctx, id, store, first } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('wait'); await g.use('example', 'finish_todo', { id: 't1' }); } });`, { connectors, uses });
   store.allow(id, { looked: true, yes: [{ connector: 'example', made: 1, name: 'x', tools: ['finish_todo'] }] });
   const p = phone(runner, ctx); p.tools.take({ kind: 'timer', do: 'start', seconds: 2, name: '', lang: 'en' });
-  p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  p.tools.take({ kind: 'app', do: 'run', ...first });
   p.tools.tap(); p.wait(3000); p.tools.tick(); assert.equal(p.tools.open, 'timer');           // it rings over the app, and the question arrives below
-  await sleep(300); p.wait(5000);
-  p.tools.tap(); await p.shows(/wants to change/); p.tools.tap(); await sleep(150);
+  await until(async () => (await runner.look(runner.openNow().at(-1).session, -1, ctx)).asks); await p.quiet(); p.wait(5000);
+  p.tools.tap(); await p.shows(/wants to change/); p.tools.tap(); await p.quiet();
   assert.equal(connectors.calls.length, 0, 'the second tap was meant for the timer');
   p.wait(1000); p.tools.tap(); await until(() => connectors.calls.length === 1);
 });
@@ -704,23 +770,23 @@ test('the microphone: only after a tap the app got, and no app holds the wearer 
   const swipe = await opened(`app({ start(g) { g.show('hi'); }, async down(g) { await g.listen('Say it'); } });`);
   await swipe.page.touch('down'); await swipe.page.shows(/Tap: talk/); assert.equal(swipe.page.view.hear, '');
 });
-test('the phone goes away: the model stops', async () => {
-  let off = null;
-  const { page } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { await g.ask('long'); } });`, { write: ({ unless }) => new Promise((_, no) => { off = unless; unless.addEventListener('abort', () => no(new Error('stopped'))); }) });
-  await page.touch('tap'); await until(() => off); assert.equal(off.aborted, false);
-  await until(() => off.aborted, 8000);
+test('the phone goes away: the model stops', async (t) => {
+  let off = null; const clock = inHand(t);
+  const { page } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { await g.ask('long'); } });`, { clock, write: ({ unless }) => new Promise((_, no) => { off = unless; unless.addEventListener('abort', () => no(new Error('stopped'))); }) });
+  await page.touch('tap'); await until(() => off); await clock.pass(2500); assert.equal(off.aborted, false);
+  await clock.pass(1600); assert.equal(off.aborted, true);
 });
 test("the glasses' own menu opens while an app listens: the microphone is off, and the app stays", async () => {
-  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard:' + await g.listen('Say it')); } });`);
-  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  const { runner, ctx, id, first } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard:' + await g.listen('Say it')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...first });
   p.tools.tap(); await until(() => p.mic); p.tools.rest(); assert.equal(p.mic, null); await p.shows(/I stopped listening/); assert.equal(p.tools.open, 'app');
   p.tools.tap(); await p.shows(/heard:\n/);
 });
 test('a recording that got lost on the way is sent again', async () => {
-  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);
-  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  const { runner, ctx, id, first } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...first });
   p.tools.tap(); await until(() => p.mic); p.mic(new Uint8Array(Buffer.from('hello')));
-  p.online = false; p.tools.tap(); await sleep(50); p.online = true;
+  p.online = false; p.tools.tap(); await p.quiet(); p.online = true;
   p.wait(4000); p.tools.tick(); await p.shows(/heard hello/);
 });
 test('files that are damaged: the rule for cloud models stays, nothing half is put back, and the app can be deleted', () => {
@@ -821,8 +887,8 @@ test('a long list with a chosen line: the page follows it, and swipes go to the 
   for (let i = 1; i < 12; i++) { await page.touch('down'); assert.match(page.text(), new RegExp(`> item${i}\\n`)); }
 });
 test('a tap while the app still waits for what it needs to begin is not passed on', async () => {
-  const { page } = await opened(`app({ async start(g) { g.show('One moment...'); this.a = await g.ask('x'); g.show(this.a); }, tap(g) { g.show(this.a.toUpperCase()); } });`, { write: async () => { await sleep(400); return 'fine'; } });
-  await page.touch('tap'); await page.shows(/^My App\n\nfine/); await page.touch('tap'); assert.match(page.text(), /FINE/);
+  let answer; const { page } = await opened(`app({ async start(g) { g.show('One moment...'); this.a = await g.ask('x'); g.show(this.a); }, tap(g) { g.show(this.a.toUpperCase()); } });`, { write: () => new Promise((r) => { answer = r; }) });
+  await until(() => answer); await page.touch('tap'); assert.match(page.text(), /One moment/); answer('fine'); await page.shows(/^My App\n\nfine/); await page.touch('tap'); assert.match(page.text(), /FINE/);
 });
 test('the trial finds what only goes wrong for the wearer, and says what to write instead', async () => {
   for (const [code, want] of [
@@ -873,25 +939,30 @@ test('the names of the apps that come with CanUEven, as the speech recognition w
 
 // ---- the phone ------------------------------------------------------------------------------------------------------
 /** The page's tools with the runner behind them, as over the network. */
-function phone(runner, ctx, { mic = true, voice } = {}) {
-  const it = { shown: '', mic: null, clock: 0, online: true, said: [] };
+function phone(runner = null, ctx = null, { mic = true, voice } = {}) {
+  const it = { shown: '', mic: null, clock: Date.now(), online: true, said: [], sending: 0 };           // its clock goes on only by wait()
   const route = {
     'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => runner.close(b.s), 'app-due': async (b) => runner.due(b.id, ctx),
     'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, words: b.words, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
   };
   const wire = async (fn) => { if (!it.online) throw new Error("Can't reach the computer."); return structuredClone(await fn()); };
+  /** For all but a look, which waits for the next screen. */
+  const sent = async (fn) => { it.sending++; try { return await wire(fn); } finally { it.sending--; } };
   it.tools = makeTools({
-    draw: (t) => { it.shown = t; }, say: (t) => { it.said.push(t); }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => Date.now() + it.clock, free: () => true,
-    get: (name) => wire(() => { const q = new URL(`http://x/${name}`); return q.pathname === '/app-reminders' ? { reminders: runner.reminders() } : runner.look(q.searchParams.get('s'), q.searchParams.get('n'), ctx); }),
-    post: (name, body) => wire(() => route[name](body)),
+    draw: (t) => { it.shown = t; }, say: (t) => { it.said.push(t); }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => it.clock, free: () => true,
+    get: (name) => { const q = new URL(`http://x/${name}`); return q.pathname === '/app-reminders' ? sent(() => ({ reminders: runner.reminders() })) : wire(() => runner.look(q.searchParams.get('s'), q.searchParams.get('n'), ctx)); },
+    post: (name, body) => sent(() => route[name](body)),
     hear: async (fn) => { if (!mic) return false; it.mic = fn; return true; }, deaf: () => { it.mic = null; }, ...(voice ? { voice } : {}),
   });
   it.shows = (re) => until(() => re.test(it.shown)); it.wait = (ms) => { it.clock += ms; };
+  /** All that was sent is answered, and the page has done what follows from it. */
+  it.quiet = async () => { await until(() => !it.sending); await breath(); };
+  phones.push(it);
   return it;
 }
 test('on the phone: open, touch, speak, answer a question, close', async () => {
-  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); }, async down(g) { await g.use('example', 'events').then(() => g.show('read'), (e) => g.show(e.code)); }, up(g) { g.close(); } });`, { connectors: standInConnectors(), uses: [{ connector: 'example', tools: ['events'] }] });
-  const p = phone(runner, ctx), first = await runner.open(id, { lang: 'en', ctx });
+  const { runner, ctx, id, first } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); }, async down(g) { await g.use('example', 'events').then(() => g.show('read'), (e) => g.show(e.code)); }, up(g) { g.close(); } });`, { connectors: standInConnectors(), uses: [{ connector: 'example', tools: ['events'] }] });
+  const p = phone(runner, ctx);
   p.tools.take({ kind: 'app', do: 'run', ...first }); assert.match(p.shown, /hi/);
   p.tools.tap(); await p.shows(/Listening/); await until(() => p.mic); p.mic(new Uint8Array(Buffer.from('hel'))); p.mic(new Uint8Array(Buffer.from('lo')));
   p.tools.tap(); assert.equal(p.mic, null); await p.shows(/heard hello/); assert.equal(p.mic, null, 'the microphone stays off');
@@ -906,12 +977,12 @@ test('on the phone: a reminder made somewhere else rings on a page that was alre
   const p = phone(runner, ctx); p.tools.tick();                                                   // nothing to come yet
   const other = await runner.open(id, { lang: 'en', ctx }); await runner.touch(other.view.id, { what: 'tap', n: other.view.n, seen: 5000 }, ctx);
   await until(() => runner.reminders()[0]);
-  p.wait(61000); p.tools.tick(); await new Promise((r) => setTimeout(r, 50));
+  p.wait(61000); p.tools.tick(); await p.quiet();
   p.wait(3600000); await until(() => { p.tools.tick(); return /water/.test(p.shown); });
 });
 test('on the phone: a screen reader hears the screen that a tap led to, not the one before it', async () => {
-  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('first'); }, tap(g) { g.show('second'); } });`);
-  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  const { runner, ctx, id, first } = await opened(`app({ start(g) { g.show('first'); }, tap(g) { g.show('second'); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...first });
   p.said.length = 0; p.tools.tap(); await p.shows(/second/);
   assert.match(p.said.at(-1) ?? '', /second/); assert.ok(p.said.every((x) => !/first/.test(x)), p.said.join(' | '));
 });
@@ -937,8 +1008,8 @@ test('how to leave a drawn app is said until the wearer has done it twice', () =
   known = true; run(); assert.equal(picture.bottom, 'Tap: more'); tools.close();
 });
 test('on the phone: another screen switches the microphone off, and the app is back after it; no microphone is said', async () => {
-  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);
-  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  const { runner, ctx, id, first } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...first });
   p.tools.tap(); await until(() => p.mic); const before = runner.openNow().length;
   p.tools.away(); assert.equal(p.mic, null); assert.equal(p.tools.waiting, true); assert.equal(runner.openNow().length, before);
   assert.equal(p.tools.goBack(), true); await p.shows(/heard/); assert.equal(p.mic, null, 'and it stays off'); p.tools.close(); await until(() => runner.openNow().length === before - 1);
@@ -946,34 +1017,34 @@ test('on the phone: another screen switches the microphone off, and the app is b
   q.tools.tap(); await q.shows(/microphone did not start/);
 });
 test('on a page without a microphone the box answers an app that listens: what is typed is what was heard', async () => {
-  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + (await g.listen('Say the task') || 'nothing')); } });`);
-  const p = phone(runner, ctx, { mic: false, voice: () => false }); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  const { runner, ctx, id, first } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + (await g.listen('Say the task') || 'nothing')); } });`);
+  const p = phone(runner, ctx, { mic: false, voice: () => false }); p.tools.take({ kind: 'app', do: 'run', ...first });
   await p.shows(/hi/); assert.equal(p.tools.wantsWords, false); assert.equal(p.tools.typed('Why is the sky blue?'), null, 'nothing listens: a question');
   p.tools.tap(); await p.shows(/Type it in the box below/); assert.match(p.shown, /Say the task/); assert.doesNotMatch(p.shown, /microphone|Listening/); assert.equal(p.tools.wantsWords, true);
-  p.tools.tap(); await sleep(30); assert.match(p.shown, /Type it in the box/, 'a tap does not end it: nothing was typed yet');
+  p.tools.tap(); await p.quiet(); assert.match(p.shown, /Type it in the box/, 'a tap does not end it: nothing was typed yet');
   assert.equal(p.tools.typed('buy tea'), true); await p.shows(/heard buy tea/); assert.equal(p.tools.wantsWords, false);
   p.tools.tap(); await p.shows(/Type it in the box/); p.tools.close(); await p.shows(/heard nothing/); assert.equal(p.tools.open, 'app', 'a double tap skips it');
 });
 test('on the phone: with a microphone too, the box answers an app that listens: not everybody can speak', async () => {
-  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + (await g.listen('Say the amount') || 'nothing')); } });`);
-  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  const { runner, ctx, id, first } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + (await g.listen('Say the amount') || 'nothing')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...first });
   // typed and sent while the microphone is on: it goes off, and only the typed words reach the app
   p.tools.tap(); await until(() => p.mic); p.mic(new Uint8Array(Buffer.from('noise'))); assert.equal(p.tools.wantsWords, true);
   assert.equal(p.tools.typed('twelve'), true); assert.equal(p.mic, null); await p.shows(/heard twelve/); assert.equal(p.tools.wantsWords, false);
   // the first key switches the microphone off: typing may take longer than speaking
   p.tools.tap(); await until(() => p.mic); p.tools.typing(); assert.equal(p.mic, null); await p.shows(/Type it in the box below/);
-  p.tools.tap(); await sleep(30); assert.match(p.shown, /Type it in the box/); assert.equal(p.tools.wantsWords, true);
+  p.tools.tap(); await p.quiet(); assert.match(p.shown, /Type it in the box/); assert.equal(p.tools.wantsWords, true);
   p.tools.typing(); assert.equal(p.tools.typed('thirteen'), true); await p.shows(/heard thirteen/);
 });
 test('on the phone: the computer goes away and comes back, and a forgotten app opens again', async () => {
-  const { runner, ctx, id } = await opened(`app({ start(g) { this.n = 0; g.show('fresh'); }, tap(g) { g.show('n ' + ++this.n); } });`);
-  const p = phone(runner, ctx), first = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', ...first });
-  p.online = false; p.tools.tap(); await sleep(20); p.tools.tap(); await p.shows(/does not answer|reach the computer/);
+  const { runner, ctx, id, first } = await opened(`app({ start(g) { this.n = 0; g.show('fresh'); }, tap(g) { g.show('n ' + ++this.n); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...first });
+  p.online = false; p.tools.tap(); await p.quiet(); p.tools.tap(); await p.shows(/does not answer|reach the computer/);
   p.online = true; p.tools.tap(); await p.shows(/fresh/);
   runner.close(first.view.id);                                                                      // as after a restart of CanUEven: look answers closed, which closes it here
   await p.shows(/HOME/);
   const again = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', app: again.app, view: { ...again.view, id: 'unknown' } });
-  p.tools.tap(); await p.shows(/fresh/);
+  const were = runner.openNow().length; p.tools.tap(); await until(() => runner.openNow().length > were); await p.quiet(); await p.shows(/fresh/);
 });
 /** A page with an app open, and a computer that answers a look as the real one does: at once when the page has not seen the screen, else with the next change. */
 function counting({ lang = 'en', picture } = {}) {
@@ -1019,9 +1090,9 @@ test('on the phone: the list, a reminder over an app, and deleting', async () =>
 test('on the phone: a reminder comes also when the app that set it closed itself, or was closed at once', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.close(); }, down(g) { g.remind(g.now() + 60000, 'Tea is cold'); } });`);
   for (const [touch, says] of [['tap', /Tea is ready/], ['down', /Tea is cold/]]) {
-    const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await sleep(30);
-    p.tools[touch](); if (touch === 'down') { await sleep(5); p.tools.close(); }           // the touch is on its way, its answer is not here yet
-    await until(() => runner.reminders().length === 1); await p.shows(/HOME/); await until(() => runner.openNow().every((o) => o.session === 'none' || o.app !== id) || runner.openNow().length === 1); await sleep(50);
+    const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await p.quiet();
+    p.tools[touch](); if (touch === 'down') { for (let i = 0; i < 99 && !p.sending; i++) await null; assert.equal(p.sending, 1); p.tools.close(); }           // the touch is on its way, its answer is not here yet
+    await until(() => runner.reminders().length === 1); await p.shows(/HOME/); await until(() => runner.openNow().every((o) => o.session === 'none' || o.app !== id) || runner.openNow().length === 1); await p.quiet();
     p.wait(70000); p.tools.tick(); await p.shows(says); p.wait(1000); p.tools.tap(); runner.forgetReminders();
   }
 });
@@ -1029,7 +1100,7 @@ test('on the phone: a reminder comes also when the app that set it closed itself
 test('a touch sent before the close is still carried out: its reminder and what it keeps are not lost', async (t) => {
   const code = `app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.close(); }, down(g) { g.save('n', 1); g.remind(g.now() + 60000, 'Tea is cold'); g.home('tea', g.now() + 60000); } });`;
   const { store, runner, ctx, id, page } = await opened(code);
-  await page.shows(/hi/); await sleep(50);
+  await page.shows(/hi/); await still();
   const holdBox = () => {
     const emit = Worker.prototype.emit, held = [];
     const mock = t.mock.method(Worker.prototype, 'emit', function hold(name, ...a) { if (name !== 'message') return emit.call(this, name, ...a); held.push(() => emit.call(this, name, ...a)); return true; });
@@ -1037,7 +1108,7 @@ test('a touch sent before the close is still carried out: its reminder and what 
   };
   // closed before the box has even been told of the touch, and again when the box has done it but its words are on the way
   for (const told of [false, true]) {
-    const s = (await runner.open(id, { lang: 'en', ctx })).view.id; await sleep(50);
+    const s = (await runner.open(id, { lang: 'en', ctx })).view.id; await still();
     const box = holdBox(), touched = runner.touch(s, { what: 'down', n: 0 }, ctx);
     if (told) await until(() => box.held.length);
     const closed = runner.close(s);
@@ -1050,33 +1121,34 @@ test('a touch sent before the close is still carried out: its reminder and what 
     runner.forgetReminders();
   }
   // on the page, with the touch answered before the box was through: the answer to the close brings the reminder
-  const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await sleep(50);
-  const slow = holdBox(); p.tools.down(); await until(() => slow.held.length); await sleep(700); const open = runner.openNow().length; p.tools.close(); await until(() => runner.openNow().length < open); await sleep(20); slow.release();
-  await until(() => runner.reminders().length === 1); await sleep(50); p.wait(70000); p.tools.tick(); await p.shows(/Tea is cold/); p.wait(1000); p.tools.tap(); runner.forgetReminders();
+  const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await p.quiet(); await still();
+  const clock = inHand(t), slow = holdBox(); p.tools.down(); await until(() => slow.held.length); assert.equal(p.sending, 1); await clock.pass(600, { hung: 1 }); await p.quiet(); clock.free();
+  const open = runner.openNow().length; p.tools.close(); await until(() => runner.openNow().length < open); await breath(); slow.release();
+  await until(() => runner.reminders().length === 1); await p.quiet(); p.wait(70000); p.tools.tick(); await p.shows(/Tea is cold/); p.wait(1000); p.tools.tap(); runner.forgetReminders();
   // an app that is deleted leaves nothing behind, also while such a touch is on its way
-  const s = (await runner.open(id, { lang: 'en', ctx })).view.id; await sleep(50);
+  const s = (await runner.open(id, { lang: 'en', ctx })).view.id; await still();
   const box = holdBox(), touched = runner.touch(s, { what: 'down', n: 0 }, ctx); await until(() => box.held.length);
-  const closed = runner.close(s); runner.drop(id); box.release(); await touched; await closed; await sleep(50);
+  const closed = runner.close(s); runner.drop(id); box.release(); await touched; await closed; await still();
   assert.deepEqual(runner.reminders(), []);
 });
 test('an app that sets a reminder and closes itself keeps it also for Traditional characters', async () => {
-  let late = false;
+  let late = null;
   const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea'); g.close(); } });`);
-  const slowly = { ...ctx, script: async (x) => { if (late) await sleep(100); return x; } };
-  const s = (await runner.open(id, { lang: 'zh-Hant', ctx: slowly })).view.id; await sleep(50);
-  late = true;
+  const slowly = { ...ctx, script: async (x) => { if (late) await until(late); return x; } };         // the other letters are there only when the app is already closed
+  const s = (await runner.open(id, { lang: 'zh-Hant', ctx: slowly })).view.id; await still();
+  late = () => !runner.openNow().some((o) => o.session === s);
   const v = await runner.touch(s, { what: 'tap', n: 0 }, slowly);
   assert.equal(v.closed, true); assert.equal(v.reminders.length, 1);
 });
 test('the list on the glasses: the ones for fun have a heading of their own', async () => {
-  const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
+  const p = phone();                                                // the page alone: no app is opened
   for (const [lang, work, fun] of [['en', /^Your apps/, /^With friends, and for fun/], ['zh', /^你的应用/, /^和朋友一起玩/], ['zh-Hant', /^你的應用/, /^和朋友一起玩/]]) {
     p.tools.take({ kind: 'app', do: 'list', lang, apps: [{ id: 'two-hour-plan', name: 'Time Plan', about: 'one' }, { id: 'score', name: 'Score', about: 'two', fun: true }] });
     assert.match(p.shown, work); p.tools.down(); assert.match(p.shown, fun); assert.match(p.shown, /> Score/);
   }
 });
 test('the list on the glasses: nineteen apps in two steps, at most six touches to any, and the last used at once', async () => {
-  const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
+  const p = phone();                                                // the page alone: no app is opened
   const ids = ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together', 'friend-sky', 'score', 'spin-it', 'draw-this', 'three-cards', 'mind-reader', 'look-up'];
   const apps = ids.map((id, i) => ({ id, name: `App ${i + 1}`, about: `about ${i + 1}`, ...(i >= 12 ? { fun: true } : {}) }));
   const list = (more = {}, l = apps) => p.tools.take({ kind: 'app', do: 'list', apps: l, ...more });
@@ -1132,15 +1204,18 @@ test('"only over an encrypted connection" holds for what an app kept: not shown 
 });
 
 test('boxes that come and go do not stop CanUEven: the part of Node.js that can wait for itself is off', { timeout: 120000 }, async () => {
-  // It stands still only now and then, so the check also asks Node.js whether that part is on (%IsMaglevEnabled; Node.js 20 may not know the question).
-  const code = `const { openBox } = await import(${JSON.stringify(new URL('../glassapps/box.mjs', import.meta.url).href)});
-    let on = false; try { on = (0, eval)('%IsMaglevEnabled()'); } catch (e) { if (e.name !== 'SyntaxError') throw e; }
+  // It stands still only now and then, and only from Node.js 24 on: there 120 boxes nearly always show it, on an older one a few show that boxes come and go.
+  // So the check also sees whether both parts are switched off, and asks Node.js about the one it can ask for (%IsMaglevEnabled; Node.js 20 may not know the question).
+  const many = Number(process.versions.node.split('.')[0]) >= 24 ? 4 : 1, code = `import v8 from 'node:v8';
+    const set = v8.setFlagsFromString, off = []; v8.setFlagsFromString = (flag) => { off.push(flag); set(flag); };
+    const { openBox } = await import(${JSON.stringify(new URL('../glassapps/box.mjs', import.meta.url).href)});
+    let on = !['--no-maglev', '--no-concurrent-sparkplug'].every((flag) => off.includes(flag)); try { on ||= (0, eval)('%IsMaglevEnabled()'); } catch (e) { if (e.name !== 'SyntaxError') throw e; }
     const one = async () => { const b = openBox({ code: "app({ start(g) { g.show('hi'); } });", on: {} }); await b.ready; b.end(); };
-    for (let i = 0; i < 4; i++) await Promise.all(Array.from({ length: 30 }, one));
+    for (let i = 0; i < ${many}; i++) await Promise.all(Array.from({ length: ${many > 1 ? 30 : 12} }, one));
     console.log(on ? 'it is on' : 'all of them');`;
   const child = spawn(process.execPath, ['--allow-natives-syntax', '--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
   let said = ''; child.stdout.on('data', (d) => { said += d; });
-  const timer = setTimeout(() => child.kill('SIGKILL'), 100000), [end] = await once(child, 'exit'); clearTimeout(timer);
+  const timer = setTimeout(() => child.kill('SIGKILL'), 100000), [end] = await once(child, 'close'); clearTimeout(timer);
   assert.equal(said.trim(), 'all of them', 'see the top of glassapps/box.mjs'); assert.equal(end, 0);
 });
 
@@ -1168,11 +1243,11 @@ test('Disconnect also takes what an app kept whose yes was taken back before', a
   list.length = 0; removed({ id: 'mine', made: 1 }); assert.deepEqual(store.kept(id), {});
 });
 test('the glasses say when what an app keeps cannot be saved', async (t) => {
-  const { page, runner } = await opened("app({ start(g) { this.n = 0; g.show('n 0'); }, tap(g) { this.n++; g.save('n', this.n); g.show('n ' + this.n); } });");
+  const clock = inHand(t), { page, runner } = await opened("app({ start(g) { this.n = 0; g.show('n 0'); }, tap(g) { this.n++; g.save('n', this.n); g.show('n ' + this.n); } });", { clock });
   const restore = fullDisk(t); t.after(restore);
-  await page.touch('tap'); await page.shows(/n 1/); await page.shows(/Not saved/);
+  await page.touch('tap'); await page.shows(/n 1/); await clock.pass(1500); await page.shows(/Not saved/);
   restore(); await page.touch('tap'); runner.flush(); const again = fullDisk(t); t.after(again);      // saved once, then full again: said again
-  await page.touch('tap'); await page.touch('tap'); await page.shows(/Not saved/);
+  await page.touch('tap'); await page.touch('tap'); await clock.pass(1500); await page.shows(/Not saved/);
 });
 test('the same app on two pages: what one kept is not undone by the other', async () => {
   const code = `app({ start(g) { this.n = g.load('n', 0); this.draw(g); }, draw(g) { g.show({ body: 'n is ' + this.n }); }, tap(g) { this.n++; g.save('n', this.n); this.draw(g); } });`;
@@ -1184,12 +1259,12 @@ test('the same app on two pages: what one kept is not undone by the other', asyn
   await tap(); await until(async () => /n is 2/.test(await text()));
   await page.touch('tap'); await page.shows(/n is 2/); runner.end(); assert.deepEqual(store.kept(id), { n: 2 });
 });
-test('a page that is behind stands still: it starts nothing again by itself and saves nothing', async () => {
+test('a page that is behind stands still: it starts nothing again by itself and saves nothing', async (t) => {
   const code = `app({ start(g) { this.n = g.load('n', 0); g.save('at', Math.random()); g.show('n ' + this.n); }, tick(g) { g.save('seen', Math.random()); }, tap(g) { this.n++; g.save('n', this.n); g.show('n ' + this.n); } });`;
-  const { page, runner, ctx, id, store } = await opened(code), other = (await runner.open(id, { lang: 'en', ctx })).view.id;
+  const clock = inHand(t), { page, runner, ctx, id, store } = await opened(code, { clock }), other = (await runner.open(id, { lang: 'en', ctx })).view.id;
   let read = 0; const real = store.code; store.code = (x) => { read += 1; return real(x); };
   await page.touch('tap'); await page.shows(/n 1/);
-  for (let i = 0; i < 25; i += 1) { await sleep(100); await page.look(); await runner.look(other, -1, ctx); }
+  for (let i = 0; i < 10; i += 1) { await clock.pass(500); await page.look(); await runner.look(other, -1, ctx); }
   assert.equal(read, 0, 'no box was started again'); runner.end(); assert.equal(store.kept(id).n, 1);
 });
 test('what an app kept in a file that is damaged counts as kept', () => {
@@ -1234,7 +1309,7 @@ test('the list the computer sends says which apps the person made and which were
   assert.equal(ran.stdout.trim().split('\n').at(-1), '[["Probe"],0,["Probe","My Habits","Score"],0]', ran.stderr);
 });
 test('the list on the glasses: the eight picture apps stand in their groups', async () => {
-  const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
+  const p = phone();                                                // the page alone: no app is opened
   const own = ['far-windows', 'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf'].map((id) => ({ id, name: id, about: 'x' }));
   const apps = [...own, ...['fair-split', 'coffee-round'].map((id) => ({ id, name: id, about: 'x', fun: true }))];
   p.tools.take({ kind: 'app', do: 'list', lang: 'en', apps });
@@ -1244,17 +1319,15 @@ test('the list on the glasses: the eight picture apps stand in their groups', as
 });
 
 test('a question about a change does not wait for ever: a late tap changes nothing, and says so', async (t) => {
-  // the two minutes, made short
-  const real = globalThis.setTimeout;
-  globalThis.setTimeout = (f, ms, ...more) => real(f, ms === 120000 ? 400 : ms, ...more);
-  t.after(() => { globalThis.setTimeout = real; });
+  const clock = inHand(t);
   const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['add_todo'], why: 'to add' }];
   const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { await g.use('example', 'add_todo', { text: 'Tea' }); g.show('added'); } catch (e) { g.show('no: ' + e.code); } } });`;
-  const { page } = await opened(code, { connectors, uses });
+  const { page } = await opened(code, { connectors, uses, clock });
   await page.touch('tap'); await page.shows(/wants to look|add this|Tap: allow/); await page.touch('tap');
   await page.shows(/Tap: do it/);
   const asked = page.view.n;
-  await sleep(600);
+  for (let i = 0; i < 11; i++) { await clock.pass(10000); await page.look(); assert.match(page.text(), /Tap: do it/); }                     // the page is there all the time
+  await clock.pass(10000);
   await page.shows(/waited too long, so nothing was changed/);
   await page.touch('tap', 5000, asked);                                   // the late tap, meant for the question
   assert.match(page.text(), /nothing was changed/);
