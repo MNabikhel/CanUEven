@@ -1268,7 +1268,7 @@ function saidBefore(name, cause) {
   causesSaid.set(name, said.add(cause));
   return before;
 }
-const forIt = (server, code, lang) => console.log(`  ${say('For IT or a helper: server {0}, code {1}, Node.js {2}', lang).replace('{0}', server).replace('{1}', code).replace('{2}', process.versions.node)}`);
+const forIt = (server, code, lang) => console.log(`  ${say('For IT or a helper: server {0}, code {1}, Node.js {2}. Needed: huggingface.co and *.hf.co', lang).replace('{0}', server).replace('{1}', code).replace('{2}', process.versions.node)}`);
 /** Nothing arrived for a minute, and it can take four more until that counts as failed. */
 function sayQuiet(name, { server, looking }) {
   if (saidBefore(name, `quiet ${looking || server}`)) return;

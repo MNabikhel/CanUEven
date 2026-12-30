@@ -16,7 +16,7 @@ export const ZH = {
   'Speech-to-text: NOT READY. {0}': '语音识别：还不能用。{0}',
   'Nothing has arrived from {0} for a minute. CanUEven waits a few minutes more, and says here what comes of it.': '一分钟没有收到 {0} 发来的任何内容。CanUEven 会再等几分钟，结果会写在这里。',
   'CanUEven is looking among the certificates this computer trusts. On a company computer that can take some minutes.': 'CanUEven 正在这台电脑信任的证书里查找。在公司电脑上可能需要几分钟。',
-  'For IT or a helper: server {0}, code {1}, Node.js {2}': '给 IT 或帮忙的人看：服务器 {0}，代码 {1}，Node.js {2}',
+  'For IT or a helper: server {0}, code {1}, Node.js {2}. Needed: huggingface.co and *.hf.co': '给 IT 或帮忙的人看：服务器 {0}，代码 {1}，Node.js {2}。需要允许：huggingface.co 和 *.hf.co',
   'The speech model is here. CanUEven is ready.': '语音模型下载好了，CanUEven 可以用了。',
   'Leave this window open: closing it stops CanUEven.': '请不要关闭这个窗口，关闭后 CanUEven 就会停止。',
   'Next time: open the folder {0} and double-click {1}.': '下次启动：打开文件夹 {0}，双击 {1}。',

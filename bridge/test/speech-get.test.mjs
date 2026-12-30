@@ -215,7 +215,7 @@ test('the start window says why it did not arrive, once for each cause, and when
   await b.until(/For IT or a helper/);
   const why = 'huggingface.co answered, but it hands the file on to us.aws.cdn.hf.co, and that server could not be reached. The internet works here, so a company network or a security program probably blocks that server: ask IT to allow *.hf.co as well.';
   assert.ok(b.log.includes(why), b.log); assert.ok((await b.home()).error.includes(why));
-  assert.ok(b.log.includes(`For IT or a helper: server us.aws.cdn.hf.co, code ENOTFOUND, Node.js ${process.versions.node}\n`), b.log);
+  assert.ok(b.log.includes(`For IT or a helper: server us.aws.cdn.hf.co, code ENOTFOUND, Node.js ${process.versions.node}. Needed: huggingface.co and *.hf.co\n`), b.log);
   assert.doesNotMatch(b.log, /Signature|secret|fetch failed/);
   for (let i = 0; i < 3; i++) await b.speak();                            // each question tries again
   assert.equal(lines(b, 'NOT READY'), 1); assert.equal(lines(b, 'Downloading the speech model'), 1); assert.equal(lines(b, 'Fetching what is missing'), 0);
