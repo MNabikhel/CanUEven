@@ -111,8 +111,8 @@ for (const how of Object.keys(ENDS)) {
 
 test('a spoken yes is not for words that were not shown yet: a long card is paged first', { timeout: 120000 }, async () => {
   const p = await person();
-  await p.say('Make me an app that counts Zulu10 push-ups and sit-ups and squats and lunges and planks and jumping jacks, with a streak of days in a row, a weekly total, a best day, a goal for every one of them that I can change by saying so, a cheer when a goal is reached, and a picture of the week Zulu11.');
-  assert.doesNotMatch(p.g.screen(), /Zulu11/, 'the card does not show the end yet');
+  await p.say(`Make me an app that counts Zulu10 push-ups and shows ${'a longer line and '.repeat(8)}the week Zulu11.`);
+  assert.match(p.g.screen(), /Send to OpenAI/, 'a card is up'); assert.doesNotMatch(p.g.screen(), /Zulu11/, 'the card does not show the end yet');
   await p.say('yes');
   assert.equal(p.g.builds('cloud'), 0, 'nothing left after a yes to half the words');
   await p.done();

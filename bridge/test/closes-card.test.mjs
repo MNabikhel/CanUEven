@@ -11,7 +11,8 @@ let g;
 before(async () => { g = await together(); });
 after(async () => { await g?.close(); });
 /** For sentences that name December 24 or an hour: a CanUEven whose clock says Tuesday, December 22, at noon, whenever this runs. One
- *  bridge for all of them: each check gets a wearer who knows nothing of the one before. */
+ *  bridge for all of them: each check gets a new wearer. Reminders that were kept stay,
+ *  so the check that expects none comes first. */
 const NOON = new Date(2026, 11, 22, 12).getTime() - Date.now(), then = () => Date.now() + NOON;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-closes-')); let december = null;
 after(async () => { await december?.close(); fs.rmSync(dir, { recursive: true, force: true }); });

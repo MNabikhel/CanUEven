@@ -64,12 +64,13 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
     const drawn = []; let clock = 1e6;
     const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`), /^(?:stage|app-look|brief-more)\b/.test(route)), post: (name, body) => (g.loses === name ? losing(() => call(`do/${name}`, body ?? {})) : late(() => call(`do/${name}`, body ?? {}))), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
     const asked = [];
-    // slow: { up, down } milliseconds, as a poor connection between the glasses and the computer
+    // slow: { up, down } milliseconds, as a poor connection between the glasses and the computer; down may be a function that says
+      // when an answer has come
     const nap = (ms) => new Promise((r) => setTimeout(r, ms));
     // busy: every answer takes so many milliseconds longer, as on a computer that has much else to do
     let waiting = 0, kept = 0; const quiet = [], turn = () => new Promise((r) => { setImmediate(r); });
     const late = async (go, held = false) => {
-      if (slow) { await nap(slow.up); const got = await go(); await nap(slow.down); return got; }
+      if (slow) { await nap(slow.up); const got = await go(); await (typeof slow.down === 'function' ? slow.down() : nap(slow.down)); return got; }
       if (held) { kept++; try { if (busy) await nap(busy); return await go(); } finally { kept--; } }      // a question the computer may keep until there is news
       waiting++;
       try { if (busy) await nap(busy); return await go(); } finally { if (!--waiting) setImmediate(() => { if (!waiting) for (const go of quiet.splice(0)) go(); }); }
@@ -112,7 +113,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
       async shows(re, ms = 20000) { for (const end = Date.now() + ms; !re.test(g.screen()) && Date.now() < end;) await settle(1); return re.test(g.screen()); },
       /** The computer's program ends and starts again; the page on the glasses stays as it is. */
       async restart() { bridge.kill(); await stopped(bridge).catch(() => {}); run(); await up(); },
-      /** Another wearer at the same computer, for a check that needs one that knows nothing yet: "forget everything", the apps that were
+      /** Another wearer at the same computer, for a check that needs one that has said and made nothing yet (reminders and notes that were kept stay): "forget everything", the apps that were
        *  made deleted, what the others have kept deleted, and glasses that have shown nothing. Quicker than another start. Not after a build
        *  that still runs, a restart or a changed setting: those need a computer of their own. */
       async anew() {

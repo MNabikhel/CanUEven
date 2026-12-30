@@ -8,7 +8,7 @@ import * as real from '../../glassapps/trial.mjs';
 import { checkAbout } from '../../glassapps/store.mjs';
 
 export const { trySaid } = real;
-const OPEN = /\bDate\b|\bIntl\b|\bMath\s*\.\s*random\b|toLocale|\bset(?:Timeout|Interval)\b|\.\s*(?:now|time|ask|use|choices|listen|has|remind|home)\s*\(|\[\s*['"`]/, SLOW = /took too long|half a second|does not come back|used up its memory/;
+const OPEN = /\bDate\b|\bIntl\b|\bMath\s*\.\s*random\b|toLocale|\bset(?:Timeout|Interval)\b|\.\s*(?:now|time|parts|ask|use|choices|listen|has|remind|home)\s*\(|\[\s*['"`]/, SLOW = /took too long|half a second|does not come back|used up its memory/;
 const dir = process.env.TRIALS_DIR, known = new Map();
 export async function tryApp(trial) {
   let about; try { about = checkAbout(trial.about ?? { name: 'App' }); } catch { /* the trial says so */ }      // all a trial reads of it: not when it was saved

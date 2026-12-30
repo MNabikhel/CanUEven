@@ -186,18 +186,20 @@ test('a sentence that names another app is never about the open one', async () =
 });
 
 test('over a slow connection the opener never comes back over the app that was made after it', async () => {
-  // Both connections at the same time. The app has come: then every answer that was still on its way has 3.5 s to come too,
-  // more than two of the slower journeys.
-  await Promise.all([[100, 100], [0, 1500]].map(async ([up, down]) => {
-    const g = await together({ slow: { up, down } });
+  // A connection that is slow both ways, and one on which every answer comes only when the app that was made is on the glasses:
+  // on a fast and on a slow computer alike, what was asked before the app came is answered after it.
+  let come; const there = new Promise((r) => { come = r; });
+  await Promise.all([{ up: 100, down: 100 }, { up: 0, down: () => there }].map(async (slow) => {
+    const g = await together({ slow }), name = slow.up ? '100/100' : 'all answers late';
     try {
       await g.say("Let's make an app together.");
       await g.say('Count my push-ups, goal twenty.');
-      assert.ok(await g.shows(/0 of 20 today/, 60000), `${up}/${down}: ${g.screen()}`);
+      assert.ok(await g.shows(/0 of 20 today/, 60000), `${name}: ${g.screen()}`);
+      if (!slow.up) come();
       const after = [];
-      for (const end = Date.now() + 3500; Date.now() < end;) { after.push(flat(g.screen())); await g.pass(1); }
+      for (let i = 0; i < 50; i++) { after.push(flat(g.screen())); await g.pass(1); }       // 50 seconds on the glasses, 1.5 s here: more than seven of the slower journeys
       after.push(flat(g.screen()));
-      assert.deepEqual(after.filter((s) => !/0 of 20 today/.test(s)), [], `${up}/${down}`);
+      assert.deepEqual(after.filter((s) => !/0 of 20 today/.test(s)), [], name);
     } finally { await g.close(); }
   }));
 });
