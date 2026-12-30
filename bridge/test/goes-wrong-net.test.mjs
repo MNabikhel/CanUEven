@@ -151,6 +151,8 @@ test('a page in place of an answer: a block page is thought of too, with who to 
 test('a certificate that is not in order, on a company network: ask IT, not only "sign in"', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'SELF_SIGNED_CERT_IN_CHAIN' }) }); });
   await says(makeProvider({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up' }).model(), IT, WHAT_NOW);
+  // no proxy is set here, and GitHub was reached: "check the internet" would send IT to look for the wrong thing
+  await assert.rejects(checkForUpdate({ current: '0.4.0' }), { message: 'GitHub could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.' });
 });
 
 test('an address of your own that gives a web page is not called a sign-in page', async (t) => {

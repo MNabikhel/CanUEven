@@ -145,7 +145,7 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
     const unused = await proxyInWay(url);                                             // set, and not one CanUEven can use
     throw Object.assign(new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
       : unused && !cert ? `${PROXY} To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.`
-      : cert && (await proxyFor(url)) ? 'GitHub could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.'
+      : cert ? 'GitHub could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.'
       : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it."), { again: !(unused || cert) });
   }
   // A hotel or company network's sign-in page. GitHub itself sends no web page here.
