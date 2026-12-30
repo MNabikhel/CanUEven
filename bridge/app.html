@@ -966,7 +966,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     const onEvent = (ev) => {
       if (ended) return;
       if (ev.heard) {
-        replacing = ''; cameUnder = ev.wiped ?? ''; withWork = ev.source === 'open';
+        replacing = ''; cameUnder = ev.wiped ?? wipedSeen ?? ''; withWork = ev.source === 'open';
         if (wipedSeen !== null && Number(cameUnder) > Number(wipedSeen)) heardWiped(cameUnder); else if (Number(cameUnder) < Number(wipedSeen) || (workLeft && withWork)) questionWiped();
         if (ended) return;
         if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
@@ -989,10 +989,10 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     r = await callAsk(route, init, onEvent);
     if (r.resend) r = await callAsk(whole.route, { ...whole.init, headers: init.headers }, onEvent);
   } catch (e) { problem = Object.assign(e, { asks }); }
+  await endLive();                         // the glasses can take a moment here: what is forgotten meanwhile still ends this question
   questionWiped = null;
-  if (ended) { card = null; lastAsked = { q: '', turn: '' }; await endLive(); return { wiped: true }; }
+  if (ended) { card = null; lastAsked = { q: '', turn: '' }; return { wiped: true }; }
   const wrote = card !== before && card?.fresh;
-  await endLive();
   if (problem) {
     // What has arrived is not thrown away: a stopped or broken-off answer can still be read, and
     // a change that did not work leaves the answer as it was.
@@ -1046,7 +1046,8 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     if (heard) { question = await heard(); typedIt = Boolean(question); init = { ...init, body: JSON.stringify({ text: question }) }; }
     const r = heard && !question ? { silent: true } : await ask(route, init, { question, again, whole });
     mayBeWrong = Boolean(card || lastAsked.turn);
-    if (r.wiped) { next = ''; cleared = true; setTimeout(upToDate, 0); return; }   // forgotten while it was being answered: the first screen
+    if (r.silent) cleared = false;                                           // that screen says something else, and nothing is offered any more
+    if (r.wiped || cleared) { next = ''; cleared = true; return; }          // forgotten while it was being answered: the first screen (working)
     if (known.pieces.some((p) => p.from === 'reminders')) askDay();         // one of them can have been taken back or moved by what was said
     if (spoken && !r.refused) report({ asked: r.heard || question ? 'answered' : 'silent' });
     if (closed || !(r.card || r.shown)) next = '';
@@ -1060,6 +1061,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
         card.tip = first.answered(pages[0], { lang: card.lang, byHold, picture: pictured, fits });
       }
       await showCard({ same: false });
+      if (cleared) { next = ''; return; }                                    // forgotten while the glasses drew it
       arrived(LATE_MS);
       say(r.shown || typedIt || again ? r.reply : `Q: ${r.heard}\n\n${r.reply}`);
     } else if (spoken && !r.heard && !r.refused && !typedIt) {
@@ -1212,6 +1214,7 @@ const working = (on) => {
   begunFor = on ? begunFor || shownAi : '';
   busy = on; busySince = performance.now(); thinkNow = null; asking = on ? new AbortController() : null;
   lensBusy(on); askState(); talkButton(listening); answerButtons();
+  if (!on && cleared) setTimeout(upToDate, 0);
   if (!on && next) { const does = next; next = ''; setTimeout(() => change(does)); }
   if (state === 'browser' || state === 'refused') $('talk-row').hidden = !on;   // no microphone here, but there is an answer to stop
 };

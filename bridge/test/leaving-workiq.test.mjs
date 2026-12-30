@@ -67,3 +67,26 @@ test('a question asked after Work IQ went off, before the page heard of it, gets
     page.doubleTap(); await page.wait(300); page.swipeUp(); await page.wait(300); if (!/rest there/.test(page.last())) throw new Error(`not brought back: ${page.last()}`);
   } });
 });
+
+// The end of an answer: the glasses take a moment for a screen, and in that moment the page is still busy with the question.
+// "written": the last screen of the answer is being drawn. "arrived": it has all arrived, and "Thinking..." is still being drawn.
+for (const [when, first] of [['while its last screen is being drawn', 'written'], ['when it has arrived behind "Thinking..."', 'arrived']]) for (const earlier of [false, true])
+  test(`Work IQ switched off ${when}${earlier ? ', with an older answer there' : ''}: the answer goes and is not offered again`, async () => {
+    assert.equal((await w.post('settings', { provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }, onPc)).status, 200);
+    const r = await runPage({ computer: `http://127.0.0.1:${w.port}/k/${KEY}/`, from: 'localhost', pieces: true, first, earlier, steps: `async (page) => {
+      const ready = () => /Local AI (?:with Work IQ )?ready/.test(page.last()), busy = () => document.getElementById('s').disabled;
+      const here = () => ['lens', 'say', 'lens-says'].some((id) => /Budget|Dana/.test(document.getElementById(id).textContent)) || /Budget|Dana/.test(JSON.stringify(page.screen()));
+      await page.until('ready', ready);
+      if (page.opts.earlier) { await askText('When is my next meeting?'); await page.until('the older answer', () => /half past three/.test(page.last())); }
+      await page.wait(1500);
+      let go; const held = new Promise((r) => { go = r; }); let holds = false;
+      page.draw = async (text) => { if (!holds && (page.opts.first === 'written' ? /half past three/ : /Thinking/).test(text)) holds = true; if (holds) await held; return true; };
+      askText('When is my next meeting, please?'); await page.until('the glasses are busy with a screen', () => holds); await page.wait(page.opts.first === 'written' ? 300 : 2500);
+      if (!busy()) throw new Error('not under way any more');
+      const off = await reach('settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'lmstudio', workIq: false }) }); if (!off.ok) throw new Error(await off.text());
+      await page.wait(1200); go(); await page.until('it has ended', () => !busy()); await page.until('the first screen', ready, 2000);
+      if (here()) throw new Error('still there: ' + JSON.stringify(page.screen()) + ' | read out: ' + document.getElementById('say').textContent);
+      if (/last answer/.test(page.screen().bottom)) throw new Error('offered: ' + page.screen().bottom);
+      page.swipeUp(); await page.wait(500); if (here()) throw new Error('a swipe up brought it back'); }` });
+    assert.doesNotMatch(drawn(r).join(), /Cannot read|undefined/);
+  });

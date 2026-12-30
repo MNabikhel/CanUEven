@@ -98,3 +98,13 @@ test('while the microphone is on, the recording goes on, and the older answer do
   await onPage(`await answered(); page.tap(); await page.until('listening', () => /^Listening/.test(page.last())); await forget(); await page.wait(1000);
     if (!/^Listening/.test(page.last())) throw new Error(page.last()); page.doubleTap(); await page.until('the first screen', ready); await nothing();`);
 });
+
+// The glasses take a moment for a screen. "is a farm": the last screen of the answer is being drawn. "Thinking": it has all arrived behind that screen.
+for (const [when, screen] of [['its last screen is being drawn', 'is a farm'], ['it has arrived behind "Thinking..."', 'Thinking']]) for (const before of ['await page.until("ready", ready); await page.until("it waits for news", () => page.sent("stage-wait"));', 'await answered();'])
+  test(`deleted while ${when}${/answered/.test(before) ? ', with an older answer there' : ''}: the answer goes and is not offered again`, async () => {
+    const r = await onPage(`${before} let go; const held = new Promise((r) => { go = r; }); let holds = false;
+      page.draw = async (text) => { if (!holds && /${screen}/.test(text)) holds = true; if (holds) await held; return true; };
+      askText('What is the Quastelhof, please?'); await page.until('the glasses are busy', () => holds); await page.wait(900); if (!document.getElementById('s').disabled) throw new Error('not under way any more');
+      await forget(); await page.wait(400); go(); await page.until('the first screen', ready, 2000); await nothing();`);
+    assert.doesNotMatch(drawn(r).join(), /Cannot read|undefined/);
+  });
