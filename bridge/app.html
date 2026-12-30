@@ -940,17 +940,17 @@ setInterval(() => { tools.tick(); toolButtons(); }, 1000);
 for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { if (!toolDoes(what) && what === 'tap') toggle(); };   // a tap the tool leaves to the page asks
 
 // ---- asking -------------------------------------------------------------------------
-let questionWiped = null;                  // while a question is under way: everything was forgotten on another screen
+let questionWiped = null;                  // while a question is under way: everything was forgotten on another screen, or (true) Work IQ went off
 /** Sends a question, or a change to an answer (again: 'more', 'shorter' ...), and shows what
  *  comes back as it comes. question: the words, when they are known already (typed). */
 async function ask(route, init, { question = '', again = '', whole = null } = {}) {
-  let before = card, cameUnder = null, ended = false;                     // cameUnder: the computer's mark when this question came in; not known until it says what it heard
+  let before = card, cameUnder = null, ended = false, withWork = false, workLeft = false;     // cameUnder: the computer's mark when this question came in; withWork: Work IQ was on then. Not known until it says what it heard
   cleared = false;
   // the answer from before goes. The question itself ends when it was asked before that too: the computer stops the model
-  questionWiped = () => {
+  questionWiped = (work = false) => {
     if (card === before) card = null;
-    before = null;
-    if (!again && !(cameUnder !== null && Number(cameUnder) < Number(wipedSeen))) return;
+    before = null; workLeft ||= work;
+    if (!again && !(workLeft && withWork) && !(cameUnder !== null && Number(cameUnder) < Number(wipedSeen))) return;
     ended = true; liveNew = null; asking?.abort();
   };
   const begin = (q, more) => { card = newCard(q, { lang: waitingLang(q, menuLang, health?.stt?.chinese), ...more }); };   // until the computer says
@@ -966,8 +966,8 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     const onEvent = (ev) => {
       if (ended) return;
       if (ev.heard) {
-        replacing = ''; cameUnder = ev.wiped ?? '';
-        if (wipedSeen !== null && Number(cameUnder) > Number(wipedSeen)) heardWiped(cameUnder); else if (Number(cameUnder) < Number(wipedSeen)) questionWiped();
+        replacing = ''; cameUnder = ev.wiped ?? ''; withWork = ev.source === 'open';
+        if (wipedSeen !== null && Number(cameUnder) > Number(wipedSeen)) heardWiped(cameUnder); else if (Number(cameUnder) < Number(wipedSeen) || (workLeft && withWork)) questionWiped();
         if (ended) return;
         if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
         if (ev.again && !again) { how = ev.again; card = before?.turn && before.turn === ev.turn ? beginAgain(how) : newCard(ev.heard); }   // "shorter", said out loud
@@ -1652,18 +1652,20 @@ let goesTo = '';                           // the sentences about where question
 let healthAsked = 0, healthSeen = 0;
 // The computer's mark of the last "forget everything", as this page last heard it. null: not heard from yet.
 let wipedSeen = null, cleared = false;     // cleared: the display still shows what was forgotten, or offers it. The first screen takes its place as soon as nothing is in the way
+/** What was asked and answered goes, also what a question under way would bring back. Then the first screen, after this check has drawn the rest. */
+function letGo(work) {
+  if (questionWiped) questionWiped(work); else { card = null; lastAsked = { q: '', turn: '' }; mayBeWrong = false; cleared = true; }
+  setTimeout(upToDate, 0);
+}
 function heardWiped(wiped = '') {
   const clear = wipedSeen !== null && wiped !== wipedSeen;       // also a mark that is gone: then nobody can tell
   wipedSeen = wiped;
   if (!clear) return;
-  if (questionWiped) questionWiped(); else { card = null; lastAsked = { q: '', turn: '' }; mayBeWrong = false; cleared = true; }
-  tools.forgetAll(); toolButtons(); known = NO_DAY; askDay();
-  setTimeout(upToDate, 0);                 // after this check has drawn the rest
+  letGo(false); tools.forgetAll(); toolButtons(); known = NO_DAY; askDay();
 }
 /** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
 function leaveWorkIq() {
-  card = null; lastAsked = { q: '', turn: '' }; tools.leaveWorkIq(); toolButtons();
-  if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
+  letGo(true); tools.leaveWorkIq(); toolButtons();
 }
 async function checkHealth() {
   const mine = ++healthAsked;
