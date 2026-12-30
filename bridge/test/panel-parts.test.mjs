@@ -209,7 +209,7 @@ test('a game for this computer: the keyboard is in the field, not lost with the 
 });
 
 /** The screen Apps and an app's own screen, on a page of stand-ins. */
-async function appsScreen(t, computer) {
+async function appsScreen(t, computer, sent = []) {
   const { makeOwnApps } = await import('../panel/builder.js'), { builderView, makeBuilder } = await import('../builder/model.mjs');
   const { page, $ } = screenOf({ 'app-one': ['app-part', 'app-end'], 'own-back': ['back-button'], wish: ['app-want', 'app-build-glasses'], 'app-here': ['app-build'] });
   const was = { document: globalThis.document, Option: globalThis.Option };
@@ -217,7 +217,7 @@ async function appsScreen(t, computer) {
   globalThis.Option = class { constructor(text, value) { Object.assign(this, { text, value }); } };
   t.after(() => Object.assign(globalThis, was));
   const get = async (name) => (name === 'own-apps' ? { apps: [], jobs: [], putAway: 0, ideas: [], connectors: [], has: [], builder: builderView({}, makeBuilder({}, { cloud: false })), ...computer() } : { samples: {} });
-  const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage: async () => true, tryIt() {}, typedEnter: () => false, post: async () => ({}), back() {} });
+  const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage: async () => true, tryIt() {}, typedEnter: () => false, post: async (name, body) => { sent.push([name, body]); return {}; }, back() {} });
   await own.refresh();
   return { own, page, $, act: (box, name) => $(box).querySelectorAll('button').find((b) => b.dataset.act === name) };
 }
@@ -227,6 +227,14 @@ test('Escape on "Put away" keeps the app and stays on its screen, with the keybo
   s.own.show('score'); s.act('app-end', 'delete').press(); const keep = s.act('app-end', 'keep');
   s.$('app-one').say('keydown', { key: 'Escape', target: keep });
   assert.equal(s.act('app-end', 'keep'), undefined); assert.equal(s.page.activeElement, s.act('app-end', 'delete')); assert.ok(s.page.activeElement);
+});
+
+test('an app that hides what it had saved says so whenever it is opened, with Undo beside it; any other app says nothing there', async (t) => {
+  const app = { id: 'water', name: 'Water', about: 'Counts', uses: [], allowed: [], kept: 40, canUndo: true }, sent = []; let more = { forgets: true };
+  const s = await appsScreen(t, () => ({ apps: [{ ...app, ...more }] }), sent); s.own.show('water');       // the change was finished while another screen was open
+  assert.match(s.$('app-part').textContent, /^What it had saved is not shown\. Undo brings it back\. *Undo/);
+  s.act('app-part', 'undo').press(); await settle(); assert.deepEqual(sent, [['own-apps-undo', { id: 'water', all: true }]]);
+  for (more of [{}, { forgets: true, canUndo: false }]) { await s.own.refresh(); assert.equal(s.$('app-part').textContent, '', JSON.stringify(more)); }
 });
 
 test('"Bring back the ones you put away" and "on this computer instead": the field has the keyboard after the line is gone', async (t) => {

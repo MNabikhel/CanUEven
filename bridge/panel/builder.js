@@ -357,11 +357,12 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     const was = from; stop(); if (await act('own-apps-delete', { id })) { open(was, true); find('app-end', was, 'change')?.focus(); }
   }
   function drawPart(a, j) {
-    if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included, a.forgets])) return;
+    if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included, a.forgets, a.canUndo])) return;
     details_.clear();
     const id = j ? j.id : a.id, later = [], kids = j ? [making(j, later)]
       : part === 'ask' ? [field(id, 'change', { label: t('What should be different?'), hint: t('Make the text larger'), go: t('Change it'), send: change, under: [make('span', { textContent: `${a.included ? t('You get your own version. The original stays.') : t('You can undo it.')}${builder?.cloud && builder.company && !draftStays && !a.stays ? t(' The wish is sent to {c}.', { c: builder.company }) : ''}` }), button(t('Cancel'), 'text', id, 'cancel', () => { part = draft = ''; draw(); find('app-end', id, 'change')?.focus(); })] })]
-        : part === 'done' ? [make('div', { className: 'job arrive' }, make('div', {}, make('h3', { textContent: t('Changed: {n}', { n: wish }) }), ...(a.forgets ? [make('p', { textContent: t(HIDDEN) })] : [])), button(t('Undo'), 'btn', id, 'undo', undo), button(t('Change it again'), 'btn', id, 'change-again', () => { part = 'ask'; draw(); find('app-part', id, 'change-text')?.focus(); }))] : [];
+        // hidden numbers are said for as long as they are hidden, also when the change was finished while another screen was open
+        : part === 'done' || (!part && a.forgets && a.canUndo && !a.broken) ? [make('div', { className: 'job arrive' }, make('div', {}, ...(part ? [make('h3', { textContent: t('Changed: {n}', { n: wish }) })] : []), ...(a.forgets ? [make('p', { textContent: t(HIDDEN) })] : [])), button(t('Undo'), 'btn', id, 'undo', part ? undo : undoLast), button(t('Change it again'), 'btn', id, 'change-again', () => { part = 'ask'; draw(); find('app-part', id, 'change-text')?.focus(); }))] : [];
     renew('app-part', kids, ['answer-text', 'undo', 'stronger', 'simpler', 'again', 'differently', 'local', 'look', 'drop']);
     for (const paint of later) paint();
   }
