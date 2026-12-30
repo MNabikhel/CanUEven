@@ -84,6 +84,15 @@ test('the same thing at two times: both reminders say what it is, and none is ca
   }
 });
 
+test('"tonight at 8 pm and 9 pm": the first reminder is not called not done when it is set', async () => {
+  const { notUsed } = await import('../assistant/nothing.mjs'), set = (...hours) => ({ reply: '', tool: { kind: 'timer', do: 'start', timers: hours.map((h) => ({ label: 'check the oven', clock: h * 60, seconds: 60 })) } });
+  for (const [say, ...hours] of [['remind me tonight at 8 pm and 9 pm to check the oven', 20, 21], ['remind me tonight at 8 pm and at 9 pm to check the oven', 20, 21], ['remind me today at 1 pm and 5 pm to check the oven', 13, 17], ['remind me today at 1 pm, 5 pm and 9 pm to check the oven', 13, 17, 21], ['remind me this evening at 8 pm and 9 pm to check the oven', 20, 21]]) {
+    assert.deepEqual(notUsed(say, set(...hours)), [], say);
+    // one that is not there is still named
+    assert.equal(notUsed(say, set(...hours.map((h) => h - 2 + (h - 2 === hours[0] ? 1 : 0)))).length > 0, true, say);
+  }
+});
+
 test('... and what has two times in it stays one reminder', async () => {
   const { timerRequest } = await import('../features/timers.mjs'), { notUsed } = await import('../assistant/nothing.mjs');
   for (const say of ['remind me the shop opens at nine and again at two', 'remind me that the bus goes at 2 pm and again at 4 pm', 'remind me to check if the shop opens at nine and again at two', 'remind me to call Sam again at 9 pm']) assert.notEqual(timerRequest(say)?.do, 'several', say);

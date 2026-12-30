@@ -37,7 +37,7 @@ const PLAIN = new Set(('set start add put stick throw chuck pop remind wake open
   + 'a an the my our me to for on of in it its them that this please now too well some more one new with at is be timer timers alarm list lists shopping grocery groceries packing check todo to-do do '
   + 'minute minutes min mins hour hours second seconds half quarter two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty sixty ninety').split(' '));
 const ZH_PLAIN = /[设設定加添把提醒计計时時器分钟鐘秒小个個一二两兩三四五六七八九十半零的到清单單里裡上我你请請帮幫给給打开開停止取消放记記下再也和在\d\s]/gu;
-const AT_ONLY = new RegExp(`^(?:remind me|set (?:me )?(?:a |two )?reminders?)(?: for)? (?:at |by )?${T}$`, 'i');
+const AT_ONLY = new RegExp(`^(?:remind me|set (?:me )?(?:a |two )?reminders?)(?: for)?(?: (?:today|tonight|this (?:morning|afternoon|evening)))? (?:at |by )?${T}$`, 'i');
 const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30 };
 
 // A clause with no order of its own belongs to the order beside it: the reason, the name, "tell me when it has been
