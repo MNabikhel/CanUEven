@@ -2616,7 +2616,10 @@ async function api(req, res, route, query) {
         const text = answered.refused ? NEEDS_ENCRYPTION : answered.reply;
         looked = Boolean(answered.usedWorkIq);
         if (tool?.kind === 'meant') { tool = { ...tool, answer: text }; reply = [text, reply].join('\n\n'); under = text; }      // the answer first, and what may be tapped under it (glasses/meant.js)
-        else if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
+        else if (tool?.kind === 'did') {                                  // two orders: their card stays until it is closed, so the answer stands on it
+          tool = { ...tool, lines: [...tool.lines, { from: '', text: await ctx.script(text), answer: true }] };
+          reply = [reply, text].join('\n\n'); under = tool.open ? text : '';      // what opens by itself takes the card's place: then once more after it
+        } else if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
         if (lastAsked?.turn === turn) lastAsked.ordered = true;          // "undo" right after is about the order (talk/)
       }
       tool = await titled(tool, ctx); also = await allTitled(also, ctx);

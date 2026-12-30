@@ -38,13 +38,20 @@ test('two orders and a question in one sentence: both orders are done, and the q
     ['set a ten minute timer, remind me in three hours to call Anna', ['timer 600', 'timer call Anna']], ['remind me in three hours to call Anna and set a ten minute timer', ['timer call Anna', 'timer 600']], ['set a pasta timer for ten minutes and a rice timer for twenty minutes', null]]) {
     for (const text of [`${orders} and ${PERU}`, `${orders}. What's the capital of Peru?`]) {
       const r = await said(text); if (want) assert.deepEqual(did(r), want, text); else assert.equal(r.also[0].tool.timers.length, 2, text);
-      assert.match(`${r.reply}${r.under ?? ''}`, /An ordinary answer/, text);
+      // read on the display, together with what was done and without closing anything
+      assert.match(r.screen, /Timer 10:00[^]*An ordinary answer/, text);
       const asked = JSON.parse(g.sent.at(-1).raw).messages.at(-1).content; assert.match(asked, /capital of Peru/i, text);
     }
   }
-  const zh = await said('定一个十分钟的计时器，三小时后提醒我吃药，还有秘鲁的首都是哪里'); assert.deepEqual(did(zh), ['timer 600', 'timer 吃药']); assert.match(zh.under, /An ordinary answer/);
+  const zh = await said('定一个十分钟的计时器，三小时后提醒我吃药，还有秘鲁的首都是哪里'); assert.deepEqual(did(zh), ['timer 600', 'timer 吃药']); assert.match(zh.screen, /吃药[^]*An ordinary answer/);
   // what cannot be done is said
-  assert.match((await said(`set a ten minute timer and cancel my meeting and ${PERU}`)).reply, /Not done: cancel my meeting/);
+  assert.match((await said(`set a ten minute timer and cancel my meeting and ${PERU}`)).screen, /Not done: cancel my meeting[^]*An ordinary answer/);
+  // taken back are the orders; the answer can still be read
+  await said(`set a ten minute timer and add milk to my shopping list and ${PERU}`); await g.pass(2); g.tools.up(); await g.pass(1);
+  assert.match(g.screen(), /^Taken back\.\nAn ordinary answer/); assert.deepEqual(names(), []);
+  // the computer's chat answers it too
+  g = await g.anew(); const ours = { Origin: g.base }; await g.call('chat/say', { text: `set a ten minute timer and add milk to my shopping list and ${PERU}`, language: 'en' }, ours);
+  const { lines } = await g.call('chat', undefined, ours); assert.match(lines.at(-1).text, /An ordinary answer/); assert.equal(lines.at(-1).tool.also.length, 2);
 });
 
 test('... and one order with a question, or a question that holds "and", goes where it went', async () => {

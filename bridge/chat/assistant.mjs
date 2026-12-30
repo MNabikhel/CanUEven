@@ -59,6 +59,7 @@ export function makeAssistant(hands) {
         parts.push({ from: '', text, ok: false });
         part.text = `${reply}\n${text}`;
       }
+      if (ask) { part.answered = await at.answer(ask); part.text = [part.text, part.answered].filter(Boolean).join('\n\n'); }
       // a timer, list lines or an app that the order also asked for are started by the card on the screen, so it
       // is shown. The questions stay here: a card that had them too would answer no to them when it is closed.
       const open = cannot ? null : tool.open ?? null;
