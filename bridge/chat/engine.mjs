@@ -42,6 +42,10 @@ export const FIXED = {
   there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
   noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
+  // LM Studio is there, and only one thing is missing: that is said, with Home's own button for it
+  noModel: say('There is no model yet, so I can only help with this app. Download one on Home.', '还没有模型，所以我只能帮你用这个应用。请在主页下载一个。'),
+  modelComes: say('The model is still being downloaded. Until then I can only help with this app. Home shows how far it is.', '模型还在下载。在那之前我只能帮你用这个应用。主页会显示进度。'),
+  serverOff: say("LM Studio's server is off, so I can only help with this app. Start it on Home.", 'LM Studio 的服务器没有开，所以我只能帮你用这个应用。请在主页启动它。'),
   needsAi: say('That needs an AI, and none is chosen yet.', '这需要 AI，但还没有选好。'),
   hello: say('Hello. Try: set a timer for ten minutes.', '你好。可以试试：十分钟计时。'),
   welcome: say("You're welcome.", '不客气。'),
@@ -232,7 +236,14 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
   const placeButton = (e, language) => ({ label: ((name) => (language === 'zh-Hant' ? traditional(name) : name))(NAMES[e.place]?.[language === 'en' ? 0 : 1] ?? e.does), do: { action: 'map.show', values: { id: e.place } } });
   // a question with no AI to answer it: first the button that chooses one
-  const chooseAi = (rest, language) => [{ ...placeButton(entryAt('home.choose'), language), label: pick(language, say('Choose an AI', '选择 AI')) }, ...(rest ?? []).slice(0, 2)];
+  const chooseAi = (rest, language, gap = { place: 'home.choose', label: say('Choose an AI', '选择 AI') }) => [...(gap.place ? [{ ...placeButton(entryAt(gap.place), language), label: pick(language, gap.label) }] : []), ...(rest ?? []).slice(0, 2)];
+  // with LM Studio there, Home has no choice of an AI but the one button that is missing: null for everything else
+  const GAPS = {
+    'no-model': { words: FIXED.noModel, place: 'home.get-model', label: say('Download a model', '下载模型') },
+    coming: { words: FIXED.modelComes },            // nothing to press while it comes
+    off: { words: FIXED.serverOff, place: 'home.start-lm', label: say("Start LM Studio's server", '启动 LM Studio 的服务器') },
+  };
+  const gapOf = (state) => (state.ai === 'none' && !state.company && GAPS[state.modelComing ? 'coming' : state.lm]) || null;
   const needAi = (text, language) => newLine({ said: text, text: pick(language, FIXED.needsAi), choose: chooseAi([], language), offer: true, needsAi: true });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {
@@ -434,7 +445,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const line = free ? null : helpLine(text, id, state, language);
       if (line) {
         const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && !state.noCredit && asks(text);
-        return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
+        return keep(newLine(no ? { ...said, text: `${pick(language, gapOf(state)?.words ?? FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language, gapOf(state) ?? undefined), offer: true } : said));
       }
     }
 
@@ -445,12 +456,15 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
       if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(mine || why ? line : unsure(line, sure.id, text, state, language))); }
+      // nothing of this program: what is missing, in one line, and no guesses beside it
+      const gap = gapOf(state);
+      if (gap && !ours(text) && !to?.place) return keep(newLine({ said: text, text: [script(language, nothingDone(text)), pick(language, gap.words)].filter(Boolean).join('\n\n'), ...(gap.place ? { choose: chooseAi([], language, gap), offer: true } : {}) }));
       // the controls whose everyday words are nearest, each a button that opens it
       const close = why ? [] : [...new Set([entryAt(to?.place), ...nearest(text)].filter(Boolean))].slice(0, 3);
       if (close.length) {
         const help1 = setupNear(text);
         const choose = [...close.map((e) => placeButton(e, language)), ...(help1 && words(help1, state, language) ? [helpButton(help1, language)] : [])];
-        const not = script(language, nothingDone(text)), asked = `${pick(language, FIXED.noAi)}\n${pick(language, FIXED.oneOfThese)}`;
+        const not = script(language, nothingDone(text)), asked = `${pick(language, gap?.words ?? FIXED.noAi)}\n${pick(language, FIXED.oneOfThese)}`;
         return keep(newLine({ said: text, text: not ? `${not}\n\n${asked}` : asked, choose, offer: true }));
       }
       // never a bare "set one up first": the nearest help there is, and two more to press

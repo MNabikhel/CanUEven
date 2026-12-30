@@ -734,6 +734,23 @@ test('no rule and no AI: the nearest controls are buttons, and a press only open
   assert.deepEqual([shown.show, s.did.saved], [{ place: 'answers.think' }, []]);
 });
 
+test('LM Studio is there but its server is off, or it has no model: that is said, with the button Home has then', async () => {
+  const lm = { off: { server: false }, none: { server: true, code: 'no model' }, coming: { server: true, code: 'no model', download: { state: 'downloading' } }, stopped: { server: true, code: 'no model', download: { state: 'failed' } }, missing: { missing: true } };
+  const say = async (view, text, language = 'en') => { const s = standIn({ ready: false, realHelp: true }); s.hands.lm.view = async () => ({ inUse: true, ...lm[view] }); return s.engine.say({ text, language }, {}); };
+  for (const text of ['why is the sky blue?', 'what is the capital of France', 'write me a short poem', '天空为什么是蓝色的？', '天空為什麼是藍色的？']) {
+    const language = /[a-z]/.test(text) ? 'en' : /為/.test(text) ? 'zh-Hant' : 'zh';
+    for (const [view, words, place] of [['off', /server is off|服务器没有开|伺服器沒有開/, 'home.start-lm'], ['none', /no model yet|还没有模型|還沒有模型/, 'home.get-model'], ['stopped', /no model yet|还没有模型|還沒有模型/, 'home.get-model'], ['coming', /still being downloaded|还在下载|還在下載/]]) {
+      const line = await say(view, text, language);
+      assert.match(line.text, words, `${view}: ${text}`); assert.doesNotMatch(line.text, /No AI is chosen|没有选 AI|Four steps|Is it one of|\n/, `${view}: ${text}`);
+      assert.deepEqual((line.choose ?? []).map((c) => c.do.values.id), place ? [place] : [], `${view}: ${text}`);
+    }
+  }
+  // nothing there at all: the choice of an AI, as ever. And what is about this program is still answered
+  assert.equal((await say('missing', 'why is the sky blue?')).choose[0].do.values.id, 'home.choose');
+  assert.match((await say('none', 'how do i get a model')).text, /4 to 8 GB/);
+  assert.match((await say('off', 'is it free?')).text, /cost nothing/);
+});
+
 test('an AI on this computer is asked to pick nothing: one call, and its answer', async () => {
   const s = standIn({ reply: '{"place":"answers.think"}' });
   const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
