@@ -84,7 +84,10 @@ export function again(said, now) {
 }
 
 /** A remark that wants nothing: after an answer it is about the answer, and not about what runs on behind it. */
-export const REMARK = /^(?:(?:oh|ok|okay|no|nah|yeah)[,\s]+)*(?:never ?mind|forget (?:it|that)|cancel that|scratch that|no thanks?(?: you)?|i'?m good|(?:that'?s )?enough|that'?s all|算了|不用了|不要了|没事了|够了)[吧啦了]?[.!。！\s]*$/iu;
+const THANKS = '(?:(?:many )?thanks(?: a lot| so much)?|thank you(?: (?:so|very) much)?|cheers)';
+export const REMARK = new RegExp(`^(?:(?:oh|ok|okay|no|nah|yeah|${THANKS})[,.!\\s]+)*(?:never ?mind|forget (?:it|that)|cancel that|scratch that|no thanks?(?: you)?|i['’]?m good|(?:that['’]?s )?enough|that['’]?s (?:all|it)|算了|不用了|不要了|没事了|够了)(?:[,.!\\s]+${THANKS})?[吧啦了]?[.!。！\\s]*$`, 'iu');
+/** The same, but only what somebody says who has got what was asked for: right after a timer was set it runs on. */
+export const ALL_SAID = new RegExp(`^(?:(?:oh|ok|okay|no|nah|yeah|great|perfect|${THANKS})[,.!\\s]+)*(?:never ?mind|that(?:'?s| is) (?:all|it))(?:[,.!\\s]+(?:for now|${THANKS}))*[.!\\s]*$`, 'i');
 // ---- nothing is wanted ---------------------------------------------------------------------------
 const THING = `(?:${IT}|(?:(?:the|this|my|that) )?(?:display|screen|lens|lenses|view|window|glasses|glass))`;
 const PRESS = '(?:tap|touch|press|hit|push|click|bump|brush|activate|trigger|open|start|knock|pressing|touching|tapping)(?:ed|d|ped)?';

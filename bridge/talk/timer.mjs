@@ -4,7 +4,7 @@ import { ALL_TIMERS } from '../features/basics.mjs';
 // plain words; what is about a timer that runs goes to the page, for "that" is settled there (it: true).
 import { namesClock, timerRequest } from '../features/timers.mjs';
 import { loosen } from './words.mjs';
-import { REMARK } from './answers.mjs';
+import { ALL_SAID, REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
 import { NUMBER, number, zhNumber, lengthOfTime } from '../features/said.mjs';
 
@@ -612,6 +612,8 @@ function read(heard, now) {
   }
   // "不用了，谢谢你" turns down an offer, not the timer that runs
   if (/^(?:(?:不用了|不要了)[，,\s]*(?:谢谢|謝謝|多谢|多謝)(?:你|您)?(?:啦|啊|了|哈)?|(?:谢谢|謝謝|多谢|多謝)(?:你|您)?(?:啊)?[，,\s]*(?:不用了|不要了))[。！!.\s]*$/u.test(told) && now.about?.last?.did !== 'rang' && (!now.about?.kind || now.about.kind === 'timer') && (now.about?.timers ?? now.timers ?? []).length) return { sure: true, leave: true, reply: '好的。' };
+  // "thanks, that's all" right after a timer or a reminder was set: it runs on
+  if (ALL_SAID.test(told.replace(/[’‘]/g, "'")) && (now.about?.last?.did === 'start' || now.last?.timers?.length) && now.about?.last?.did !== 'rang' && (!now.about?.kind || now.about.kind === 'timer') && (now.about?.timers ?? now.timers ?? []).some((t) => !(t.left <= 0))) return { sure: true, leave: true, reply: 'OK.' };
   // "no, keep them" right after a cancel is that cancel taken back
   if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
   // "make that two instead" may mean the second one: a bare number that would cut a timer to under a third is not done
