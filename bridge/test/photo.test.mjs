@@ -362,7 +362,7 @@ async function startBridge(name, more = {}, node = '') {
   b.ask = async (text) => (await b.call('POST', 'ask-text', { text })).json;
   b.send = async (lang = 'en') => (await b.call('POST', 'do/photo', { picture: PICTURE, lang })).json;
   // up to a minute: a busy computer takes its time. One that has ended will not come.
-  for (const end = Date.now() + 60000; Date.now() < end && child.exitCode === null && !b.log.includes('Privacy:');) await new Promise((r) => setTimeout(r, 100));
+  for (const end = Date.now() + 60000; Date.now() < end && (child.exitCode ?? child.signalCode) === null && !b.log.includes('Privacy:');) await new Promise((r) => setTimeout(r, 100));
   assert.match(b.log, /Privacy:/, b.log);
   return b;
 }

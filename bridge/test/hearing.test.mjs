@@ -391,7 +391,7 @@ async function bridge(env = {}, { model = true, whisper = false } = {}) {
     return { status: r.status, text, json };
   };
   // up to a minute: a busy computer takes its time. One that has ended will not come.
-  for (const end = Date.now() + 60000; Date.now() < end && child.exitCode === null; await sleep(50)) if (/Privacy:/.test(b.log)) return b;
+  for (const end = Date.now() + 60000; Date.now() < end && (child.exitCode ?? child.signalCode) === null; await sleep(50)) if (/Privacy:/.test(b.log)) return b;
   throw new Error(`the bridge did not start:\n${b.log}`);
 }
 after(() => { for (const c of started) c.kill(); files.close(); files.closeAllConnections(); lm.close(); lm.closeAllConnections(); fs.rmSync(tmp, { recursive: true, force: true }); });

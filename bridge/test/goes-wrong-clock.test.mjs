@@ -238,7 +238,7 @@ test('the computer clock set back a day, with the bridge running: the answer sti
   bridge.stderr.on('data', (d) => { said += d; });
   t.after(() => stopped(bridge));
   const at = (p) => `http://127.0.0.1:${port}/k/${KEY}/${p}`;
-  for (let i = 0; ; i++) { try { if ((await fetch(at('health'))).ok) break; } catch (e) { if (i > 300 || bridge.exitCode !== null) throw new Error(`the bridge did not start: ${e.cause?.code} ${said}`); } await sleep(200); }
+  for (let i = 0; ; i++) { try { if ((await fetch(at('health'))).ok) break; } catch (e) { if (i > 300 || (bridge.exitCode ?? bridge.signalCode) !== null) throw new Error(`the bridge did not start: ${e.cause?.code} ${said}`); } await sleep(200); }
   const ask = async (text, stream = '') => fetch(at(`ask-text${stream}`), { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ text }) });
   for await (const some of (await ask('tell me about otters', '?stream=1')).body.pipeThrough(new TextDecoderStream())) shown += some;
   const lines = shown.trim().split('\n').map((l) => JSON.parse(l));

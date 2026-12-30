@@ -76,7 +76,7 @@ async function startBridge(env, load = hook) {
   out.child.stderr.on('data', (d) => { out.log += d; });
   started.push(out.child);
   // up to a minute: a busy computer takes its time. One that has ended will not come.
-  for (const end = Date.now() + 60000; Date.now() < end && out.child.exitCode === null;) {
+  for (const end = Date.now() + 60000; Date.now() < end && (out.child.exitCode ?? out.child.signalCode) === null;) {
     try { if ((await request(port, 'GET', k('health'))).status === 200) return out; } catch { /* not up yet */ }
     await sleep(100);
   }

@@ -204,7 +204,7 @@ async function bridge(places, env = {}, more = []) {
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { b.log += d; });
   b.call = async (route, init) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, init)).json();
   b.home = async () => (await b.call('health')).stt;
-  b.until = async (words) => { for (const end = Date.now() + 60000; Date.now() < end; await wait(100)) { if (words.test(b.log)) return; if (child.exitCode !== null) break; } throw new Error(`waited in vain for ${words}:\n${b.log}`); };
+  b.until = async (words) => { for (const end = Date.now() + 60000; Date.now() < end; await wait(100)) { if (words.test(b.log)) return; if ((child.exitCode ?? child.signalCode) !== null) break; } throw new Error(`waited in vain for ${words}:\n${b.log}`); };
   b.speak = () => { const tone = Buffer.alloc(64000); for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2); return b.call('ask-audio', { method: 'POST', body: tone }); };
   return b;
 }
