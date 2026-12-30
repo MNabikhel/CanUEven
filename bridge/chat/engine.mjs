@@ -44,6 +44,7 @@ export const FIXED = {
   noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
   // LM Studio is there, and only one thing is missing: that is said, with Home's own button for it
   noModel: say('There is no model yet, so I can only help with this app. Download one on Home.', '还没有模型，所以我只能帮你用这个应用。请在主页下载一个。'),
+  noRoom: say('This computer has too little memory to run a model itself, so I can only help with this app. You can use ChatGPT or Claude with your own key: choose it in Settings.', '这台电脑的内存太小，自己运行不了模型，所以我只能帮你用这个应用。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。'),
   modelComes: say('The model is still being downloaded. Until then I can only help with this app. Home shows how far it is.', '模型还在下载。在那之前我只能帮你用这个应用。主页会显示进度。'),
   lmStarts: say('LM Studio is starting. Until then I can only help with this app.', 'LM Studio 正在启动。在那之前我只能帮你用这个应用。'),
   serverOff: say("LM Studio's server is off, so I can only help with this app. Start it on Home.", 'LM Studio 的服务器没有开，所以我只能帮你用这个应用。请在主页启动它。'),
@@ -225,7 +226,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const words = (id, state, language) => {
     // these two passages name Home's button: while Home has none, what is said there instead
     const gap = ['lm-server', 'lm-model'].includes(id) ? gapOf(state) : null;
-    return gap && !gap.place ? gap.words : help.words(help.book, id, state, language);
+    return gap && !gap.place?.startsWith('home.') ? gap.words : help.words(help.book, id, state, language);
   };
   const found = (text, state, n) => help.find(help.book, text, state, n) ?? [];
   /** A button under an answer that shows one passage of the help. */
@@ -245,11 +246,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // with LM Studio there, Home has no choice of an AI but the one button that is missing: null for everything else
   const GAPS = {
     'no-model': { words: FIXED.noModel, place: 'home.get-model', label: say('Download a model', '下载模型') },
+    'no-room': { words: FIXED.noRoom, place: 'answers.from', label: say('Open Settings', '打开设置') },      // none that fits: Home offers no download
     coming: { words: FIXED.modelComes },            // nothing to press while it comes
     starting: { words: FIXED.lmStarts },            // nor while its server starts: Home has no button for it then
     off: { words: FIXED.serverOff, place: 'home.start-lm', label: say("Start LM Studio's server", '启动 LM Studio 的服务器') },
   };
-  const gapOf = (state) => (state.ai === 'none' && !state.company && GAPS[state.modelComing ? 'coming' : state.lm === 'off' && state.lmStarting ? 'starting' : state.lm]) || null;
+  const gapOf = (state) => (state.ai === 'none' && !state.company && GAPS[state.modelComing ? 'coming' : state.lm === 'off' && state.lmStarting ? 'starting' : state.lm === 'no-model' && !state.modelOffer ? 'no-room' : state.lm]) || null;
   const needAi = (text, language) => newLine({ said: text, text: pick(language, FIXED.needsAi), choose: chooseAi([], language), offer: true, needsAi: true, noAi: true });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {

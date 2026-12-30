@@ -742,7 +742,7 @@ test('"how do I start": the other help it offers has short names, not the words 
 });
 
 test('LM Studio is there but its server is off, or it has no model: that is said, with the button Home has then', async () => {
-  const lm = { off: { server: false }, none: { server: true, code: 'no model' }, coming: { server: true, code: 'no model', download: { state: 'downloading' } }, stopped: { server: true, code: 'no model', download: { state: 'failed' } }, missing: { missing: true } };
+  const lm = { off: { server: false }, none: { server: true, code: 'no model', suggestion: { id: 'made-up' } }, coming: { server: true, code: 'no model', suggestion: { id: 'made-up' }, download: { state: 'downloading' } }, stopped: { server: true, code: 'no model', suggestion: { id: 'made-up' }, download: { state: 'failed' } }, missing: { missing: true } };
   const say = async (view, text, language = 'en') => { const s = standIn({ ready: false, realHelp: true }); s.hands.lm.view = async () => ({ inUse: true, ...lm[view] }); return s.engine.say({ text, language }, {}); };
   for (const text of ['why is the sky blue?', 'what is the capital of France', 'write me a short poem', '天空为什么是蓝色的？', '天空為什麼是藍色的？']) {
     const language = /[a-z]/.test(text) ? 'en' : /為/.test(text) ? 'zh-Hant' : 'zh';
@@ -768,6 +768,16 @@ test("while LM Studio's server is starting, or a model is on its way, the chat s
     assert.doesNotMatch(line.text, /server is off|Start it on Home|I can start it|Press the button|服务器没有开|伺服器沒有開/, `${view}: ${text}`);
     assert.equal(line.text.split(line.text.split('\n')[0]).length, 2, `said once, ${view}: ${text}`);
     assert.deepEqual((line.choose ?? []).filter((c) => /^home\.|^lm\./.test(c.do.values.id) || c.do.action !== 'help.show'), [], `${view}: ${text}`);
+  }
+});
+
+test('a computer with too little memory for any model: the chat says so and opens Settings, and never sends to a download Home does not offer', async () => {
+  for (const [text, language, words] of [['why is the sky blue?', 'en', /^This computer has too little memory/], ['天空为什么是蓝色的？', 'zh', /^这台电脑的内存太小/], ['天空為什麼是藍色的？', 'zh-Hant', /^這台電腦的記憶體太小/], ['how do i get a model', 'en', /^This computer has too little memory/], ['what is wrong', 'en', /^This computer has too little memory/]]) {
+    const s = standIn({ ready: false, realHelp: true }); s.hands.lm.view = async () => ({ inUse: true, server: true, code: 'no model', suggestion: null });
+    const line = await s.engine.say({ text, language }, {});
+    assert.match(line.text, words, text);
+    assert.doesNotMatch(line.text, /Download one|Press the button|4 to 8 GB|下载|下載/, text);
+    if (/blue|蓝|藍/.test(text)) assert.deepEqual(line.choose.map((c) => c.do.values.id), ['answers.from'], text);
   }
 });
 
