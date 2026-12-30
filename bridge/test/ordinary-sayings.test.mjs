@@ -108,3 +108,11 @@ test('"a list for the party with crisps, lemonade and balloons" is the party lis
     const { tool } = await said(say); assert.deepEqual([tool?.title, tool?.items?.join(', ')], [title, items], say);
   }
 });
+
+test('"cancel the one about the bins" stops that timer, and names what it did not find', async () => {
+  const two = ['set a bins timer for nine minutes', 'remind me in three hours to call Anna'];
+  for (const [say, left] of [['cancel the one about the bins', ['call Anna']], ['cancel the one for the bins', ['call Anna']], ['cancel the one to call Anna', ['bins']], ['cancel the bins', ['call Anna']], ['cancel the one about Tom', ['bins', 'call Anna']], ['cancel the one at nine', ['bins', 'call Anna']]]) {
+    const { reply } = await said(...two, say); assert.deepEqual(names(), left, say);
+    if (left.length === 2) assert.match(reply, /^No timer or reminder called/, say);
+  }
+});

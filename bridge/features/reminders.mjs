@@ -584,7 +584,7 @@ export const calledByName = {
     const zh = zhCalled(text, ctx);
     if (zh) return zh;
     if (ctx.about?.kind === 'list') return null;
-    const word = String(text ?? '').trim().match(/^(?:(?:no|oh|actually)[, ]+)?(?:please )?(?:cancel|forget)(?: about)? (?:the|my) ([\w' -]{2,30}?)(?: (?:timer|reminder))?(?: please)?[.!]*$/i)?.[1].toLowerCase();
+    const word = String(text ?? '').trim().match(/^(?:(?:no|oh|actually)[, ]+)?(?:please )?(?:cancel|forget)(?: about)? (?:the|my) (?:one (?:about|for|to) (?:(?:the|my) )?)?([\w' -]{2,30}?)(?: (?:timer|reminder))?(?: please)?[.!]*$/i)?.[1].toLowerCase();
     if (!word || /\b(?:meeting|appointment|order|subscription|booking|flight|list|note|notes|picture|photo|image|answer|conversation|chat|question|all|timers?|reminders?|last|other)\b/.test(word)) return null;
     // whole words only, one or many: "the tea" is not in "steak"
     const named = new RegExp(`(?<![a-z])${word.replace(/s$/, '')}(?:e?s)?(?![a-z])`);
