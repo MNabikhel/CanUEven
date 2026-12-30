@@ -124,7 +124,7 @@ function workshop(answers, { cloud = true, now = Date.now } = {}) {
   const next = async () => { await until(() => go); const f = go; go = null; f(); await new Promise((r) => { setTimeout(r, 5); }); };
   const writes = () => until(() => go);
   const begin = maker.begin; maker.begin = (request, how = {}) => begin(request, { tapped: true, ...how });      // these press for their builds
-  return Object.assign(w, { dir, store, maker, next, writes, settled: (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; }) });
+  return Object.assign(w, { dir, store, maker, next, writes, settled: (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; }).catch((e) => { const n = maker.news(id); throw new Error(`${e.message}: it is still ${n.state}, ${n.step}; asked ${w.asked} times; ${JSON.stringify(w.logs)}`); }) });
 }
 const HALF = `${HEAD}SKETCH:\n${LINE[0]}\n${LINE[1]}\n`, FAULTY = whole().replace('this.n++;', 'nothing.there;');
 
