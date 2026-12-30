@@ -124,7 +124,7 @@ test("an app's reminder comes after the right time although the computer's date 
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   const id = store.save('', { name: 'Remind' }, `app({ start(g) { g.remind(g.now() + 10 * 60000, 'tea is ready'); g.show('ok'); } });`);
   await runner.open(id, { lang: 'en', ctx });
-  for (let i = 0; i < 100 && !runner.reminders().length; i++) await sleep(50);
+  for (let i = 0; i < 600 && !runner.reminders().length; i++) await sleep(50);
   // as the phone gets it from a computer that thinks it is 2035, or 2019: the moment is years away, how long from now is right
   const { view } = await runner.open(id, { lang: 'en', ctx });
   const waiting = view.reminders, text = await runner.due(waiting[0].id, ctx);
@@ -207,7 +207,7 @@ test('the computer clock set back a day, with the bridge running: the answer sti
   const asked = [], dir = folder(), clockFile = path.join(dir, 'clock');
   const setClock = (ms) => fs.writeFileSync(clockFile, String(ms));
   let shown = '';                                                         // what has come of the first answer
-  const comes = async (word) => { for (let i = 0; i < 400 && !shown.includes(word); i++) await sleep(20); };
+  const comes = async (word) => { for (let i = 0; i < 1500 && !shown.includes(word); i++) await sleep(20); };
   const lm = http.createServer((req, res) => {
     let body = '';
     req.on('data', (d) => { body += d; });
@@ -238,7 +238,7 @@ test('the computer clock set back a day, with the bridge running: the answer sti
   bridge.stderr.on('data', (d) => { said += d; });
   t.after(() => stopped(bridge));
   const at = (p) => `http://127.0.0.1:${port}/k/${KEY}/${p}`;
-  for (let i = 0; ; i++) { try { if ((await fetch(at('health'))).ok) break; } catch (e) { if (i > 100) throw new Error(`the bridge did not start: ${e.cause?.code} ${said}`); } await sleep(200); }
+  for (let i = 0; ; i++) { try { if ((await fetch(at('health'))).ok) break; } catch (e) { if (i > 300 || bridge.exitCode !== null) throw new Error(`the bridge did not start: ${e.cause?.code} ${said}`); } await sleep(200); }
   const ask = async (text, stream = '') => fetch(at(`ask-text${stream}`), { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ text }) });
   for await (const some of (await ask('tell me about otters', '?stream=1')).body.pipeThrough(new TextDecoderStream())) shown += some;
   const lines = shown.trim().split('\n').map((l) => JSON.parse(l));

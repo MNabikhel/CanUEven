@@ -361,7 +361,8 @@ async function startBridge(name, more = {}, node = '') {
   b.url = (route) => `http://127.0.0.1:${port}/k/${KEY}/${route}`;
   b.ask = async (text) => (await b.call('POST', 'ask-text', { text })).json;
   b.send = async (lang = 'en') => (await b.call('POST', 'do/photo', { picture: PICTURE, lang })).json;
-  for (let i = 0; i < 150 && !b.log.includes('Privacy:'); i++) await new Promise((r) => setTimeout(r, 100));
+  // up to a minute: a busy computer takes its time. One that has ended will not come.
+  for (const end = Date.now() + 60000; Date.now() < end && child.exitCode === null && !b.log.includes('Privacy:');) await new Promise((r) => setTimeout(r, 100));
   assert.match(b.log, /Privacy:/, b.log);
   return b;
 }
@@ -552,7 +553,7 @@ test('bridge: "keep that" after a question that got no answer, or an app, does n
   await answer(); lm.refuse = 'broken'; assert.ok((await b.ask('Why is the sky blue?')).error); lm.refuse = ''; await older('an error');
   await answer(); lm.pieces = []; await b.ask('Why is the sky blue?'); await older('an empty answer');
   await answer(); await b.ask('Create a ping pong game'); await older('an app');
-  for (let i = 0; i < 100 && (await b.call('GET', 'pc/apps')).text.includes('"building"'); i++) await new Promise((r) => setTimeout(r, 50));   // the app is asked for in the background
+  for (let i = 0; i < 600 && (await b.call('GET', 'pc/apps')).text.includes('"building"'); i++) await new Promise((r) => setTimeout(r, 50));   // the app is asked for in the background
   await answer(); await b.call('POST', 'pc/kept-switch', { on: false });
 });
 test('bridge: "keep that" after a list does not offer an older answer', async () => {

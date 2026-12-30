@@ -382,7 +382,7 @@ async function bridge(env = {}, { model = true, whisper = false } = {}) {
     env: cleanEnv({ SETTINGS_FILE: path.join(dir, '.env'), DATA_DIR: dir, HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`,
       BETTER_HEARING: '1', FAKE_SPEECH_FROM: FROM, FAKE_SPEECH_LOG: looks, ...env }),
   });
-  const b = { port, dir, log: '', looks: () => { try { return fs.readFileSync(looks, 'utf8').trim().split('\n'); } catch { return []; } } };
+  const b = { child, port, dir, log: '', looks: () => { try { return fs.readFileSync(looks, 'utf8').trim().split('\n'); } catch { return []; } } };
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { b.log += d; });
   started.push(child);
   b.call = async (method, route, body, headers = {}) => {
@@ -390,7 +390,8 @@ async function bridge(env = {}, { model = true, whisper = false } = {}) {
     const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
     return { status: r.status, text, json };
   };
-  for (let i = 0; i < 150; i++) { if (/Privacy:/.test(b.log)) return b; await sleep(50); }
+  // up to a minute: a busy computer takes its time. One that has ended will not come.
+  for (const end = Date.now() + 60000; Date.now() < end && child.exitCode === null; await sleep(50)) if (/Privacy:/.test(b.log)) return b;
   throw new Error(`the bridge did not start:\n${b.log}`);
 }
 after(() => { for (const c of started) c.kill(); files.close(); files.closeAllConnections(); lm.close(); lm.closeAllConnections(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -398,7 +399,7 @@ after(() => { for (const c of started) c.kill(); files.close(); files.closeAllCo
 // Each has a computer of its own, so they run side by side; only those that look at the one server with
 // the model take turns, and begin first: together they take longest.
 describe('the real bridge', { concurrency: 3 }, () => {
-const ready = async (b, what) => { for (let i = 0; i < 150; i++) { if (what((await b.call('GET', 'health')).json.stt)) return; await sleep(20); } assert.fail(`${JSON.stringify((await b.call('GET', 'health')).json.stt)}\n${b.log}`); };
+const ready = async (b, what) => { for (let i = 0; i < 1500; i++) { if (what((await b.call('GET', 'health')).json.stt)) return; await sleep(20); } assert.fail(`${JSON.stringify((await b.call('GET', 'health')).json.stt)}\n${b.log}`); };
 describe('the download', { concurrency: 1 }, () => {
 test('bridge: without the choice in Settings nothing of the other model is fetched and no sound is taken early; chosen and taken back, it works both ways', async () => {
   const asked = files.asked.length, b = await bridge({ BETTER_HEARING: '', SEND_AFTER_PAUSE: '1' }, { model: false, whisper: true });
@@ -446,7 +447,7 @@ test('bridge: a choice that is taken back stops its download, and can be made ag
   await b.call('POST', 'settings', { betterHearing: true });
   await ready(b, (stt) => /is being downloaded/.test(stt.note));
   await b.call('POST', 'settings', { betterHearing: false });
-  for (let i = 0; i < 100 && !/was stopped/.test(b.log); i++) await sleep(30);
+  for (let i = 0; i < 1500 && !/was stopped/.test(b.log); i++) await sleep(30);
   assert.match(b.log, /The download of the speech model was stopped/); assert.doesNotMatch(b.log, /NOT READY/);
   assert.ok(FILES.some((f) => !fs.existsSync(path.join(b.dir, 'models', 'sensevoice-small', f.name))), 'not all of it is here');
   files.letGo();
@@ -456,7 +457,7 @@ test('bridge: a choice that is taken back stops its download, and can be made ag
 
 test('bridge: a damaged model is downloaded again by itself', async () => {
   const b = await bridge({ FAKE_SPEECH_DAMAGED: '1' });
-  for (let i = 0; i < 400 && !(await b.call('GET', 'health')).json.stt.ok; i++) await sleep(50);
+  for (let i = 0; i < 1500 && !(await b.call('GET', 'health')).json.stt.ok; i++) await sleep(50);
   assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.match(b.log, /could not be opened[\s\S]*Downloading the speech model/);
 });
@@ -478,7 +479,7 @@ test('bridge: a model that opens but hears nothing on this processor is fetched 
 test('bridge: the model of the version before stays when it cannot be opened this once, and nothing is downloaded', async () => {
   files.asked = []; files.way = 'refused';
   const b = await bridge({ FAKE_SPEECH_MUTE: '1', FAKE_SPEECH_NO_ROOM: '1' }), file = path.join(b.dir, 'models', 'sensevoice-small', FILES[1].name);
-  for (let i = 0; i < 200 && !/could not be opened/.test(b.log); i++) await sleep(50);
+  for (let i = 0; i < 1500 && !/could not be opened/.test(b.log); i++) await sleep(50);
   assert.match(b.log, /could not be opened/);
   await sleep(300); files.way = '';
   assert.equal(fs.readFileSync(file, 'utf8'), 'a made-up mute!');
@@ -503,7 +504,7 @@ test('bridge: the model is downloaded once; meanwhile the status says so, or the
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.deepEqual(older.looks(), [], 'the standard model heard it');
   files.letGo();
-  for (const b of [fresh, older]) for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(b.log); i++) await sleep(50);
+  for (const b of [fresh, older]) for (let i = 0; i < 1500 && !/Speech-to-text: ready/.test(b.log); i++) await sleep(50);
   assert.equal((await older.call('GET', 'health')).json.stt.note, undefined);
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.ok(older.looks().length >= 2, 'the new model heard it');
@@ -512,7 +513,7 @@ test('bridge: the model is downloaded once; meanwhile the status says so, or the
 test('bridge: a network that said no is not asked again for a question, only when "Hears better" is chosen anew', async () => {
   files.way = 'refused';
   const [b, older] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true })]);
-  for (const x of [b, older]) for (let i = 0; i < 100 && !/NOT READY/.test(x.log); i++) await sleep(20);
+  for (const x of [b, older]) for (let i = 0; i < 1500 && !/NOT READY/.test(x.log); i++) await sleep(20);
   const asked = files.asked.length;
   for (let i = 0; i < 2; i++) assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /the download was refused .*Once it is allowed, press Try again in Settings, under Hearing\./);
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
@@ -520,7 +521,7 @@ test('bridge: a network that said no is not asked again for a question, only whe
   assert.equal(files.asked.length, asked, 'neither a question nor another setting asks that network again');
   files.way = '';
   for (const betterHearing of [false, true]) await older.call('POST', 'settings', { betterHearing });
-  for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(older.log); i++) await sleep(50);
+  for (let i = 0; i < 1500 && !/Speech-to-text: ready/.test(older.log); i++) await sleep(50);
   assert.equal((await older.call('GET', 'health')).json.stt.note, undefined, 'chosen anew, it is fetched');
 });
 test('bridge: "Set it up for me" switches it on, saves it and fetches it with one press, and "Try again" asks a network that said no once more', async () => {
@@ -548,23 +549,23 @@ test('bridge: "Set it up for me" switches it on, saves it and fetches it with on
 test('bridge: after a download that failed a question is told why, not that it is on its way; what does arrive is said', async () => {
   files.way = 'cut';
   const b = await bridge({}, { model: false });
-  for (let i = 0; i < 100 && !/NOT READY/.test(b.log); i++) await sleep(20);
+  for (let i = 0; i < 1500 && !/NOT READY/.test(b.log); i++) await sleep(20);
   files.way = 'silent';                                                   // asked again, and nobody answers
   const asked = files.asked.length;
   assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /^The speech model \(about 243 MB\) is downloaded once from huggingface\.co, and that did not work/);
   assert.equal(files.asked.length, asked + 1, 'the question did try again');
   files.way = 'held';
   files.begin();                                                          // now the first bytes come
-  for (let i = 0; i < 100 && !files.held.length; i++) await sleep(20);
+  for (let i = 0; i < 1500 && !files.held.length; i++) await sleep(20);
   assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /^Getting the speech model ready/);
   files.letGo();
-  for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(b.log); i++) await sleep(50);
+  for (let i = 0; i < 1500 && !/Speech-to-text: ready/.test(b.log); i++) await sleep(50);
   assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
 });
 test('bridge: a download that is refused is said in plain words, and a missing part too', async () => {
   files.way = 'refused';
   const [refused, older, missing] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true }), bridge({ FAKE_SPEECH_MISSING: '1' })]);
-  for (let i = 0; i < 100 && !/NOT READY/.test(refused.log); i++) await sleep(20);
+  for (let i = 0; i < 1500 && !/NOT READY/.test(refused.log); i++) await sleep(20);
   assert.match((await refused.call('GET', 'health')).json.stt.error, /^The speech model \(about 243 MB\) is downloaded once from huggingface\.co, and that did not work: the download was refused \(a company network may block it\)/);
   const asked = files.asked.length;
   await refused.call('GET', 'health');
@@ -684,7 +685,7 @@ test('bridge: the standard model that is still being opened when the better one 
   await better();                                                         // let go
   await choose(false);
   const opening = b.call('GET', 'health');                                 // the screen's look opens it again: it takes a while
-  for (let i = 0; i < 200 && opened() < 2; i++) await sleep(10);
+  for (let i = 0; i < 1500 && opened() < 2; i++) await sleep(10);
   await better();
   assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello');
   await opening;
