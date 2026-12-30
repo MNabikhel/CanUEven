@@ -758,6 +758,19 @@ test('LM Studio is there but its server is off, or it has no model: that is said
   assert.match((await say('off', 'is it free?')).text, /cost nothing/);
 });
 
+test("while LM Studio's server is starting, or a model is on its way, the chat says that and names no button: Home has none then", async () => {
+  const lm = { starting: { server: false, starting: true }, coming: { server: true, code: 'no model', suggestion: { id: 'made-up' }, download: { state: 'downloading' } } };
+  const words = { starting: /^(?:LM Studio is starting\.|LM Studio 正在启动。|LM Studio 正在啟動。)/, coming: /^(?:The model is still being downloaded\.|模型还在下载。|模型還在下載。)/ };
+  for (const view of Object.keys(lm)) for (const [text, language] of [['why is the sky blue?', 'en'], ['天空为什么是蓝色的？', 'zh'], ['天空為什麼是藍色的？', 'zh-Hant'], ['what is wrong', 'en'], ['is it ready?', 'en'], ['哪里坏了', 'zh'], ['how do i start the server', 'en']]) {
+    const s = standIn({ ready: false, realHelp: true, rules: () => (text === 'is it ready?' ? { action: 'look.status', values: {} } : null) }); s.hands.lm.view = async () => ({ inUse: true, ...lm[view] });
+    const line = await s.engine.say({ text, language }, {});
+    assert.match(line.text, words[view], `${view}: ${text}`);
+    assert.doesNotMatch(line.text, /server is off|Start it on Home|I can start it|Press the button|服务器没有开|伺服器沒有開/, `${view}: ${text}`);
+    assert.equal(line.text.split(line.text.split('\n')[0]).length, 2, `said once, ${view}: ${text}`);
+    assert.deepEqual((line.choose ?? []).filter((c) => /^home\.|^lm\./.test(c.do.values.id) || c.do.action !== 'help.show'), [], `${view}: ${text}`);
+  }
+});
+
 test('an AI on this computer is asked to pick nothing: one call, and its answer', async () => {
   const s = standIn({ reply: '{"place":"answers.think"}' });
   const line = await s.engine.say({ text: 'it takes ages to reply' }, {});

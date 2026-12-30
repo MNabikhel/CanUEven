@@ -45,6 +45,7 @@ export const FIXED = {
   // LM Studio is there, and only one thing is missing: that is said, with Home's own button for it
   noModel: say('There is no model yet, so I can only help with this app. Download one on Home.', '还没有模型，所以我只能帮你用这个应用。请在主页下载一个。'),
   modelComes: say('The model is still being downloaded. Until then I can only help with this app. Home shows how far it is.', '模型还在下载。在那之前我只能帮你用这个应用。主页会显示进度。'),
+  lmStarts: say('LM Studio is starting. Until then I can only help with this app.', 'LM Studio 正在启动。在那之前我只能帮你用这个应用。'),
   serverOff: say("LM Studio's server is off, so I can only help with this app. Start it on Home.", 'LM Studio 的服务器没有开，所以我只能帮你用这个应用。请在主页启动它。'),
   needsAi: say('That needs an AI, and none is chosen yet.', '这需要 AI，但还没有选好。'),
   hello: say('Hello. Try: set a timer for ten minutes.', '你好。可以试试：十分钟计时。'),
@@ -221,7 +222,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   // ---- the written help -------------------------------------------------------------------
-  const words = (id, state, language) => help.words(help.book, id, state, language);
+  const words = (id, state, language) => {
+    // these two passages name Home's button: while Home has none, what is said there instead
+    const gap = ['lm-server', 'lm-model'].includes(id) ? gapOf(state) : null;
+    return gap && !gap.place ? gap.words : help.words(help.book, id, state, language);
+  };
   const found = (text, state, n) => help.find(help.book, text, state, n) ?? [];
   /** A button under an answer that shows one passage of the help. */
   function helpButton(id, language) {
@@ -241,9 +246,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const GAPS = {
     'no-model': { words: FIXED.noModel, place: 'home.get-model', label: say('Download a model', '下载模型') },
     coming: { words: FIXED.modelComes },            // nothing to press while it comes
+    starting: { words: FIXED.lmStarts },            // nor while its server starts: Home has no button for it then
     off: { words: FIXED.serverOff, place: 'home.start-lm', label: say("Start LM Studio's server", '启动 LM Studio 的服务器') },
   };
-  const gapOf = (state) => (state.ai === 'none' && !state.company && GAPS[state.modelComing ? 'coming' : state.lm]) || null;
+  const gapOf = (state) => (state.ai === 'none' && !state.company && GAPS[state.modelComing ? 'coming' : state.lm === 'off' && state.lmStarting ? 'starting' : state.lm]) || null;
   const needAi = (text, language) => newLine({ said: text, text: pick(language, FIXED.needsAi), choose: chooseAi([], language), offer: true, needsAi: true, noAi: true });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {
@@ -445,7 +451,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const line = free ? null : helpLine(text, id, state, language);
       if (line) {
         const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && !state.noCredit && asks(text);
-        return keep(newLine(no ? { ...said, text: `${pick(language, gapOf(state)?.words ?? FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language, gapOf(state) ?? undefined), offer: true, noAi: true } : said));
+        const first = pick(language, gapOf(state)?.words ?? FIXED.noAi);
+        return keep(newLine(no ? { ...said, text: said.text.startsWith(first) ? said.text : `${first}\n${said.text}`, choose: chooseAi(said.choose, language, gapOf(state) ?? undefined), offer: true, noAi: true } : said));
       }
     }
 
