@@ -48,6 +48,8 @@ export const ZH = {
   'The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.': '新版本已经装好，但正在运行的还是旧版本。请关闭 CanUEven（启动窗口也要关闭），然后重新启动。',
   '  App parts:   ': '  应用组件：',
   'not here yet, downloading them into this folder (one time, can take a few minutes)...': '还没有，正在下载到这个文件夹里（只需一次，可能要几分钟）……',
+  '{0} MB so far': '已下载 {0} MB',
+  '{0} MB so far, nothing has arrived for a minute, still trying': '已下载 {0} MB，已经一分钟没有收到新内容，仍在尝试',
   'another start is fetching them. Waiting for it...': '另一个启动窗口正在下载，请稍等……',
   'downloaded.': '已下载。',
   'already here, nothing to download': '已经有了，不用下载。',

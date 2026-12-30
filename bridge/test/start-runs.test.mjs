@@ -74,6 +74,7 @@ test('a first start, the next one, and an app that stops with a problem', { skip
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +not on this (PC|computer), fetching[^]*App parts: +not here yet[^]*App parts: +downloaded\./);
   assert.deepEqual(c.local(), ['deps-6', 'node'], 'no download is left over');
+  assert.match(ran(`${c.dir}.log`, 'curl')[0], / --connect-timeout 20 --speed-limit 1000 --speed-time 60 .*https:\/\/nodejs\.org\//, 'one that stands still ends');
   r = await copy().run({ NODE_OLD: '1' });
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +the one on this (PC is |computer does not fit \()too old/);
@@ -236,7 +237,7 @@ test('Linux without curl: wget does it', { skip: skip || (!linux && 'a matter of
   wget('exit 4');
   r = await only(c);
   assert.match(r.out, /nodejs\.org could not be reached/);
-  wget(`printf %s "node" > "$2"`);
+  wget(`while [ "$1" != -O ]; do shift; done; printf %s "node" > "$2"`);
   r = await only(c);
   assert.deepEqual([r.code, r.launched], [0, 1], r.out);
 });

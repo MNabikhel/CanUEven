@@ -27,11 +27,12 @@ node_ok() {
   node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=17)?0:1)' >/dev/null 2>&1
 }
 
-# Downloads $2 to the file $1. Without curl, wget does it, and its codes are turned into curl's.
+# Downloads $2 to the file $1. One that stands still for a minute ends (curl's code 28).
+# Without curl, wget does it, and its codes are turned into curl's.
 download() {
-  if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o "$1" "$2"; return; fi
+  if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$1" "$2"; return; fi
   command -v wget >/dev/null 2>&1 || return 127
-  wget -O "$1" "$2"
+  wget -T 60 -t 3 -O "$1" "$2"
   case $? in 0) return 0 ;; 3) return 23 ;; 4) return 7 ;; 5) return 60 ;; 8) return 22 ;; *) return 1 ;; esac
 }
 
