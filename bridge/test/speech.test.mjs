@@ -2,7 +2,7 @@
 // hearing.test.mjs): starts the real bridge with a stand-in
 // for the speech library (test/fixtures/fake-transformers.mjs) and checks what the bridge asks
 // of it. The real library runs in one check only, about a full disk; real Whisper models are not exercised here.
-import test, { after } from 'node:test';
+import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -87,7 +87,13 @@ let plain = null, english = null;
 const plainBridge = () => (plain ??= startBridge({}));
 const englishBridge = () => (english ??= startBridge({ STT_LANGUAGE: 'en', FAKE_ASR_LANG: 'zh' }));   // the stand-in would hear Chinese, if it were asked
 
-test('built-in speech: the model on disk is used without the internet, and the status says speech is ready', async () => {
+// two checks that ask the same bridge, and look at what came after, take turns
+let turn = Promise.resolve();
+const inTurn = (check) => () => (turn = turn.catch(() => {}).then(check));
+
+// The others have a bridge of their own, so they run side by side.
+describe('the built-in speech-to-text', { concurrency: 3 }, () => {
+test('built-in speech: the model on disk is used without the internet, and the status says speech is ready', inTurn(async () => {
   const b = await plainBridge();
   const h = (await request(b.port, 'GET', k('health'))).json;
   assert.equal(h.stt.mode, 'built-in');
@@ -97,7 +103,7 @@ test('built-in speech: the model on disk is used without the internet, and the s
   assert.equal(loads[0].allowRemoteModels, false, 'the first try never downloads');
   assert.equal(loads[0].name, 'Xenova/whisper-base');
   assert.equal(loads[0].cacheDir, path.join(tmp, 'models'));
-});
+}));
 
 async function until(what, ok, ms = 5000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await ok()) return;
@@ -106,14 +112,14 @@ async function until(what, ok, ms = 5000) {
 const downloads = (b) => b.calls().filter((c) => c.call === 'pipeline' && c.allowRemoteModels);
 
 test('built-in speech: while the speech model downloads, the status answers at once and the start window says so', async () => {
-  const b = await startBridge({ FAKE_ASR_FAIL: 'offline', FAKE_ASR_DOWNLOAD_MS: '1500' });
+  const b = await startBridge({ FAKE_ASR_FAIL: 'offline', FAKE_ASR_DOWNLOAD_MS: '4000' });
   await until('the start summary', () => b.log.includes('Speech-to-text: built-in'));
   assert.match(b.log, /CanUEven is running/);
   assert.match(b.log, /Speech-to-text: built-in \(Xenova\/whisper-base\): being downloaded, this window says when it is ready\./);
   assert.match(b.log, /Downloading the speech model Xenova\/whisper-base from huggingface\.co \(one time, about 77 MB\)/);
   const t0 = Date.now();
   const h = (await request(b.port, 'GET', k('health'))).json;
-  assert.ok(Date.now() - t0 < 1000, 'the status did not wait for the download');
+  assert.ok(Date.now() - t0 < 2500, 'the status did not wait for the download');
   assert.equal(h.stt.ok, false);
   assert.equal(h.stt.loading, true);
   assert.match(h.stt.error, /Getting the speech model ready \(a one-time download of about 77 MB\)\. Typed questions already work\./);
@@ -282,7 +288,9 @@ test('a model named in STT_MODEL without generation_config.json asks for it, and
 
 test('a model named in STT_MODEL is not held back by a download that never answers', async () => {
   const name = 'Xenova/whisper-small', m = withModel({ 'generation_config.json': null }, name), from = Date.now();
-  const b = await startBridge({ DATA_DIR: m.dir, STT_MODEL: name, FAKE_ASR_FAIL: 'files', FAKE_ASR_DOWNLOAD_MS: '60000' });
+  // the ten seconds it waits for the missing file are one second here
+  const sooner = 'const wait = setTimeout; globalThis.setTimeout = (f, ms, ...more) => wait(f, ms === 10000 ? 1000 : ms, ...more);';
+  const b = await startBridge({ DATA_DIR: m.dir, STT_MODEL: name, FAKE_ASR_FAIL: 'files', FAKE_ASR_DOWNLOAD_MS: '60000', NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(sooner)}` });
   assert.equal((await sttOf(b)).ok, true);
   assert.ok(Date.now() - from < 30000, 'speech is used without waiting for the download');
   await until('the start summary', () => b.log.includes('Speech-to-text: built-in'));
@@ -300,7 +308,7 @@ test('a speech model named in STT_MODEL is never deleted, and no message names i
   }
 });
 
-test('built-in speech: the language heard is passed on, so Chinese is not read as English', async () => {
+test('built-in speech: the language heard is passed on, so Chinese is not read as English', inTurn(async () => {
   for (const lang of ['zh', 'en']) {
     const b = await (lang === 'en' ? plainBridge() : startBridge({ FAKE_ASR_LANG: lang })), before = b.calls().length;
     const r = await request(b.port, 'POST', k('ask-audio'), { body: tone });
@@ -311,7 +319,7 @@ test('built-in speech: the language heard is passed on, so Chinese is not read a
     assert.equal(heard.samples, 32000);
     assert.equal(heard.options.language, lang);
   }
-});
+}));
 
 /** What a bridge asked the speech library after it got ready (at the start it hears a second of silence). */
 const asked = (b) => b.calls().filter((c) => c.call !== 'pipeline').slice(1);
@@ -347,13 +355,13 @@ test('built-in speech: the standard model does no work twice; a model of the per
   assert.equal(all, 3, 'all the stand-in has');
 });
 
-test('built-in speech: with one language set, the question is read once too', async () => {
+test('built-in speech: with one language set, the question is read once too', inTurn(async () => {
   const b = await englishBridge(), before = asked(b).length;
   await request(b.port, 'POST', k('ask-audio'), { body: tone });
   assert.deepEqual(asked(b).slice(before).map((c) => c.call), ['read', 'asr'], b.log);
-});
+}));
 
-test('built-in speech: more sound than Whisper takes at once, and a model that is not Whisper, go the library\'s own way', async () => {
+test('built-in speech: more sound than Whisper takes at once, and a model that is not Whisper, go the library\'s own way', inTurn(async () => {
   const long = Buffer.alloc(32000 * 30.5);
   tone.copy(long);
   const cases = [[{}, long, ['read', 'model', 'asr']], [{ STT_MODEL: 'someone/other-speech' }, tone, ['read', 'model', 'asr']]];
@@ -366,13 +374,14 @@ test('built-in speech: more sound than Whisper takes at once, and a model that i
     assert.equal(made.at(-1).samples, body.length / 2);
     assert.deepEqual(made.at(-1).options, { chunk_length_s: 30, language: 'en' });
   }
-});
+}));
 
-test('built-in speech: with one language set, it is used without asking the model', async () => {
+test('built-in speech: with one language set, it is used without asking the model', inTurn(async () => {
   const b = await englishBridge();
   const r = await request(b.port, 'POST', k('ask-audio'), { body: tone });
   assert.equal(r.json.heard, 'hello', b.log);
   const calls = b.calls();                                                 // all since the start: the model was never asked
   assert.equal(calls.filter((c) => c.call === 'model').length, 0);
   assert.equal(calls.filter((c) => c.call === 'asr').at(-1).options.language, 'en');
+}));
 });
