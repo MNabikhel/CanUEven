@@ -58,6 +58,7 @@
 ```
 cmd /c "cd /d %USERPROFILE% && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && tar -xf CanUEven.zip && CanUEven-main\windows-start.bat"
 ```
+下次启动时，打开用户文件夹里的 `CanUEven-main` 文件夹，双击 `windows-start.bat`。
 </details>
 <details open>
 <summary><b>Mac</b>（Apple 芯片，macOS 14 或更新）</summary>
@@ -71,6 +72,7 @@ cmd /c "cd /d %USERPROFILE% && curl -fL https://github.com/MNabikhel/CanUEven/ar
 ```
 cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/mac-start.command
 ```
+下次启动时，打开用户文件夹里的 `CanUEven-main` 文件夹，双击 `mac-start.command`。
 </details>
 <details>
 <summary><b>Linux</b>：点击展开</summary>
@@ -84,6 +86,7 @@ cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.z
 ```
 cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/linux-start.sh
 ```
+下次启动时，打开用户文件夹里的 `CanUEven-main` 文件夹，右键点 `linux-start.sh`，选“作为程序运行”。
 </details>
 
 第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。如果是工作单位的电脑：请到此为止，先问 IT 部门。

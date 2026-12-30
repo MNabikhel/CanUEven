@@ -57,6 +57,7 @@ Or with one line: open **Terminal** (or PowerShell) from the Start menu, paste i
 ```
 cmd /c "cd /d %USERPROFILE% && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && tar -xf CanUEven.zip && CanUEven-main\windows-start.bat"
 ```
+Next time, open the folder `CanUEven-main` in your user folder and double-click `windows-start.bat`.
 </details>
 <details open>
 <summary><b>Mac</b> (Apple silicon, macOS 14 or newer)</summary>
@@ -70,6 +71,7 @@ Or with one line: open **Terminal**, paste it and press **Return**. It downloads
 ```
 cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/mac-start.command
 ```
+Next time, open the folder `CanUEven-main` in your user folder and double-click `mac-start.command`.
 </details>
 <details>
 <summary><b>Linux</b>: click to open</summary>
@@ -83,6 +85,7 @@ Or with one line: open **Terminal**, paste it and press **Return**. It downloads
 ```
 cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/linux-start.sh
 ```
+Next time, open the folder `CanUEven-main` in your user folder and right-click `linux-start.sh`, **Run as a Program**.
 </details>
 
 The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network. On a computer from work: stop here and ask IT first.

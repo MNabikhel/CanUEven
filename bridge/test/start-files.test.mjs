@@ -544,6 +544,10 @@ test('the one line of README for this computer: pasted as it stands it fetches, 
   const win = process.platform === 'win32', file = win ? 'windows-start.bat' : process.platform === 'darwin' ? 'mac-start.command' : 'linux-start.sh';
   const all = ['README.md', 'README.zh-CN.md'].map((name) => read(name).split(/\r?\n/).filter((l) => l.includes('CanUEven.zip') && l.includes(file)));
   assert.equal(all[0].length, 1, file); assert.deepEqual(all[1], all[0], 'the same in both languages');
+  // whoever started with that line has no idea where the folder is: said right under it
+  for (const [name, next] of [['README.md', /^Next time, open the folder `CanUEven-main` in your user folder and .*`(\S+)`/], ['README.zh-CN.md', /^下次启动时，打开用户文件夹里的 `CanUEven-main` 文件夹，.*`(\S+)`/]]) {
+    const under = read(name).split(/\r?\n/); for (const start of ['windows-start.bat', 'mac-start.command', 'linux-start.sh']) assert.equal(under[under.findIndex((l) => l.includes('CanUEven.zip') && l.includes(start)) + 2].match(next)?.[1], start, name);
+  }
   const [address] = all[0][0].match(/https:\S+\.zip/), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-line-')), zip = path.join(dir, 'main.zip'), home = path.join(dir, 'Kim Lee');
   fs.mkdirSync(home);
   const line = all[0][0].replace(address, pathToFileURL(zip).href), env = { ...process.env, HOME: home, USERPROFILE: home };
