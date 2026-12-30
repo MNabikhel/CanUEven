@@ -1,6 +1,6 @@
 // The sealed way in use: the same answers as in plain for all that the phone's page asks, a phone that goes away in the
 // middle, two phones, Work IQ, and rubbish at the door (sealed.mjs, glasses/line.js).
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -13,7 +13,7 @@ import sodium from 'libsodium-wrappers';
 import { FEATURES } from '../features/index.mjs';
 import { HELLO, ASK, headOf } from '../glasses/seal.js';
 import { savedCode, makeSeal } from '../sealed.mjs';
-import { watched, sound, KEY } from './fixtures/watch.mjs';
+import { watched, watchEnv, sound, KEY } from './fixtures/watch.mjs';
 import { held } from './helpers.mjs';
 import { phone, fetchAs } from './fixtures/listener.mjs';
 
@@ -21,9 +21,14 @@ const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const codeOf = (w, key = KEY) => savedCode(path.join(w.dir, '.bridge-seal'), key);
 const JSONS = { 'Content-Type': 'application/json' };
 const until = async (what, yes) => { for (let i = 0; i < 100; i++) { if (await yes()) return; await new Promise((r) => { setTimeout(r, 100); }); } throw new Error(`never: ${what}`); };
+// one bridge for the checks that need nothing of their own; not shared() of watch.mjs, whose "start over" comes in the open: that is closed after the first sealed connection
+const ends = []; let one = null; after(async () => { for (const end of ends) await end(); });
+const ours = () => (one ??= watched({ after: (end) => ends.push(end) }));
 
 test('everything the page of the phone asks for is answered sealed as it is in plain', async (t) => {
-  const [one, two] = await Promise.all([watched(t), watched(t)]), plain = fetchAs(one.port), sealed = (await phone(two.port, codeOf(two))).ask;
+  // stage-wait answers after 25 s when nothing waits. Here that one wait is over after half a second: long after the head of an answer could have been sent
+  const soon = `data:text/javascript,${encodeURIComponent('const wait = setTimeout; globalThis.setTimeout = (f, ms, ...args) => wait(f, ms === 25000 ? 500 : ms, ...args);')}`;
+  const env = { NODE_OPTIONS: `${watchEnv('').NODE_OPTIONS} --import=${soon}` }, [one, two] = await Promise.all([watched(t, { env }), watched(t, { env })]), plain = fetchAs(one.port), sealed = (await phone(two.port, codeOf(two))).ask;
   const post = (body = '{}', headers = JSONS) => ({ method: 'POST', body, headers });
   const asks = [
     ['health'], ['nothing-here'], ['ask-text', post('{"text":"What is two plus two?"}')], ['ask-text?stream=live', post('{"text":"What is two plus two?"}')], ['ask-text', post('{"text":')], ['ask-text', post('text=x', { 'Content-Type': 'text/plain' })],
@@ -33,7 +38,7 @@ test('everything the page of the phone asks for is answered sealed as it is in p
   assert.ok(asks.length > 60, 'all of them');
   const shape = (o) => (Array.isArray(o) ? o.map(shape) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'open').map(([k, v]) => [k, shape(v)])) : typeof o === 'number' ? 0 : typeof o === 'string' ? o.replace(/[0-9a-f]{12,}|\d+/g, '0') : o);
   const read = async (r) => { const text = (await r.text()).replace(/"turn":"\w+"/g, '"turn":""'); let what = text; try { what = shape(JSON.parse(text)); } catch { what = text.replace(/\d+/g, '0').split('\n'); what = what.length > 2 ? [what[0], what.at(-2)] : what; } return { status: r.status, type: r.headers.get('content-type'), what }; };
-  for (const [route, init] of asks) {                                       // (stage-wait answers after half a minute when nothing waits)
+  for (const [route, init] of asks) {
     const [a, b] = await Promise.all([sealed(route, init).then(read), plain(`/k/${KEY}/${route}`, init).then(read)]);
     assert.deepEqual(a, b, route);
   }
@@ -60,7 +65,7 @@ test('a phone that goes away in the middle: the model stops, and CanUEven goes o
 });
 
 test('a phone that sends a request again by itself after the connection broke: it is done once, and the page hears that it had arrived', async (t) => {
-  const w = await watched(t), plain = fetchAs(w.port); let twice = false;
+  const w = await ours(), plain = fetchAs(w.port); let twice = false;
   const p = await phone(w.port, codeOf(w), { fetch: async (...a) => { if (twice) await plain(...a); return plain(...a); } });
   assert.equal((await p.ask('health')).status, 200);
   const asked = () => w.model.asked.filter((a) => JSON.stringify(a).includes('a hill')).length;
@@ -71,7 +76,7 @@ test('a phone that sends a request again by itself after the connection broke: i
 });
 
 test('a request that is cut off or full of rubbish does nothing, and tells nobody anything', async (t) => {
-  const w = await watched(t), p = await phone(w.port, codeOf(w)), plain = fetchAs(w.port);
+  const w = await ours(), p = await phone(w.port, codeOf(w)), plain = fetchAs(w.port);
   let sent; const tap = await phone(w.port, codeOf(w), { fetch: (at, init = {}) => { if (at === '/s') sent = Buffer.from(init.body); return plain(at, init); } });
   assert.equal((await tap.ask('health')).status, 200);
   const last = sent, n = w.model.asked.length, next = Buffer.from(last); next.writeUInt32BE(2, 18);
@@ -129,8 +134,9 @@ test('the file with the code is held at the start: it is waited for, and never r
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-seal-held-')), '.bridge-seal'), token = 'made-up-check-key-0123456789';
   try {
     makeSeal({ file, token, wasThere: false }).keep(); const before = fs.readFileSync(file, 'utf8'), code = savedCode(file, token);
-    const short = held(t, file, { times: 20, code: 'EBUSY' }); makeSeal({ file, token, wasThere: true }).keep(); short(); assert.equal(savedCode(file, token), code, 'two seconds');
-    const never = held(t, file); assert.throws(() => makeSeal({ file, token, wasThere: true }), /cannot be opened: .*\.bridge-seal.*start CanUEven again.*delete that file and also \.bridge-token/s); never();
+    let waited = 0; t.mock.method(Atomics, 'wait', (a, at, is, ms) => { waited += ms; return 'timed-out'; });      // a wait is counted, not sat out
+    const short = held(t, file, { times: 20, code: 'EBUSY' }); makeSeal({ file, token, wasThere: true }).keep(); short(); assert.equal(savedCode(file, token), code, 'two seconds'); assert.equal(waited, 2000);
+    waited = 0; const never = held(t, file); assert.throws(() => makeSeal({ file, token, wasThere: true }), /cannot be opened: .*\.bridge-seal.*start CanUEven again.*delete that file and also \.bridge-token/s); never(); assert.equal(waited, 5000);
     assert.equal(fs.readFileSync(file, 'utf8'), before);
   } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
 });
@@ -151,7 +157,7 @@ test('a file of libsodium that did not arrive is asked for again, and until then
   // sodium.js is a name that only the server knows: the first two times it is asked for, it does not come
   register(`data:text/javascript,${encodeURIComponent(`let asked = 0;
     export const resolve = (name, from, next) => { if (name !== './sodium.js') return next(name, from); if (asked++ < 2) throw new Error('lost on the way'); return { url: ${JSON.stringify(import.meta.resolve('libsodium-wrappers'))}, shortCircuit: true }; };`)}`);
-  const w = await watched(t), sent = [], had = { location: Object.getOwnPropertyDescriptor(globalThis, 'location'), fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch') };
+  const w = await ours(), sent = [], had = { location: Object.getOwnPropertyDescriptor(globalThis, 'location'), fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch') };
   t.after(() => { for (const [name, was] of Object.entries(had)) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name]; });
   const [, pathname, hash] = codeOf(w).match(/^([^#]*)(#.*)$/), way = fetchAs(w.port);
   Object.defineProperty(globalThis, 'location', { value: { pathname, hash }, configurable: true, writable: true });
