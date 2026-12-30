@@ -283,7 +283,7 @@ function drawStatus() {
   $('sign-in').hidden = came || !setup;
   $('new-here').hidden = setup?.met !== false || !pc?.targets?.length;
   if (settings) drawHearing();
-  news($('home-hearing').lastElementChild, now.hearing); $('home-hearing').hidden = !now.hearing;
+  news($('home-hearing').lastElementChild, now.hearing); $('home-hearing').hidden = $('hearing-line').hidden = !now.hearing;
   drawFacts(state, Boolean(now.hearing)); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
@@ -334,6 +334,7 @@ const tryFirst = makeTryFirst({ $, run: tryThis,
 /** Something was asked that only an AI can answer: the choice of one comes forward, and says why. */
 /** A sentence was done without an AI: that one is needed is not said any more, and the choice that came with it closes. */
 function worked() { tryFirst.worked(); if (needsAi) { needsAi = false; aiOpen = null; drawStatus(); chat?.screen(); } }
+$('hearing-why').onclick = () => { $('home-hearing').scrollIntoView({ block: 'center' }); $('home-hearing').firstElementChild.focus({ preventScroll: true }); };
 function askForAi() { needsAi = true; aiOpen = true; codeOpen = false; drawStatus(); chat?.screen(); setTimeout(() => { if (trying()) $('home-why').scrollIntoView({ block: 'center' }); }, 60); }
 // "Open Home", under the display of Try it: when it was an AI that was missing, Home opens at the choice
 $('try-home').querySelector('button')?.addEventListener('click', () => { if (health?.llm.none) setTimeout(askForAi); });

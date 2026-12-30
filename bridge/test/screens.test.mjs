@@ -910,8 +910,8 @@ test('the speech model did not arrive: Home says so in every state, once, and ta
   // nor under "What is running", which can stand on the same screen
   const facts = (said) => setup.homeFacts({ health: { ...down('unreachable'), stt: bad }, pc: pc(), said }).find(([what]) => what === 'Hearing');
   assert.deepEqual(facts(false), ['Hearing', error, false]); assert.deepEqual(facts(true), ['Hearing', 'Not ready. The reason is further down.', false], 'and where to look for it'); assert.ok(chinese(inZh('Not ready. The reason is further down.')));
-  const home = screen('home'), line = home.match(/id="home-hearing"[^>]* hidden><h3>([^<]+)<\/h3><p class="soft"><\/p>/)?.[1] ?? '';
-  assert.ok(chinese(inZh(line)), 'its words, in both languages');
+  const home = screen('home'), line = home.match(/id="home-hearing"[^>]* hidden><h3 tabindex="-1">([^<]+)<\/h3><p class="soft"><\/p>/)?.[1] ?? '';
+  assert.ok(chinese(inZh(line)), 'its words, in both languages'); assert.ok(chinese(inZh('The hearing is not ready. Why?')));
   for (const id of ['home-try', 'where-from', 'fix', 'connect']) assert.ok(home.indexOf(`id="${id}"`) < home.indexOf('id="home-hearing"'), `below ${id}`);
 });
 

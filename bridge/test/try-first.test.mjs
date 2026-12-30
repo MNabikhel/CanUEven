@@ -568,12 +568,16 @@ test('a second or a held Enter on OK or Close does not send the half-written sen
 
 test('the speech model did not arrive, and no AI is chosen yet: Home says so under the step one is at, also in Chinese, and it goes by itself', { skip: why }, async (t) => {
   const error = 'The speech model (about 77 MB) is downloaded once from huggingface.co, and that did not work: the download was refused (a company network may block it). On a company computer, ask IT whether huggingface.co is allowed. Once it is allowed, start CanUEven again. Typed questions on Try it still work.';
-  for (const [width, height, locale] of [[1280, 800, 'en-GB'], [390, 800, 'zh-CN']]) {
+  for (const [width, height, locale] of [[1280, 660, 'en-GB'], [390, 800, 'zh-CN']]) {
     const w = await watched(t, { env: { ...NONE.env, REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height, locale, at: '#settings' });
     let stt = { ok: false, error }; const line = page.locator('#home-hearing'), look = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.route('**/health*', async (r) => { const real = await r.fetch(), h = await real.json(); await r.fulfill({ response: real, json: { ...h, ok: false, stt: { ...h.stt, error: undefined, ...stt } } }); });
     await page.reload(); await page.locator('#menu [data-go="home"]').evaluate((b) => b.click()); await line.waitFor();
     assert.match(await line.textContent(), locale === 'zh-CN' ? /huggingface\.co[^]*公司/ : /^The hearing is not readyThe speech model .*ask IT whether huggingface\.co is allowed/);
+    // the reason is below what a laptop shows: a line at the top says it, and leads there, clear of the box at the foot
+    const why = page.locator('#hearing-why'), seen = (id) => page.locator(id).evaluate((e) => { const b = e.getBoundingClientRect(), at = document.elementFromPoint(b.left + 8, b.top + b.height / 2); return b.top >= 0 && b.bottom <= innerHeight && e.contains(at); });
+    assert.ok(await seen('#hearing-why'), `${width} x ${height}: seen on opening Home`); assert.match(await why.textContent(), locale === 'zh-CN' ? /[一-龥]/ : /^The hearing is not ready\. Why\?$/);
+    await why.click(); await page.waitForTimeout(700); assert.ok(await seen('#home-hearing p'), `${width} x ${height}: the reason is seen after a press`);
     assert.doesNotMatch(await line.textContent(), /Typed questions|打字提问/, 'they need the AI that is not chosen yet');
     const top = (id) => page.locator(id).evaluate((e) => e.getBoundingClientRect().top), under = async (id) => assert.ok(await top(id) < await top('#home-hearing'), `${width}: below ${id}`);
     assert.equal(await page.locator('#home').getAttribute('data-state'), 'try first'); await under('#home-ways');
@@ -581,7 +585,7 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}: nothing sideways`);
     stt = { ok: false, loading: true, error: 'On its way.' }; await look(); await line.waitFor({ state: 'hidden' });
     stt = { ok: false, error }; await look(); await line.waitFor();
-    stt = { ok: true }; await look(); await line.waitFor({ state: 'hidden' });
+    stt = { ok: true }; await look(); await line.waitFor({ state: 'hidden' }); assert.equal(await why.isVisible(), false);
     assert.ok(await page.locator('#connect').isVisible(), 'the code that was opened stays'); assert.deepEqual(page.faults, []);
   }
 });
