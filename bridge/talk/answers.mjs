@@ -125,7 +125,7 @@ function away(said, now) {
 }
 /** "Forget what I asked", also "no, sorry, forget what I said" and "算了，忘掉刚才的问题", is an order to forget and no "never mind": the
  *  conversation goes (features/touch.mjs). "What I just said" is not here: right after a note was kept, that note is meant (features/kept.mjs). */
-const FORGETS = en("(?:forget|delete|erase|clear|wipe) (?:what i(?: have|'ve)?(?: said|(?: just)? (?:asked|told you))|(?:that )?i(?: just)? (?:said|asked) (?:that|it)|(?:all )?(?:of )?my (?:last )?questions?|the last question)");
+const FORGETS = en("(?:forget(?: about)?|delete|erase|clear|wipe) (?:what i(?: have|'ve)?(?: said|(?: just)? (?:asked|told you))|(?:that )?i(?: just)? (?:said|asked) (?:that|it)|(?:all )?(?:of )?my (?:last )?questions?|the last question)");
 const FORGETS_ZH = /^(?:(?:忘掉|[删刪]掉|[删刪]除|清除)(?:我)?(?:的)?(?:[刚剛]才|[刚剛]{2})?(?:的)?(?:所有|全部)?(?:的)?[问問][题題]|(?:忘掉|忘[记記]|忘了)(?:我)?(?:[刚剛]才|[刚剛]{2})(?:[问問]的(?:[问問][题題]|[话話])?|的[问問][题題]))$/u;
 export function forgetsAsked(text) {
   let found = false;
