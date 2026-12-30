@@ -28,6 +28,7 @@ export const MARKS = {
   'home.start-lm': ['#start-lm'],
   'home.get-model': ['#get-model'],
   'home.get-smaller': ['#get-smaller'],
+  'home.one-model': ['#home-model'],
   'home.open-settings': ['#fix-settings'],
   'home.cannot': ['#cannot [data-go="try"]'],
   'home.cannot-settings': ['#cannot-settings'],

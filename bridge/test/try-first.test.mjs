@@ -530,7 +530,7 @@ test('the first day: the code stands on Home before, during and after the downlo
   assert.deepEqual(await blue(page), []);
 
   let go; lm.held = new Promise((r) => { go = r; }); lm.here();
-  await until('it loads', async () => /^The model is loading\./.test(await lead.textContent()));
+  await until('it loads', async () => /^Made up is loading\./.test(await lead.textContent()));
   const was = await top(); go(); await home('first');
   assert.equal(await top(), was, 'the code stays where it is');
   assert.deepEqual(await page.evaluate(() => window.gone), [], 'the code was never away');

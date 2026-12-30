@@ -18,6 +18,7 @@ export const NAMES = {
   "home.start-lm": ["Start LM Studio's server", "启动 LM Studio 的服务器"],
   "home.get-model": ["Home", "主页"],
   "home.get-smaller": ["Home", "主页"],
+  "home.one-model": ["Home", "主页"],
   "home.open-settings": ["Open Settings", "打开“设置”"],
   "home.cannot": ["Try it", "试一试"],
   "home.cannot-settings": ["Open Settings", "打开“设置”"],

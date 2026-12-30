@@ -12,6 +12,7 @@ import { cleanEnv, lookAgain } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { toolRequest } from '../features/basics.mjs';
+import { openAiCompatible } from '../providers.mjs';
 import photo, { photoRequest, readLook } from '../features/photo.mjs';
 import { makeTools } from '../glasses/index.js';
 import { asPages } from '../glasses/photo.js';
@@ -583,8 +584,12 @@ test('bridge: a model that cannot see is named before anything is sent, with one
   assert.match((await b.call('GET', 'do/photo-ready?lang=en')).json.why, /Blind 1B\) cannot see pictures\. In LM Studio, get one marked Vision, for example Gemma/);
   assert.match((await b.send()).error, /cannot see/); assert.equal((await b.call('GET', 'do/photo')).json.id, 0);
   assert.match((await b.ask('What does this say?')).reply, /cannot see/);
-  lm.models = [blind, { ...VISION, loaded_instances: [] }];
-  assert.match((await b.call('GET', 'do/photo-ready')).json.why, /Sees 4B on this computer can: choose it in Settings/);
+  // whoever follows this gets every answer from that model: one that only reads text in pictures is not named, also when it is first or loaded
+  const reader = { ...VISION, key: 'x/a-ocr', display_name: 'A OCR', loaded_instances: [] }, gemma = { ...reader, key: 'google/gemma-4-e2b', display_name: 'Gemma 4 E2B' };
+  lm.models = [reader, blind];
+  let { why } = (await b.call('GET', 'do/photo-ready?lang=en')).json; assert.match(why, /Blind 1B\) cannot see pictures\. In LM Studio, get one marked Vision, for example Gemma/); assert.doesNotMatch(why, /OCR/);
+  lm.models = [reader, blind, gemma];
+  ({ why } = (await b.call('GET', 'do/photo-ready?lang=en')).json); assert.match(why, /Gemma 4 E2B on this computer can: choose it in Settings/); assert.doesNotMatch(why, /OCR/);
   // a server that does not say: tried, and its refusal is put in plain words and does not stick
   lm.models = [{ ...blind, capabilities: undefined }]; lm.refuse = `Model does not support images ${SECRET}`;
   const { id } = await b.send(); const r = (await b.call('GET', `do/photo-read?id=${id}`)).json;
@@ -596,6 +601,20 @@ test('bridge: a model that cannot see is named before anything is sent, with one
   Object.assign(lm, { models: [VISION], refuse: '', pieces: ['Four.'] });
   assert.equal((await b.ask('what comes after three')).reply, 'Four.');
   assert.match((await b.ask('What does this say?')).reply, /press "Picture"/);
+});
+test('the model named for pictures is the suggested one that suits the memory, and none that does not fit', async () => {
+  const model = (key, gb, vision = true, loaded = false) => ({ type: 'llm', key, display_name: key.replace(/^.*\//, ''), size_bytes: gb * 1e9, capabilities: { vision }, loaded_instances: loaded ? [{ id: key }] : [] });
+  const was = lm.models, small = model('google/gemma-4-e2b', 4.4), usual = model('google/gemma-4-e4b', 6.3), reader = model('x/a-ocr', 2, true, true);
+  const named = async (gb, ...models) => {
+    lm.models = [reader, model('x/chat', 5, false), ...models];
+    const r = await openAiCompatible({ name: 'LM Studio', cloud: false, url: `http://127.0.0.1:${fake.address().port}/v1`, apiKey: '', wanted: 'x/chat', maxTokens: 100, memory: gb * 2 ** 30 }).sees();
+    assert.deepEqual([r.can, r.model], [false, 'chat'], 'the chosen one is asked about, not the loaded one'); return r.other;
+  };
+  try {
+    assert.equal(await named(16, small, usual), 'gemma-4-e4b'); assert.equal(await named(8, usual, small), 'gemma-4-e2b');
+    assert.equal(await named(8, usual), '', 'too large for this computer'); assert.equal(await named(4, small), '', 'not even the small one fits');
+    assert.equal(await named(16), '', 'the one that only reads text is not named');
+  } finally { lm.models = was; }
 });
 test('bridge: with a cloud service chosen no picture is held or sent', async () => {
   lm.requests.length = 0;

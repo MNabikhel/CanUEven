@@ -93,8 +93,8 @@ place: answers.model
 ## model-gone
 ask: the model is gone; model is not there anymore; i deleted a model in lm studio; chosen model missing; model no longer in lm studio
 问: 模型不见了; 选的模型没了; 我在 lm studio 删了模型
-en: If your model is gone from LM Studio, choose another in Settings.
-zh: 如果你的模型已经不在 LM Studio 里，请在设置里另选一个。
+en: If your model is gone from LM Studio, choose another on Home or in Settings.
+zh: 如果你的模型已经不在 LM Studio 里，请在主页或设置里另选一个。
 place: answers.model
 
 ## lm-token
@@ -135,8 +135,8 @@ place: answers.think
 ## which-model
 ask: which model do i download; which model is best; what is the best model; can i use another model; can i use my own model; how do i change the model; which model should i use; which model is good for chinese; what model is this
 问: 该下载哪一个模型; 哪个模型最好; 用哪个模型; 怎么换模型; 中文用哪个模型; 现在是什么模型
-en: Any chat model in LM Studio works; choose it in Settings. For Chinese, take one that is good at it; for pictures, one marked Vision.
-zh: LM Studio 里的聊天模型都可以，在设置里选。中文请选中文好的；看图片要选标着 Vision 的。
+en: Any chat model in LM Studio works; choose it on Home or in Settings, and it is always used. For Chinese, take one that is good at it; for pictures, one marked Vision.
+zh: LM Studio 里的聊天模型都可以，在主页或设置里选，以后一直用它。中文请选中文好的；看图片要选标着 Vision 的。
 place: answers.model
 
 ## wrong-answers

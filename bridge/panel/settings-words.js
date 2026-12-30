@@ -127,7 +127,7 @@ export const FORMS = {
   'Not saved. The card "{n}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.': '没有保存。卡片“{n}”太长，眼镜上放不下：词最多 80 个字符，意思最多 120 个。请改短后再保存。',
   'The usual one ({m})': '常用的那个（{m}）', 'Settings file ({l})': '设置文件（{l}）',
   'A key is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个密钥，结尾是 ...{n}。留空就继续用它。', 'A key is saved. Leave empty to keep it.': '已保存一个密钥。留空就继续用它。', 'A token is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个令牌，结尾是 ...{n}。留空就继续用它。', 'A token is saved. Leave empty to keep it.': '已保存一个令牌。留空就继续用它。',
-  'As set in the settings file ({l})': '按设置文件里的设定（{l}）', '{m} (loaded now)': '{m}（已载入）',
+  'As set in the settings file ({l})': '按设置文件里的设定（{l}）',
   'These are the models {s} offers this key. The usual one is a good choice if you are unsure.': '这些是 {s} 为这个密钥提供的模型。不确定的话，选常用的那个就好。', 'Asking {s} which models this key can use...': '正在询问 {s} 这个密钥能用哪些模型……', 'The key works, but {s} listed no models for it.': '密钥可以用，但 {s} 没有列出它能用的模型。',
   'The key is gone from this computer. It still works elsewhere: to end it, delete it at {a}.': '密钥已从这台电脑上移除。它在别处仍然有效：要停用它，请在 {a} 删除。', 'Your key from {c}': '你在 {c} 的密钥', 'Paste your {c} API key first.': '请先粘贴你的 {c} API 密钥。',
   'This key was not saved here: it is set on this computer as {k}, outside CanUEven, and is removed there.': '这个密钥不是在这里保存的：它在 CanUEven 之外设定在这台电脑上，名称是 {k}，要在那里移除。',
@@ -453,4 +453,4 @@ Object.assign(ZH, {
   'Lose what you typed?': '丢掉刚输入的内容？', 'Lose your other change?': '丢掉另一处的修改？',
 });
 // short ones, which would also fit the beginning or the end of a longer line: after all the others
-Object.assign(FORMS, { '{n} (loaded now)': '{n}（已加载）', 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });
+Object.assign(FORMS, { 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });

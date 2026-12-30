@@ -163,7 +163,7 @@ test('the Settings screen sees the choices and the models LM Studio has, and nev
   assert.equal(r.json.language, 'en,zh', 'English and Mandarin unless changed');
   assert.equal(r.json.chinese, 'simplified');
   assert.equal(r.json.showThinking, false);
-  assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
+  assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true, answers: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
   assert.deepEqual(r.json.keys, { openai: '', anthropic: '', copilot: '', lmstudio: '' });
   assert.deepEqual(r.json.workIq, { on: false, via: 'lmstudio', server: 'workiq' }, 'Work IQ is off unless switched on');
 });
@@ -666,7 +666,7 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
     'ANTHROPIC_AUTH_TOKEN',           // the Anthropic library reads it itself; looked at only to notice that it changed
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
     'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks
-    'COPILOT_LAST_MODEL',   // kept by Settings when something else is chosen
+    'COPILOT_LAST_MODEL', 'LMSTUDIO_LAST_MODEL',   // kept by Settings when something else is chosen
     'COPILOT_REST_MS', 'COPILOT_TEST_URL',   // the same, and a stand-in for GitHub on this computer
     'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
   ]);

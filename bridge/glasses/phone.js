@@ -75,7 +75,6 @@ export const ZH = {
   "Can't reach Anthropic. Check this PC's internet connection.": '连不上 Anthropic。请检查这台电脑的网络。', 'The model server lists no chat model. Load one in LM Studio.': '没有可用的对话模型。请在 LM Studio 里加载一个。',
   // the other reasons the computer gives for not being ready
   'The model is loading. You can ask already; the first answer takes longer.': '模型正在加载。现在已经可以提问，只是第一个回答要久一点。',
-  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 加载不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
   'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。', 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings. After adding credit, ask your question again.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。充值后请把问题再问一次。', 'Anthropic stopped in the middle of its reply.': 'Anthropic 回答到一半就停了。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask your question again.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。充值后请把问题再问一次。', 'OpenAI stopped in the middle of its reply.': 'OpenAI 回答到一半就停了。', 'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。', 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.': 'LM Studio 正在电脑上启动服务器。可能要一分钟。请过一会儿再问。',
   'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   'The computer is still downloading the AI.': '电脑还在下载 AI。', 'The computer is still downloading the AI. Timers, lists and counters work now.': '电脑还在下载 AI。计时、清单和计数器现在就能用。',
@@ -121,7 +120,13 @@ export const FORMS = {
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask your question again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请把问题再问一次。',
   '{c} did not accept the API key. Check it in the settings.': '{c} 没有接受这个 API 密钥。请在设置里检查。',
-  '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
+  '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。',
+  // the model in LM Studio: gone, not loaded, or it did not answer. Longer ones first
+  "LM Studio no longer has {m}. Choose another model on CanUEven's Home screen on the computer.": 'LM Studio 里已经没有 {m}。请在电脑上 CanUEven 的“主页”换一个模型。',
+  "{m} did not load. {o} may be taking the memory. See CanUEven's Home screen on the computer.": '没能加载 {m}。{o} 可能占着内存。请看电脑上 CanUEven 的“主页”。',
+  "{m} did not load. Close some programs, or choose a smaller model on CanUEven's Home screen on the computer.": '没能加载 {m}。请关掉一些程序，或者在电脑上 CanUEven 的“主页”换一个小一点的模型。',
+  "{m} could not answer this. Ask again. If it happens again, choose another model on CanUEven's Home screen on the computer.": '{m} 没能回答这个问题。请再问一次。如果再次发生，请在电脑上 CanUEven 的“主页”换一个模型。',
+  "{m} stopped working. Try again. If it happens again, choose another model on CanUEven's Home screen on the computer.": '{m} 停止了工作。请再试一次。如果再次发生，请在电脑上 CanUEven 的“主页”换一个模型。',
   'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Hearing: {m}': '语音识别：{m}', 'Something went wrong on the computer ({n}). Try again.': '电脑出错了（{n}）。请再试一次。',
 };
 

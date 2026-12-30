@@ -147,6 +147,28 @@ Object.assign(FORMS, {
   "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。',
 });
 
+// Home: which model in LM Studio answers (panel/model.js), and what the list says about each, also in Settings
+Object.assign(ZH, {
+  'Always use one model': '固定用一个模型', 'Choose another model': '换一个模型', 'Use this model': '使用这个模型', 'Choose a model': '选一个模型', 'Choose a model in the list first.': '请先在列表里选一个模型。',
+  'CanUEven then always uses this one, whatever is loaded in LM Studio.': '以后 CanUEven 一直用这个模型，不管 LM Studio 里加载了哪个。',
+  'CanUEven then uses the model that is loaded in LM Studio at that moment.': '以后 CanUEven 用 LM Studio 里当时加载的模型。',
+  "This is the only chat model in LM Studio. You can get another in LM Studio's Discover tab. It then appears here.": 'LM Studio 里只有这一个聊天模型。可以在 LM Studio 的 Discover 页面再下载一个，下载后会出现在这里。',
+  'There may be too little memory. Close some programs and try again, or choose a smaller model.': '内存可能不够。请关掉一些程序再试，或者换一个小一点的模型。',
+  'Unload the other model': '卸下另一个模型', 'Unload the other models': '卸下其他模型',
+  "Still not? Load it in LM Studio's own window. CanUEven then uses it.": '还是不行？请在 LM Studio 的窗口里加载它，CanUEven 会直接使用。',
+  'LM Studio no longer has the chosen model. Choose another one in the list, then save.': 'LM Studio 里已经没有选好的模型。请在列表里另选一个，然后保存。',
+});
+Object.assign(FORMS, {
+  'Your model: {m}': '你的模型：{m}', 'Answers come from {m}.': '现在由 {m} 回答。', '{m} answers, because it is loaded in LM Studio.': '现在由 {m} 回答，因为 LM Studio 加载了它。', 'No model is loaded. {m} would answer.': '还没有加载模型。下次会由 {m} 回答。',
+  '{m} is loading.': '正在加载 {m}。', 'LM Studio no longer has {m}.': 'LM Studio 里已经没有 {m}。', '{m} did not load': '没能加载 {m}',
+  '{o} is loaded too and may be taking the memory. Unloading it deletes nothing.': 'LM Studio 里还加载着 {o}，可能占着内存。卸下它不会删除任何东西。',
+  '{o} are loaded too and may be taking the memory. Unloading them deletes nothing.': 'LM Studio 里还加载着 {o}，可能占着内存。卸下它们不会删除任何东西。',
+  "This is the only chat model in LM Studio. To get another, search for “{g}” in LM Studio's Discover tab. It then appears here.": 'LM Studio 里只有这一个聊天模型。想换一个，请在 LM Studio 的 Discover 页面搜索“{g}”，下载后会出现在这里。',
+  // the longer ones first
+  '{m}, {n} GB, loaded now, suggested': '{m}，{n} GB，已加载，推荐', '{m}, {n} GB, suggested': '{m}，{n} GB，推荐', '{m}, {n} GB, loaded now': '{m}，{n} GB，已加载',
+  '{m}, {n} GB, may be too large for this computer': '{m}，{n} GB，对这台电脑可能太大', '{m}, loaded now': '{m}，已加载', '{m}, {n} GB': '{m}，{n} GB',
+});
+
 // Home: a shortcut to CanUEven (panel/shortcut.js)
 Object.assign(ZH, {
   'Start it more easily': '更方便地启动', 'No thanks': '不用了', 'Put it there': '放过去', 'Start CanUEven from the desktop': '从桌面启动 CanUEven', 'Start CanUEven from Applications': '从“应用程序”启动 CanUEven', 'Start CanUEven from the app menu': '从应用菜单启动 CanUEven', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',

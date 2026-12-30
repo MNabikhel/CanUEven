@@ -29,7 +29,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
-  hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
+  hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, shortName, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, noNetwork, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
   openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
@@ -40,7 +40,7 @@ import { stopCopilot } from './copilot.mjs';
 import { firstOf, makerOf } from './copilot-models.mjs';
 import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
 import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
-import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
+import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, suggestedOf, suggestedToGet, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
 import { say, startLanguage } from './app/say.mjs';
@@ -433,14 +433,14 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // while it streams, nothing is seen that is replaced later: an answer that may get the line above it is held
     const progress = onProgress && ((p) => { const now = sort && !workIq ? untag(p.answer) : null, held = forms.length && (now.said !== 'question' || mayBeNone(now.text)), said = held || (now && above(text, now.text, now.said)) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message: written, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system: sorts ? system + SORT : system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    const { message: written, model, tools, canThinkLess, refused, left = 0, name: by } = await provider.ask({ system: sorts ? system + SORT : system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     const { said: verdict, message } = sorts ? untagMessage(written) : { said: '', message: written };
     until.check();
     // the oldest turns that the model had no room for are forgotten: with them, the next question would not fit either
     talk.splice(0, left);
     // a note about a model that only thought names "Thinking" only where switching it off would help:
     // only LM Studio without Work IQ reads that choice, and only for a model that can think less
-    let reply = scriptNow(straight(cleanReply(message, { question: text, script: chinese, lessHelps: Boolean(canThinkLess && think) })), chinese);
+    let reply = scriptNow(straight(cleanReply(message, { question: text, script: chinese, lessHelps: Boolean(canThinkLess && think), model: by })), chinese);
     // cut off by the length limit: shown as unfinished, not as the whole answer ("...", as the
     // glasses already mark text cut to fit their display)
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
@@ -1093,7 +1093,10 @@ function ticketFor(id) {
  *  again: also when it is in memory already, to give it that room. Nothing to do for a cloud service. */
 let loading = '';                          // the model LM Studio is loading for us right now
 let loadFailed = false;                    // the last load did not work: until one does, or the model is in memory anyway
-const NOT_LOADED = 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.';
+/** What the phone and the glasses say then. m: the model (provider.model()): what else is in memory stands in it. */
+const notLoaded = (m) => { const name = m?.name ? shortName(m.name) : 'The model', others = (m?.inWay ?? []).map((o) => shortName(o.name)).join(', ');
+  return others ? `${name} did not load. ${others} may be taking the memory. See CanUEven's Home screen on the computer.`
+    : `${name} did not load. Close some programs, or choose a smaller model on CanUEven's Home screen on the computer.`; };
 export async function loadModel({ again = false } = {}) {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();
@@ -1167,6 +1170,7 @@ async function lmStudioView() {
   const offer = lmOffer(seen), free = offer && freeSpace();
   return {
     inUse: true, ...seen, missing, unopened, get: missing || unopened ? (tooSmallForAModel(memoryHere()) ? { can: false, why: 'small' } : await lmStudioForHere()) : null, loading: Boolean(seen.model && loading === seen.model.id),
+    failed: seen.model?.loaded === false && loading !== seen.model.id && (loadFailed || provider.loadFailed?.()) ? notLoaded(seen.model) : '',
     memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
     suggestion: offer?.usual ?? null, smaller: offer?.smaller ?? null,
     // too little room for one of them: how much there is, and for which. CanUEven cannot know whether the models are
@@ -1821,11 +1825,11 @@ async function health(quick = false) {
       const mine = stillAsking = { provider, asked }, over = () => { if (stillAsking === mine) stillAsking = null; };
       asked.then(over, over);
     } else {
-      Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
+      Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id, ...(m.name ? { name: m.name, how: m.how } : {}) });
       if (m.loaded === true) loadFailed = false;
-      else if ((loadFailed || provider.loadFailed?.()) && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
+      else if ((loadFailed || provider.loadFailed?.()) && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: notLoaded(m) });
     }
-  } catch (e) { out.llm.error = !provider.cloud && e.code === 'no model' && lmComing() ? LM_COMING : e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
+  } catch (e) { out.llm.error = !provider.cloud && e.code === 'no model' && lmComing() ? LM_COMING : e.message; if (e.code) out.llm.code = e.code; if (e.model) out.llm.name = e.model; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
     if (sttMode === 'built-in') {
@@ -1982,6 +1986,9 @@ async function applySettingsNow(input, overtaken) {
   } else if (fresh.workIq && (otherWorkIq || otherModel || 'LLM_API_KEY' in changes)) {
     try { await unlessOvertaken(fresh.provider.checkWorkIq(fresh.workIq, { cancel: overtaken })); } catch (e) { throw bad(e); }
   }
+  // the model that answers already is only made the chosen one: the conversation goes on
+  const sameModel = otherModel && !fresh.provider.cloud && fresh.provider.name === cfg.provider.name
+    && await Promise.race([new Promise((r) => { setTimeout(r, 3000, false).unref(); }), Promise.all([cfg.provider, fresh.provider].map((p) => p.model().then((m) => m.key, () => ''))).then(([was, is]) => Boolean(was) && was === is)]);
   if (overtaken.aborted) { if (fresh.workIq?.via === 'program') programAsBefore(); throw tooLate(); }   // the check passed, but too late
   try { saveSettings(paths.settings, changes); }
   catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
@@ -2012,7 +2019,7 @@ async function applySettingsNow(input, overtaken) {
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
   if (otherWorkIq) { dropCarried(); forgetAll('settings'); }                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
-    forgetAll('settings');                                                // a new model starts a new conversation
+    if (!sameModel) forgetAll('settings');                                // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
   }
   wakeWaiting();                                                          // the pages that are open (bringBesides)
@@ -2030,8 +2037,8 @@ const settingsNow = async (quick = false) => {
     models = await (quick ? Promise.race([asked.provider.list(), new Promise((r) => { soon = setTimeout(r, SOON_MS, null); })]) : asked.provider.list());
     clearTimeout(soon);
   } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
-  const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, mark: markOf(view), better: { name: MODEL.name, here: modelHere(path.join(paths.models, MODEL.folder), MODEL) }, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
+  const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder), ids = models?.map((m) => m.id) ?? [], ours = !cfg.provider.cloud && onThisComputer(cfg.llmUrl);
+  return { ...view, mark: markOf(view), better: { name: MODEL.name, here: modelHere(path.join(paths.models, MODEL.folder), MODEL) }, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, suggested: ours ? suggestedOf(ids) : '', toGet: ours ? suggestedToGet(ids) : '', saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
@@ -2214,9 +2221,16 @@ async function startLm() {
   if (started.running && !cfg.provider.cloud) loadModel().catch(() => {});   // the server is on now: get the model into memory too
   return started;
 }
-async function reloadLm() {
+/** unload: the models named on the button that makes room (Home). Then the chosen one is loaded; without, it is loaded again. */
+async function reloadLm(unload = null) {
   if (cfg.provider.cloud) throw Object.assign(new Error('LM Studio is not in use: a cloud service is chosen in Settings.'), { status: 400 });
-  try { await loadModel({ again: true }); } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
+  const named = Array.isArray(unload) ? unload.filter((id) => typeof id === 'string') : [], { provider } = cfg;
+  try { if (named.length) await provider.makeRoom(named); await loadModel({ again: !unload }); }
+  catch (e) {
+    if (e.code) throw Object.assign(new Error(e.message), { status: 400 });
+    log(`LM Studio could not load the model (${e.message})`);
+    throw Object.assign(new Error(notLoaded(await provider.model().catch(() => null))), { status: 400 });
+  }
   autoLoadFailedAt = 0;
 }
 function undoPage(id) {
@@ -2306,7 +2320,7 @@ async function pcOnly(req, res, route, query, version) {
   }
   if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });
   if (route === 'lmstudio/download') { await startLmFetch((await readJson(req))?.which); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
-  if (route === 'lmstudio/reload') { await reloadLm(); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
+  if (route === 'lmstudio/reload') { await reloadLm((await readJson(req).catch(() => null))?.unload); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
   return json(res, 200, await startLm());
 }
 
@@ -2741,7 +2755,13 @@ const fromQuestion = (e) => {
   if (e.noLoad && !e.code && !e.slow) {
     log(`LM Studio could not load the model (${e.message})`);
     loadFailed = true; autoLoadFailedAt = Date.now();
-    e = new Error(NOT_LOADED);
+    e = new Error(notLoaded(e.noLoad));
+  }
+  // The model on this computer refused the question, or fell over it: which one, as LM Studio's own words help nobody on the glasses
+  if (e.from) {
+    if (!e.unlogged) log(`error: ${e.refused === 'crashed' ? 'the model stopped working' : 'the model refused a question'}`, `| ${e.message}`);
+    e = Object.assign(new Error(e.refused === 'crashed' ? `${e.from} stopped working. Try again. If it happens again, choose another model on CanUEven's Home screen on the computer.`
+      : `${e.from} could not answer this. Ask again. If it happens again, choose another model on CanUEven's Home screen on the computer.`), { unlogged: e.unlogged });
   }
   throw Object.assign(e, { question: true });
 };
