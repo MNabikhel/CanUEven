@@ -34,7 +34,7 @@ export const ZH = {
   'Getting a model': '正在下载模型', 'It is used as soon as it is here.': '下载好就会用上。',
   'Almost ready': '马上就好', 'The model is loading.': '模型正在加载。', 'LM Studio is starting.': 'LM Studio 正在启动。',
   'One thing is missing: a model': '还缺一个模型', 'A model is missing': '缺一个模型', 'Download one here.': '在这里下载一个。', 'This model is too large': '这个模型太大了', 'The download did not work': '下载没有成功',
-  'LM Studio is not answering': 'LM Studio 没有回应', 'Its server is off. The glasses wait until it is back.': '它的服务器没有开。恢复之前，眼镜会等待。', 'LM Studio asks for a token': 'LM Studio 需要令牌', 'The AI is not answering': 'AI 没有回应', 'The hearing is not ready': '语音识别还没有就绪',
+  'LM Studio is not answering': 'LM Studio 没有回应', 'Its server is off. The glasses wait until it is back.': '它的服务器没有开。恢复之前，眼镜会等待。', 'LM Studio asks for a token': 'LM Studio 需要令牌', 'The AI is not answering': 'AI 没有回应', 'The hearing is not ready': '语音识别还没有就绪', 'The hearing is not ready. Why?': '语音识别还没有就绪，为什么？',
   'Connect your glasses': '连接你的眼镜', 'This computer is ready.': '这台电脑已经准备好。', 'Ready for the glasses': '等待连接眼镜', 'The page stops when the phone locks. Scan the code again.': '手机锁屏后页面会停止。请再扫描一次二维码。',
   'Put your glasses on': '戴上眼镜', 'The phone is connected. Your glasses light up when CanUEven is open on it.': '手机已连接。在手机上打开 CanUEven 后，眼镜会亮起来。', 'Ask your first question': '问第一个问题', 'Tap the touchpad, ask “Why is the sky blue?”, and tap again.': '轻点触控板，问“天空为什么是蓝色的？”，再轻点一次。', 'The last question did not work': '上一个问题没有成功',
   Ready: '就绪', 'Tap the touchpad to talk, tap again to send.': '轻点触控板说话，再轻点发送。',
