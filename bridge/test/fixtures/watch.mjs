@@ -59,7 +59,7 @@ import path from 'node:path';
 import { after } from 'node:test';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv, stopped } from '../helpers.mjs';
+import { cleanEnv, cleared, stopped } from '../helpers.mjs';
 import { freePort } from './port.mjs';
 import { marksIn } from './marks.mjs';
 
@@ -68,6 +68,8 @@ export const KEY = 'watched-key-0123456789abcdefghij';
 /** The environment that has a Node.js program, and all it starts, watched. */
 export const watchEnv = (log, marks = []) => ({ NODE_OPTIONS: `--import=${new URL('./watch-hook.mjs', import.meta.url).href}`, WATCH_LOG: log, WATCH_MARKS: JSON.stringify(marks) });
 export const readLog = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+/** Every program that ran there, with its number: the bridge, what it started, and what that started. */
+const startedIn = (log) => [...new Map(readLog(log).flatMap((e) => (e.did === 'runs' ? [[e.child, e.program]] : e.did === 'begin' ? [[e.pid, e.argv.join(' ')]] : [])).map(([pid, program]) => [pid, { pid, program }])).values()];
 export const filesUnder = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name)) : d.isFile() ? [path.join(dir, d.name)] : [])) : []);
 
 /** A stand-in for LM Studio, which also answers as OpenAI does: give its address as OPENAI_BASE_URL. */
@@ -112,7 +114,7 @@ export async function watched(t, { marks = [], env = {}, answer, forms, heard = 
   let out = '', child;
   // two of them can share a folder (a restart): on Windows it cannot be cleared while the other one still runs in it
   const both = running.get(t) ?? []; running.set(t, both);
-  t.after(async () => { await Promise.all(both.map((c) => stopped(c))); model.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  t.after(async () => { await Promise.all(both.map((c) => stopped(c))); model.close(); await cleared(root, { programs: startedIn(log) }); });
   await before?.(dir);
   child = spawn(process.execPath, [path.join(bridge, program)], { cwd: dir, env: cleanEnv({
     HOME: at('home'), USERPROFILE: at('home'), APPDATA: at('home'), LOCALAPPDATA: at('home'), XDG_CONFIG_HOME: undefined, XDG_DATA_HOME: undefined, TMPDIR: at('tmp'), TEMP: at('tmp'), TMP: at('tmp'),
