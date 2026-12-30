@@ -10,7 +10,7 @@ import { renames } from './together.mjs';
 import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
-import { companyFor, costOf, nameOf, sameBuilder, NO_MODEL, nobodyFor, notBuilt } from './model.mjs';
+import { companyFor, costOf, nameOf, sameBuilder, NO_MODEL, nobodyFor, notBuilt, apartFrom, apartWhy } from './model.mjs';
 import { whoBuilds, sendToBuild } from './stays.mjs';
 import { needsInternet, notForBuilder } from './wish.mjs';
 import { sketchReader } from './sketch.mjs';
@@ -181,19 +181,21 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
-    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.noCredit ? 'no credit' : e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
+    job.apart = apartFrom(e, builder());                                 // only the AI that builds is not ready
+    job.state = 'failed'; job.error = String(job.apart ? apartWhy(e, builder()) : told(e)); job.noModel = NO_MODEL.has(e.noCredit ? 'no credit' : e.code); job.unchosen = Boolean(e.none) && !job.apart; job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
   }
 
   /** Right after a wish was taken: is nobody there to build it? Then that is known now, and the wish waits on the screen Apps as one that
-   *  was not built: { none: no AI is chosen, text: that in words }. null: it is being built. */
+   *  was not built: { none: no AI is chosen, apart: only the one that builds is not ready, text: that in words }. null: it is being built. */
   async function unbuilt(id) {
     const job = jobs.get(id);
     if (job?.state !== 'building') return null;
     const e = await nobodyFor(job.here ?? builder().provider);
     if (!e || jobs.get(id) !== job) return null;
     if (job.state === 'building') { failed(job, e); job.stop.abort(); }
-    return { none: Boolean(e.none), text: notBuilt(e, job.lang, job.change || Boolean(job.base)) };
+    const apart = apartFrom(e, builder());
+    return { none: Boolean(e.none) && !apart, ...(apart ? { apart } : {}), text: notBuilt(e, job.lang, job.change || Boolean(job.base), apart) };
   }
 
   /** The glasses show this app's question: the next thing said on that page is its answer. */
@@ -457,7 +459,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** The change that waits for this ready app, or null. */
   const changeOf = (d) => { if (d?.then && now() - d.at > WAITS) d.then = null; return d?.then ?? null; };
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, unchosen: job.unchosen === true, kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'brokeOff', 'cannot' or 'broken'
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, unchosen: job.unchosen === true, apart: job.apart || '', kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'brokeOff', 'cannot' or 'broken'
     sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {

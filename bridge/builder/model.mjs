@@ -103,7 +103,7 @@ const isHere = (url) => { try { const at = new URL(url || 'http://localhost').ho
  *  not leave it (stays.mjs), or null. own: chosen apart from the one for
  *  questions. A missing key is no error: it must not keep CanUEven from starting. */
 export function makeBuilder(env, questions, { workIq = false } = {}) {
-  const which = chosen(env), here = isHere(env.LLM_URL), same = { provider: questions, own: false, service: serviceOf(env), problem: '', workIq, questionsHere: here && !questions.cloud, local: here && !questions.cloud ? questions : null };
+  const which = chosen(env), here = isHere(env.LLM_URL), same = { provider: questions, own: false, service: serviceOf(env), problem: '', workIq, questionsCloud: Boolean(questions.cloud), questionsHere: here && !questions.cloud, local: here && !questions.cloud ? questions : null };
   if (!which) return same;
   // Saved for LM Studio, and LM Studio's address is somewhere else: the same refusal as for questions (server.mjs, readConfig)
   const at = env.LLM_URL || '';
@@ -112,7 +112,7 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
   if (workIq && SERVICES[which].cloud) return { ...same, problem: `Work IQ is on, so nothing is sent to ${SERVICES[which].company}. Apps are built by LM Studio on this computer until Work IQ is switched off.` };
   try {
     const provider = makeProvider({ ...env, PROVIDER: which, LLM_MODEL: env.BUILD_MODEL || usualBuilder(which) });
-    return { provider, own: true, service: which, problem: '', workIq, questionsHere: same.questionsHere, local: here && !provider.cloud ? provider : same.local };
+    return { provider, own: true, service: which, problem: '', workIq, questionsCloud: same.questionsCloud, questionsHere: same.questionsHere, local: here && !provider.cloud ? provider : same.local };
   }
   catch (e) { return { ...same, problem: `${e.message} Until then, apps are built by the model that answers questions.` }; }
 }
@@ -138,8 +138,31 @@ const NOT_BUILT = {
   zh: (none, change) => `还没有${change ? '修改' : '制作'}：这需要 AI，${none ? '还没有选好。请在电脑上打开 CanUEven 的“主页”选一个' : '它现在还不能用。请在电脑上打开 CanUEven 的“主页”看怎么办'}。你的要求留在“应用”页面，关闭 CanUEven 后就没有了。`,
   'zh-Hant': (none, change) => `還沒有${change ? '修改' : '製作'}：這需要 AI，${none ? '還沒有選好。請在電腦上打開 CanUEven 的「主頁」選一個' : '它現在還不能用。請在電腦上打開 CanUEven 的「主頁」看怎麼辦'}。你的要求留在「應用」頁面，關閉 CanUEven 後就沒有了。`,
 };
-/** Said at once in place of "Building it now". e: from nobodyFor. */
-export const notBuilt = (e, lang, change = false) => (NOT_BUILT[lang] ?? NOT_BUILT.en)(Boolean(e.none), change);
+/** Another AI builds the apps than the one that answers, and only that one is not ready: Home says nothing of it, the screen Apps does.
+ *  Answers which one ('lmstudio', ...), or ''. e: why it cannot. b: from makeBuilder. */
+export const apartFrom = (e, b) => (b?.own && NO_MODEL.has(e.noCredit ? 'no credit' : e.code) && (b.provider.cloud || b.questionsCloud || e.code === 'model gone') ? b.service : '');
+const reason = (e) => (e.none ? 'none' : e.code);
+/** The same on the screen Apps, with the way out that is true there: the words of a missing AI name Home, and a button that is not there while a company answers. */
+const APART = {
+  none: 'LM Studio is chosen to build your apps, and it is not set up on this computer. Install it and open it once, or choose another AI to build them.',
+  unreachable: 'LM Studio builds your apps, and its server is not answering. Open LM Studio and switch the server on in its Developer tab, or choose another AI to build them.',
+  'no model': 'LM Studio builds your apps, and it has no chat model yet. Download one in LM Studio, or choose another AI to build them.',
+  'model gone': 'LM Studio builds your apps, and it no longer has the model chosen for that. Choose another one.',
+  token: 'LM Studio builds your apps, and it does not accept CanUEven without the right API token. Switch off Require Authentication in its Developer tab, or choose another AI to build them.',
+};
+export const apartWhy = (e, b) => (!b.provider.cloud && b.local && APART[reason(e)]) || e.message;
+const APART_SHORT = {
+  en: { none: 'it is not set up', unreachable: 'it is not answering', 'no model': 'it has no model yet', 'model gone': 'its model for that is gone', token: 'it asks for a token' },
+  zh: { none: '但它还没有设置好', unreachable: '但它没有回应', 'no model': '但它还没有模型', 'model gone': '但为此选的模型已经不在了', token: '但它要求令牌' },
+  'zh-Hant': { none: '但它還沒有設置好', unreachable: '但它沒有回應', 'no model': '但它還沒有模型', 'model gone': '但為此選的模型已經不在了', token: '但它要求權杖' },
+};
+const NOT_BUILT_APART = {
+  en: (why, change) => `Nothing is ${change ? 'changed' : 'built'} yet: LM Studio builds your apps, and ${why}. Open Apps in CanUEven on the computer: it says what to do. Your wish waits there until CanUEven is closed.`,
+  zh: (why, change) => `还没有${change ? '修改' : '制作'}：你的应用由 LM Studio 制作，${why}。请在电脑上打开 CanUEven 的“应用”看怎么办。你的要求留在那里，关闭 CanUEven 后就没有了。`,
+  'zh-Hant': (why, change) => `還沒有${change ? '修改' : '製作'}：你的應用由 LM Studio 製作，${why}。請在電腦上打開 CanUEven 的「應用」看怎麼辦。你的要求留在那裡，關閉 CanUEven 後就沒有了。`,
+};
+/** Said at once in place of "Building it now". e: from nobodyFor. apart: from apartFrom. */
+export const notBuilt = (e, lang, change = false, apart = '') => { const of = Object.hasOwn(NOT_BUILT, lang) ? lang : 'en'; return apart ? NOT_BUILT_APART[of](APART_SHORT[of][reason(e)], change) : NOT_BUILT[of](Boolean(e.none), change); };
 
 /** The company a wish goes to with this builder: "OpenAI", or "GitHub and OpenAI". Only for a cloud service. */
 export const companyFor = (who) => (who.service === 'copilot' ? who.provider.name : SERVICES[who.service]?.company ?? 'a cloud service');

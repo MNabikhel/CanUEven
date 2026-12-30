@@ -9,7 +9,9 @@ import { dayPicture, firstPicture, homePicture } from '../glasses/voice.js';
 import { makeFirst } from '../glasses/touch.js';
 import { pixelsOf, widthOf, wrap, LINE_WIDTH, LINES } from '../glasses/text.js';
 import { together } from './fixtures/together.mjs';
-import { nobodyFor, notBuilt } from '../builder/model.mjs';
+import { failure } from '../panel/builder.js';
+import { ZH } from '../panel/screens.js';
+import { nobodyFor, notBuilt, apartFrom, apartWhy } from '../builder/model.mjs';
 
 const tools = () => ({ headers: { 'x-tools': Buffer.from(JSON.stringify({ about: null, has: ['app'], timers: [] })).toString('base64') } });
 const NONE = { env: { LLM_URL: 'http://127.0.0.1:1/v1' } };
@@ -441,4 +443,36 @@ test('nobody there to build it: a server that is off, a model that is still comi
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const e of [off, none]) for (const change of [false, true]) assert.ok(FIT(notBuilt(e, lang, change)), notBuilt(e, lang, change));
   assert.match(notBuilt(off, 'en'), /the AI, and it is not ready\. Home in CanUEven on the computer says what to do\./);
   assert.match(notBuilt(none, 'zh-Hant', true), /^還沒有修改：這需要 AI，還沒有選好。/);
+});
+
+// ---- another AI builds the apps than the one that answers, and only that one is not ready ----
+const APART_WHY = { none: /^LM Studio is chosen to build your apps, and it is not set up on this computer\./, unreachable: /^LM Studio builds your apps, and its server is not answering\./, 'no model': /^LM Studio builds your apps, and it has no chat model yet\./, 'model gone': /^LM Studio builds your apps, and it no longer has the model chosen for that\./, token: /^LM Studio builds your apps, and it does not accept CanUEven/ };
+test('ChatGPT answers and LM Studio, which builds the apps, is not ready: a wish is sent to Apps with the real reason, not to Home, and not told that no AI is chosen', async () => {
+  const g = await together({ env: { PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: 'http://127.0.0.1:1/v1', BUILD_PROVIDER: 'lmstudio', LLM_URL: 'http://127.0.0.1:1/v1' } });
+  try {
+    for (const [text, is] of [['make me an app that reads bird songs', /^Nothing is built yet: LM Studio builds your apps, and it is not (?:set up|answering)\. Open Apps in CanUEven on the computer: it says what to do\./], ['给我做一个听鸟叫的应用', /^还没有制作：你的应用由 LM Studio 制作，[^]*“应用”看怎么办/], ['create a ping pong game', /^Nothing is built yet: LM Studio builds your apps/]]) {
+      const r = await g.say(text); assert.match(r.reply, is, text); assert.ok(FIT(r.reply), text); assert.doesNotMatch(r.reply, /Home|主页/);
+      assert.deepEqual([r.tool.do, r.tool.none, r.tool.apart], ['unbuilt', false, 'lmstudio']);
+    }
+    const jobs = (await g.call('pc/own-apps')).jobs; assert.equal(jobs.length, 2);
+    for (const j of jobs) { assert.deepEqual([j.state, j.kind, j.unchosen, j.apart], ['failed', 'noModel', false, 'lmstudio']); assert.ok([APART_WHY.none, APART_WHY.unreachable].some((why) => why.test(j.why)), j.why); assert.doesNotMatch(j.why, /Home/); }
+    const [page] = (await g.call('apps')).apps; assert.equal(page.unchosen, undefined); assert.match(page.error, /^LM Studio (?:is chosen to build|builds) your apps/);
+    // the chat on the computer: said from here, with the button that opens that place, and none for choosing on Home
+    const r = await fetch(`${g.base}/k/${g.key}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: g.base }, body: JSON.stringify({ text: 'make me an app that reads frog songs', language: 'en', zone: 'UTC', at: { screen: 'home', trying: true } }) });
+    const { line } = (await r.text()).trim().split('\n').map((l) => JSON.parse(l)).findLast((l) => l.line);
+    assert.match(line.text, /^Nothing is built yet: LM Studio builds your apps, and it is not [^.]*\. Open Apps: it says what to do\./); assert.deepEqual([line.open, line.needsAi, line.choose], [{ place: 'apps.building' }, undefined, undefined]);
+  } finally { await g.close(); }
+});
+
+test('which AI is not ready: only the one that builds, or also the one that answers; every reason in words, in each language', () => {
+  const e = (code, more = {}) => Object.assign(new Error(`It is ${code}. Open Home.`), { code, ...more }), lm = { cloud: false }, gpt = { cloud: true };
+  const own = { own: true, service: 'lmstudio', provider: lm, local: lm, questionsCloud: true };
+  for (const x of [e('unreachable', { none: { en: 'x' } }), ...['unreachable', 'no model', 'model gone', 'token'].map((code) => e(code))]) {
+    assert.equal(apartFrom(x, own), 'lmstudio'); assert.match(apartWhy(x, own), APART_WHY[x.none ? 'none' : x.code]); assert.ok(ZH[apartWhy(x, own)], apartWhy(x, own));
+    for (const lang of ['en', 'zh', 'zh-Hant']) for (const change of [false, true]) { const said = notBuilt(x, lang, change, 'lmstudio'); assert.ok(FIT(said), said); assert.doesNotMatch(said, /undefined|Home|主页|主頁/); }
+    assert.equal(apartFrom(x, { ...own, own: false }), '', 'one AI for both: Home says it'); assert.equal(apartFrom(x, { ...own, questionsCloud: false }), x.code === 'model gone' ? 'lmstudio' : '', 'LM Studio for both, another model: Home says it, but not that this model is gone');
+  }
+  assert.equal(apartFrom(e('unreachable'), { own: true, service: 'anthropic', provider: gpt, questionsCloud: false }), 'anthropic'); assert.equal(apartWhy(e('token'), { provider: gpt, local: lm }), 'It is token. Open Home.', 'a company says it itself');
+  assert.equal(apartFrom(new Error('it broke'), own), ''); assert.equal(apartWhy(e('unreachable'), { provider: lm, local: null }), 'It is unreachable. Open Home.', 'a server on another computer keeps its address');
+  const f = failure({ kind: 'noModel', apart: 'lmstudio', why: 'So.' }); assert.deepEqual([f.title, f.why, f.ways], ['The AI that builds your apps is not ready, so nothing was built.', 'So.', ['other', 'again']]); assert.ok(ZH[f.title]);
 });

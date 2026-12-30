@@ -60,7 +60,7 @@ import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED, stoppedByWorkIq } from './builder/maker.mjs';
 import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
-import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, companyFor, nameOf, nobodyFor, notBuilt, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
+import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, companyFor, nameOf, nobodyFor, notBuilt, apartFrom, apartWhy, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { together, shapes } from './builder/together.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
@@ -1029,7 +1029,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, looked = 
   }
   const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, looked, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
   whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
-  for (const [other, j] of jobs) if (j.unchosen && !j.change && j.request === want) jobs.delete(other);      // wished again: it is not there twice
+  for (const [other, j] of jobs) if ((j.unchosen || j.apart) && !j.change && j.request === want) jobs.delete(other);      // wished again: it is not there twice
   jobs.set(job.id, job);
   buildInTurn(async () => {
     let provider = job.here ?? cfg.builder.provider;
@@ -1080,9 +1080,10 @@ function startBuild(request, id = '', { stays = false, tapped = false, looked = 
       if (jobs.get(job.id) === job) jobs.delete(job.id);
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, job.stays ? '' : `| "${want}"`);
     } catch (e) {
-      job.state = 'failed'; job.unchosen = Boolean(e.none);
+      const apart = apartFrom(e, cfg.builder);
+      job.state = 'failed'; job.unchosen = Boolean(e.none) && !apart; job.apart = apart;
       if (job.stays) stayed.add(mark(want));
-      job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
+      job.error = apart ? apartWhy(e, cfg.builder) : SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
         : /context|token/i.test(e.message) && !provider.cloud
           ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
       log('app not built', job.stays ? '' : `| ${e.message}`);              // a service's error can quote the request
@@ -1093,8 +1094,8 @@ function startBuild(request, id = '', { stays = false, tapped = false, looked = 
 
 /** As for an app of the glasses (builder/maker.mjs, unbuilt): is nobody there to build this page? It fails by itself, and waits on the screen Apps. */
 async function pageUnbuilt(job, chinese) {
-  const e = await nobodyFor(job.here ?? cfg.builder.provider);
-  return e && { none: Boolean(e.none), text: notBuilt(e, !chinese ? 'en' : cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh') };
+  const e = await nobodyFor(job.here ?? cfg.builder.provider), apart = e && apartFrom(e, cfg.builder);
+  return e && { none: Boolean(e.none) && !apart, ...(apart ? { apart } : {}), text: notBuilt(e, !chinese ? 'en' : cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh', false, apart) };
 }
 
 /** How far a build is: waiting for its turn, thinking, or writing; and since when it has been worked on. */
@@ -2613,7 +2614,7 @@ async function api(req, res, route, query) {
           : `Nothing is built yet. On the computer, open Apps and press Build: only then are your words sent to ${company}.`;
         else {
           const job = startBuild(want, '', { then: cameWith.builder }), not = await pageUnbuilt(job, isChinese(text));
-          tool = not && { kind: 'builder', do: 'unbuilt', id: job.id, none: not.none, text: not.text, lang: !isChinese(text) ? 'en' : cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh' };
+          tool = not && { kind: 'builder', do: 'unbuilt', id: job.id, none: not.none, ...(not.apart ? { apart: not.apart } : {}), text: not.text, lang: !isChinese(text) ? 'en' : cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh' };
           reply = not ? not.text : isChinese(text)
             ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
             : `Building it now. In a few minutes it will be under Apps in CanUEven on the computer.`;

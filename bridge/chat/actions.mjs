@@ -135,7 +135,7 @@ function changing(hands, id, before) {
   };
 }
 /** Nobody is there to build it (builder/maker.mjs, unbuilt): that, and no build is waited for. */
-const notBuilt = ({ none, text }) => ({ ...say(text, text), place: '', needsAi: none });
+const notBuilt = ({ none, apart, text }) => ({ ...say(text, text), place: apart ? 'apps.building' : '', needsAi: none });      // apart: the screen Apps says what to do
 const BEING_BUILT = say('It is being built. That takes a few minutes.', '正在制作，需要几分钟。');
 
 // ---- what is wrong --------------------------------------------------------------------

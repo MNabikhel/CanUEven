@@ -151,12 +151,12 @@ async function opened(made, ctx, said) {
   return { reply: words(ctx)[made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: heard(said), ...(made.same ? { same: true } : {}), ...(idea ? { idea } : {}) } };
 }
 
-/** For the computer's screen, and the chat there: { unbuilt: { none, text } } when nobody is there to build it. */
+/** For the computer's screen, and the chat there: { unbuilt: { none, apart, text } } when nobody is there to build it. */
 const not = async (ctx, id) => { const unbuilt = await ctx.maker.unbuilt?.(id); return unbuilt ? { unbuilt } : {}; };
 /** What a wish gets that nobody can build now: said at once, and the glasses go on knowing which one it was ("try again"). null: it is being built. */
 async function unbuilt(ctx, id, lang = ctx.lang) {
   const not = await ctx.maker.unbuilt?.(id);
-  return not ? { reply: not.text, tool: { kind: 'builder', do: 'unbuilt', id, text: not.text, none: not.none, lang } } : null;
+  return not ? { reply: not.text, tool: { kind: 'builder', do: 'unbuilt', id, text: not.text, none: not.none, ...(not.apart ? { apart: not.apart } : {}), lang } } : null;
 }
 
 export default {

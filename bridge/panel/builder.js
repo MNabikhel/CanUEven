@@ -28,14 +28,15 @@ const USES = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, 
 export const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : key.startsWith('github_pat_') ? 'copilot' : '');
 /** What is said and offered when an app was not built, by the kind of failure (builder/maker.mjs): { title, why, ways }, in
  *  English. The first way is the next step. stays: made while Work IQ was on, so no cloud model is ever offered for it. */
-export function failure({ kind = 'broken', change = false, stays = false, to = '', why = '' }) {
+export function failure({ kind = 'broken', change = false, stays = false, to = '', why = '', apart = '' }) {
   const model = stays ? 'local' : 'stronger', here = !to;                      // to: a company's model tried it already
   if (kind === 'small') return { title: change ? 'This change is too much for the model on this computer.' : 'This one is too much for the model on this computer.', why: stays ? 'It was made or changed while Work IQ was on, so it is not sent to a cloud service.' : '', ways: [model, 'simpler'] };
+  if (kind === 'noModel' && apart) return { title: 'The AI that builds your apps is not ready, so nothing was built.', why, ways: ['other', 'again'] };      // the one that answers may well be
   if (kind === 'noModel') return { title: 'No model answered, so nothing was built.', why, ways: ['again'] };
   if (kind === 'cannot') return { title: 'This app cannot be built.', why, ways: ['differently'] };
   return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: kind === 'brokeOff' ? ['again', 'simpler'] : here ? ['simpler', model] : ['simpler'] };      // brokeOff: no reply came, and a stronger model is no help
 }
-const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
+const WAYS = { ai: 'Choose an AI', other: 'Choose another AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
 
 /** get, post: the addresses for this computer ("pc/name"). call: any other. say: read out. buildPage(text): build a
  *  page for this computer. typedEnter(e): an Enter that sends. go(name): open that screen. show(id): open an app's own
@@ -229,10 +230,11 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
       under: [make('span', { textContent: j.open ? '' : t('Your wish: {n}', { n: j.request }) }), button(t(j.open ? 'Never mind' : 'You decide'), 'text', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) { watching = id; seen = j; } })] });
     if (j.state === 'failed') {
       // unasked: no AI is chosen. chosen: none was when this was wished, and one is now: its old reason is out of date, and one press builds it
-      const ai = aiNow(), unasked = j.kind === 'noModel' && ai === 'none', chosen = j.unchosen === true && !unasked, canNow = chosen && ai === 'there';
+      const ai = aiNow(), unasked = j.kind === 'noModel' && !j.apart && ai === 'none', chosen = (j.unchosen === true || Boolean(j.apart && builder && (builder.own ? builder.service : '') !== j.apart)) && !unasked, canNow = chosen && ai === 'there';
       const f = canNow ? { title: j.change ? 'There is an AI now, so this can be changed.' : 'There is an AI now, so this can be built.', why: '', ways: ['again'] }
-        : unasked || chosen ? { ...failure(j), title: 'This app needs an AI, so nothing was built.', ...(chosen ? { why: '' } : {}) } : failure(j), to = !unasked && f.ways[0] === 'again' ? sentTo(j.stays) : '', title = t(f.title), ways = {
+        : unasked || chosen ? { ...failure(j), title: 'This app needs an AI, so nothing was built.', ...(chosen ? { why: '' } : {}) } : failure(j), to = !unasked && f.ways.includes('again') ? sentTo(j.stays) : '', title = t(f.title), ways = {
         ai: () => chooseAi(),
+        other: () => { if (one) go('apps'); choose(); },      // the wish stays where it is
         stronger: async () => {
           const at = j.change ? one || changed(j)?.id : '';
           if (!await drop(j, !j.change)) return;
