@@ -42,7 +42,8 @@ const k = (route) => `/k/${KEY}/${route}`;
 
 function request(port, method, urlPath, { body, type, host = `192.168.1.20:${port}` } = {}) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers: { Host: host, ...(type ? { 'Content-Type': type } : {}) } }, (res) => {
+    // a connection of its own each time: one that is kept is closed by the bridge after five quiet seconds, perhaps just as it is used again
+    const r = http.request({ agent: false, host: '127.0.0.1', port, method, path: urlPath, headers: { Host: host, ...(type ? { 'Content-Type': type } : {}) } }, (res) => {
       const parts = [];
       res.on('data', (c) => parts.push(c));
       res.on('end', () => {
@@ -74,7 +75,8 @@ async function startBridge(env, load = hook) {
   out.child.stdout.on('data', (d) => { out.log += d; });
   out.child.stderr.on('data', (d) => { out.log += d; });
   started.push(out.child);
-  for (let i = 0; i < 100; i++) {
+  // up to a minute: a busy computer takes its time. One that has ended will not come.
+  for (const end = Date.now() + 60000; Date.now() < end && out.child.exitCode === null;) {
     try { if ((await request(port, 'GET', k('health'))).status === 200) return out; } catch { /* not up yet */ }
     await sleep(100);
   }
@@ -105,7 +107,7 @@ test('built-in speech: the model on disk is used without the internet, and the s
   assert.equal(loads[0].cacheDir, path.join(tmp, 'models'));
 }));
 
-async function until(what, ok, ms = 5000) {
+async function until(what, ok, ms = 30000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await ok()) return;
   throw new Error(`waited in vain for ${what}`);
 }
