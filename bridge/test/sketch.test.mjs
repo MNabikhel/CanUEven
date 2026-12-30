@@ -24,7 +24,8 @@ const LINE = ['{"text":"4:00","at":[170,130],"size":60,"bold":true,"align":"cent
 const block = (lines = LINE, end = 'END\n') => `SKETCH:\n${lines.join('\n')}\n${end}`;
 const HEAD = 'NAME: Tea Timer\nABOUT: Counts down\n', FENCED = `\`\`\`js\n${CODE}\n\`\`\``;
 const whole = (b = block()) => `${HEAD}${b}${FENCED}`;
-const until = async (fn, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => { setTimeout(r, 5); }); } };
+// The app gives a locked box 15 s to start (startMs in glassapps/box.mjs) and tries once more after that: so long an app may take on a busy computer.
+const until = async (fn, ms = 45000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => { setTimeout(r, 5); }); } };
 
 test('the model is told in one place, every example shows it, and a model here gets at most 600 letters more', () => {
   for (const short of [true, false]) {
