@@ -24,6 +24,7 @@ export const MAP = [
   at('home.start-lm', '#start-lm', 'start server button;server is off;turn on the server;switch server on;lm not running;wake up lm studio', '服务器没开;打开服务器;开启服务;LM 没开;唤醒 LM', 'Starts LM Studio\'s server'),
   at('home.get-model', '#get-model', 'download model;get a model;no model;no brain yet;fetch a model;need a model;download the ai brain', '下载模型;没有模型;还没有模型;下个模型;缺模型;下载AI大脑', 'Downloads a model'),
   at('home.get-smaller', '#get-smaller', 'smaller model;lighter model;model too big;not enough memory;computer too weak;tiny model;less gigabytes', '小一点的模型;模型太大;内存不够;电脑带不动;迷你模型;模型少占点', 'Downloads a smaller model'),
+  at('home.one-model', '#model-again #model-change #home-model-pick #model-use', 'always use one model;always the same model;unload the other model;keep this model for good;stick to one brain', '固定用一个模型;一直用同一个模型;卸下另一个模型;只用一个大脑', 'Chooses the model that always answers'),
   at('home.open-settings', 'go=settings:fix-settings', 'fix in settings;repair in settings;go fix it there;sort it in settings;the fix button', '到设置里修复;去设置里修;点这里修好;设置里解决;修理按钮', 'Opens Settings to put something right'),
   at('home.cannot', 'go=try:cannot', 'try while phone cannot connect;test before phone works;try without phone;phone blocked try anyway', '手机连不上先试;没手机先试;手机不行先玩;先在电脑试', 'Try it while the phone has no way in'),
   at('home.cannot-settings', '#cannot-settings', 'settings for phone address;change phone address;no address for phone;fix phone address', '手机地址设置;改手机地址;没有手机地址;地址不对去改', 'Settings, when the phone has no way in'),

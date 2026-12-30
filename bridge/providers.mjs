@@ -13,7 +13,8 @@
 //                                   workIq: lets the model look things up in Work IQ for this
 //                                   question (LM Studio only; see workiq.mjs). With
 //                                   workIq.via "program", lookUp does the looking up.
-//                                   -> { message: { content, reasoning_content }, model, tools }
+//                                   -> { message: { content, reasoning_content }, model, tools }; from LM Studio also name, as it
+//                                   shows the model. An error with from: that model refused ("no") or crashed (refused says which)
 //                                   think: false asks a local model that can think to skip it
 //                                   schema: { name, schema }, the form a local model's reply must have (JSON); an error
 //                                   with noForm when the server does not take one
@@ -24,7 +25,9 @@
 //   checkWorkIq(workIq, { cancel }) does LM Studio let this bridge use Work IQ? (LM Studio only)
 //   load({ again })                 get the model into memory, with room for a long request (local only);
 //                                   again: put it away first, to give it that room
-//   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
+//   list()                          -> [{ id, name, loaded, gb, tooBig, answers }], the models to choose from (LM Studio only);
+//                                   answers: this one would answer now
+//   makeRoom([id])                  put these models away, never the one that answers (LM Studio only)
 //   choices()                       -> [{ id, name }], the models this API key can use (cloud only)
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
@@ -32,7 +35,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
+import { pickModel, chatModels, modelFacts, shortName, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
 import { proxyInWay, PROXY } from './update.mjs';
 import { netFetch, proxyWords } from './proxy.mjs';
 import { memoryHere, wantedContext, lmStudioState } from './lmstudio.mjs';
@@ -194,10 +197,10 @@ const badCertificate = (e) => { for (let x = e; x; x = x.cause) if (/CERT|SELF_S
 /** What tells one company account from another, without holding the key: a hash of the whole address and the key. */
 export const identityOf = (url, key) => createHash('sha256').update(`${url}\n${key}`).digest('hex').slice(0, 32);
 
-export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
+export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, elseAny = false, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const hide = keyHidden(apiKey);                                        // a server's words are shown and, here and there, printed
-  const nativeBase = url.replace(/\/v1$/, '');
+  const nativeBase = url.replace(/\/v1$/, ''), room = onThisComputer(url) ? memory : 0;      // room: 0 where the models are on another computer
   const says = cloud ? {
     unreachable: `Can't reach ${name}. Check this PC's internet connection.`,
     denied: `${name} did not accept the API key. Check it in the settings.`,
@@ -284,12 +287,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   /** The same as an error, marked when the request was too long for the model. */
   async function refused(r) {
     const why = await problem(r);
-    return r.status === 429 ? new Error(why) : mark(new Error(why), why);
+    if (r.status === 429) return new Error(why);
+    return Object.assign(mark(new Error(why), why), cloud || r.status === 503 || why === PUT_AWAY ? {} : { refused: why === CRASHED ? 'crashed' : 'no' });
   }
   /** A reply that says it went well and holds an error in place of the answer: the server's reason is kept. */
   const inPlace = (error) => {
     const said = hide((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
-    return Object.assign(new Error((!cloud && inPlainWords(said)) || `${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said });
+    return Object.assign(new Error((!cloud && inPlainWords(said)) || `${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said, ...(cloud || inPlainWords(said) === PUT_AWAY ? {} : { refused: inPlainWords(said) ? 'crashed' : 'no' }) });
   };
   /** Why no whole reply came. */
   const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.reason ? mark(e, e.reason) : e.name === 'TimeoutError' ? tooSlow(says.slow) : mark(new Error(brokeOff(e)), e.said));
@@ -312,7 +316,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return Array.isArray(list?.models) ? list : null;
   }
 
-  /** The model to ask, with LM Studio's list it was picked from (null for another kind of server). */
+  /** The model to ask, with LM Studio's list it was picked from (null for another kind of server). From that list also:
+   *  key and name, how: 'chosen', the 'only' one, or one of 'several', and inWay: the other chat models in memory, by
+   *  name, which may leave it no room. None where it would not fit alone either: putting them away would not help. */
   async function chosen(listed = null) {
     const native = listed ?? await nativeList();
     let openai = null;
@@ -320,9 +326,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       const r = await call(`${url}/models`);                            // any OpenAI-compatible server
       if (r.ok) openai = await r.json().catch(() => null);
     }
-    const picked = pickModel({ native, openai, wanted, memory });
+    const pick = (one) => pickModel({ native, openai, wanted: one, memory }); let picked;
+    try { picked = pick(wanted); } catch (e) { if (!elseAny || e.code !== 'model gone') throw e; picked = pick(''); }
     if (picked.loaded) didLoad.add(modelFacts(native, picked.id)?.key ?? picked.id);
     else if (picked.tooBig && didLoad.has(picked.id)) delete picked.tooBig;
+    const facts = modelFacts(native, picked.id.replace(/@[^@]*$/, '')) ?? modelFacts(native, picked.id), all = chatModels(native);
+    if (facts) Object.assign(picked, { key: facts.key, name: facts.name, how: wanted ? 'chosen' : all.length > 1 ? 'several' : 'only',
+      inWay: picked.loaded || !(fitsMemory(facts.sizeBytes, room) || didLoad.has(facts.key)) ? [] : all.filter((m) => m.loaded && m.id !== facts.key).map(({ id, name }) => ({ id, name })) });
     return { native, picked };
   }
   async function model(opts) {
@@ -331,7 +341,26 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 
   async function list() {
     if (cloud) return [];
-    try { return chatModels(await nativeList()); } catch { return []; }
+    try {
+      const native = await nativeList(), key = native && await chosen(native).then(({ picked }) => picked.key, () => '');
+      return chatModels(native, room).map(({ tooBig, ...m }) => ({ ...m, ...(tooBig && !didLoad.has(m.id) ? { tooBig } : {}), ...(m.id === key ? { answers: true } : {}) }));
+    } catch { return []; }
+  }
+
+  /** Put away the models that were named on the button, and no other: not one that came meanwhile, not the one that is to
+   *  answer, and nothing that is no chat model. One model can be in memory more than once. */
+  async function makeRoom(ids) {
+    const { native, picked } = await chosen();
+    for (const m of (native?.models ?? []).filter((x) => x.type === 'llm' && ids.includes(x.key) && x.key !== picked.key)) {
+      for (const { id } of m.loaded_instances ?? []) await putAway(id);
+    }
+  }
+  async function putAway(instance) {
+    const r = await call(`${nativeBase}/api/v1/models/unload`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instance_id: instance }),
+    }, 60000);
+    if (!r.ok) throw new Error(await problem(r));
+    await r.arrayBuffer();
   }
 
   /** A cloud service: the chat models this API key can use, newest first. Tries the key; asks nothing. */
@@ -366,14 +395,15 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     if (cloud) sent.toCompany = true;
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await orStopped(loadingNow.catch(() => {}), cancel);
-    let id, effort = '', canThinkLess = false;
+    let id, asked = '', effort = '', canThinkLess = false;           // asked: LM Studio's name for the model
     if (cloud) ({ id } = await model({ retry: true }));
     else {
       const { native, picked } = await chosen();
       id = picked.id;
+      if (picked.name) asked = shortName(picked.name);
       // Not in memory (never loaded, or LM Studio put it away after an idle hour): load it the
       // way load() does, so that it gets its room again. Asking would load it with less.
-      if (picked.loaded === false) await orStopped(load().catch((e) => { throw Object.assign(new Error(e.message), { code: e.code, slow: e.slow, noLoad: true }); }), cancel);
+      if (picked.loaded === false) await orStopped(load().catch(async (e) => { throw Object.assign(new Error(e.message), { code: e.code, slow: e.slow, noLoad: (await chosen().catch(() => ({ picked }))).picked }); }), cancel);
       const quick = modelFacts(native, id)?.quickEffort || '';
       effort = think ? '' : quick;
       canThinkLess = Boolean(quick);                                     // so a note can say whether switching the thinking off would help
@@ -390,7 +420,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       try {
         return await askOnce({ id, system, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, signal: time.signal, most, effort, count, canThinkLess, leaving, schema, exact });
       } finally { time.done(); }
-    });
+    }).then((got) => (asked ? { ...got, name: asked } : got), (e) => { throw asked && e.refused && !e.tooLong ? Object.assign(e, { from: asked }) : e; });
   }
   async function askOnce({ id, system, history, onProgress, cancel, signal, most, effort, count, canThinkLess, leaving, schema, exact }) {
     const send = () => call(`${url}/chat/completions`, {
@@ -579,13 +609,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       const { native, picked } = await chosen();
       const id = picked.id, facts = modelFacts(native, id);
       if (picked.loaded === true && !(again && facts?.instance)) return id;
-      if (picked.loaded === true) {
-        const r = await call(`${nativeBase}/api/v1/models/unload`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instance_id: facts.instance }),
-        }, 60000);
-        if (!r.ok) throw new Error(await problem(r));
-        await r.arrayBuffer();
-      }
+      if (picked.loaded === true) await putAway(facts.instance);
       for (const room of facts ? contextsToTry(facts.maxContext, context) : []) {
         const r = await call(`${nativeBase}/api/v1/chat`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -640,7 +664,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       out.models = chatModels(native).length;
       const facts = modelFacts(native, picked.id);
       out.model = { id: picked.id, loaded: picked.loaded, name: facts?.name ?? picked.id, context: facts?.context ?? 0, maxContext: facts?.maxContext ?? 0,
-        sizeBytes: facts?.sizeBytes ?? 0, canThink: facts?.canThink ?? false, ...(picked.tooBig ? { tooBig: true } : {}) };
+        sizeBytes: facts?.sizeBytes ?? 0, canThink: facts?.canThink ?? false, ...(picked.inWay?.length ? { inWay: picked.inWay } : {}), ...(picked.tooBig ? { tooBig: true } : {}) };
     } catch (e) { out.problem = e.message; out.code = e.code || ''; }
     return out;
   }
@@ -680,7 +704,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   }
 
   // a cloud service has nothing to load: "Hi" would be a message nobody wrote, and may cost something
-  return { name, cloud, model, ask, load: cloud ? async () => (await model()).id : load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? { identity: identityOf(url, apiKey) } : {}), ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit, cloudModel.forget) : {}) };
+  return { name, cloud, model, ask, load: cloud ? async () => (await model()).id : load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, makeRoom, fetchModel, fetched, ...(cloud ? { identity: identityOf(url, apiKey) } : {}), ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit, cloudModel.forget) : {}) };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
@@ -866,7 +890,8 @@ function encrypted(name, url) {
 }
 
 /** Choose the provider from the settings. Throws a message a person can act on. */
-export function makeProvider(env) {
+/** elseAny: a model that LM Studio no longer has is no fault, and another one is used: nothing on the screens could change the choice. */
+export function makeProvider(env, { elseAny = false } = {}) {
   const which = (env.PROVIDER || 'lmstudio').toLowerCase();
   const maxTokens = Number(env.MAX_TOKENS) || 0;
   const times = { answerMs: Number(env.ANSWER_MS) || ANSWER_MS, mostMs: Number(env.ANSWER_MOST_MS) || MOST_MS };   // shorter ones are for the checks
@@ -892,6 +917,6 @@ export function makeProvider(env) {
   return openAiCompatible({
     name: 'LM Studio', cloud: false, url: (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, ''),
     apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 1024,
-    memory: memoryHere(), context: wantedContext(env), here: () => lmStudioState() === 'ready', ...times,
+    memory: memoryHere(), context: wantedContext(env), elseAny, here: () => lmStudioState() === 'ready', ...times,
   });
 }

@@ -92,7 +92,7 @@ fetches what is still missing, and nothing half-done is used.
 | The app's parts | Looks for them in `bridge/node_modules` | Downloads them once |
 | The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
 | LM Studio's server | Asks it | Opens LM Studio, with its window, and starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
-| A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
+| A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. **Always use one model** on Home, or **Settings**, chooses one: then that one always answers and is loaded when it is needed, whatever else is loaded in LM Studio. It builds apps too, where that is done on this computer. |
 
 ![Home on the computer, headed Try it now: the glasses' display shows a push-up counter at 12, with buttons for the touches and three sentences to press](readme/front-home.png)
 
@@ -911,6 +911,9 @@ Outside the folder, and not under CanUEven's control:
 | Home: the model is not ready | Open LM Studio, or press **Start LM Studio's server** on Home. Home notices by itself when it is back. |
 | LM Studio does not open: it is in the Task Manager, but no window comes | It may be running hidden, as CanUEven up to 0.7.0 started it. On Windows press **Ctrl+Shift+Esc**, choose LM Studio, press **End task**, then press **Start LM Studio's server** on CanUEven's Home screen: LM Studio opens with its window, and the answers come back. If it comes back hidden after every restart, switch off its start at login in LM Studio's own settings. If it has a button in the task bar and still shows nothing, its window can lie outside the screen: click that button, then press **Windows key + Up**. In CanUEven's **Settings**, leave **Open LM Studio's window** ticked. If LM Studio is installed in a place of your own choice, CanUEven does not find its program and still starts it hidden: write that place into the file `bridge/.env`, as `bridge/.env.example` shows at `LM_STUDIO_PROGRAM`, and start CanUEven again. |
 | Home: `Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.` | Your phone still uses a code from before an update. Press **Show the code for the phone** under that line and scan it. The line goes by itself. |
+| Answers are empty, strange or only marks | The model that is loaded in LM Studio may be made for something else, reading text in pictures for example. On Home, press **Always use one model** (or **Change**) and choose another one. A chat model that can also see pictures is fine. |
+| Home: `... did not load` | There was not enough memory. If another model is loaded in LM Studio, Home names it, and **Unload the other model** makes room: nothing is deleted. CanUEven never unloads a model for this by itself. Otherwise close some programs and press **Try again**, or choose a smaller model there. |
+| Home: `LM Studio no longer has ...` | The chosen model was deleted in LM Studio. Choose another one in the list under it and press **Use this model**. |
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
@@ -1054,7 +1057,7 @@ takes the new value, the others are removed).
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `PROVIDER` | `lmstudio` | `lmstudio`, `openai`, `anthropic` or `copilot` |
-| `LLM_MODEL` | the model loaded in LM Studio | Which model to ask |
+| `LLM_MODEL` | the model loaded in LM Studio | Which model to ask. Home and Settings write it. `LMSTUDIO_LAST_MODEL` keeps the one chosen in LM Studio while a cloud service is in use |
 | `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows. Settings shows and keeps a value its list does not offer. |
 | `BETTER_HEARING` | `0` | `1` is **Hears better** in Settings |
 | `SEND_AFTER_PAUSE` | `0` | `1` sends the question when you stop speaking; only with `BETTER_HEARING=1` |

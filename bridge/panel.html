@@ -104,6 +104,8 @@
   .field.wrong { border-color: var(--stop); }
   .field input { flex: 1; width: 100%; min-width: 0; height: 3.375rem; padding: 0; border: 0; border-radius: 0; background: none; outline: none; font: 400 1.25rem/1.75rem var(--display); letter-spacing: -.01em; }
   .field.plain { padding-right: 16px; }
+  #home-model > * + *, #model-several > .buttons { margin-top: 16px; } #model-choice { max-width: 34em; }
+  #model-several label { display: block; margin-bottom: 6px; } #model-choice-help { margin-top: 12px; }
   #home-key-use { scroll-margin-bottom: 220px; }                    /* brought into view above the chat's box, which stands over the foot */
   label.above { display: block; margin-bottom: 12px; }
   ::placeholder { color: var(--soft); opacity: 1; text-overflow: ellipsis; }
@@ -507,6 +509,21 @@
     <p class="lead" id="lead">Checking the model and the hearing.</p>
     <!-- the reason stands last (#home-hearing), below what a laptop's screen shows: this line at the top leads to it -->
     <p id="hearing-line" style="margin-top:12px" hidden><button type="button" class="text" id="hearing-why">The hearing is not ready. Why?</button></p>
+    <!-- which model in LM Studio answers, and choosing one (panel/model.js fills and shows it) -->
+    <div class="near" id="home-model" hidden>
+      <div id="model-room" hidden><button type="button" class="btn next" id="model-again"></button><p class="small soft" id="model-own" style="margin-top:16px" hidden>Still not? Load it in LM Studio's own window. CanUEven then uses it.</p></div>
+      <p class="buttons" id="model-line"><span id="model-says" aria-live="polite"></span><button type="button" class="text" id="model-change" aria-expanded="false" aria-controls="model-choice" aria-describedby="model-says"></button></p>
+      <div id="model-choice" hidden>
+        <div id="model-several">
+          <label class="small soft" for="home-model-pick">The model that answers</label>
+          <span class="pick"><select id="home-model-pick" aria-describedby="model-choice-help"></select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
+          <p class="small soft" id="model-choice-help"></p>
+          <p class="buttons"><button type="button" class="btn" id="model-use">Use this model</button></p>
+        </div>
+        <p id="model-only" tabindex="-1" hidden></p>
+      </div>
+      <p class="small" id="model-note" role="status" hidden></p>
+    </div>
     <!-- the settings file was held when CanUEven started (settings.mjs): what stands below are the usual settings -->
     <div class="near" id="settings-held" role="status" hidden><p>CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.</p></div>
     <!-- a phone still uses a code from before 0.7.0: the code opens right under this, and it goes once the new one was scanned -->

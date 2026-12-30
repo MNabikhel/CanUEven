@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { withoutSecrets } from './settings.mjs';
+import { tooSmallForAModel } from './lib.mjs';
 import { say } from './app/say.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,6 +43,10 @@ const offered = (s) => (s ? { id: s.id, name: s.name, gb: s.gb } : null);
 export const suggestModel = (memory = memoryHere()) => offered(SUGGESTIONS[usualAt(memory)]);
 /** The next smaller one, for whoever wants quicker answers or has little room on the disk; null when there is none. */
 export const smallerModel = (memory = memoryHere()) => offered(SUGGESTIONS[usualAt(memory) - 1]);
+/** Among the chat models that are here (by id), the largest one of those above that suits this computer, or ''. */
+export const suggestedOf = (ids, memory = memoryHere()) => SUGGESTIONS.slice(0, usualAt(memory) + 1).findLast((s) => ids.includes(s.id))?.id ?? '';
+/** The name of the largest one that suits it and is not here yet, for whoever wants another one, or ''. */
+export const suggestedToGet = (ids, memory = memoryHere()) => (tooSmallForAModel(memory) ? '' : SUGGESTIONS.slice(0, usualAt(memory) + 1).findLast((s) => !ids.includes(s.id))?.name ?? '');
 
 /** Free space where LM Studio usually keeps its models, in bytes, or null when the system does not say. */
 export function freeSpace({ home = os.homedir(), ask = fs.statfsSync } = {}) {

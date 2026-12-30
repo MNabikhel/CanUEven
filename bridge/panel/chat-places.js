@@ -14,7 +14,7 @@ export const PLACES = {
   ...on('', 'page.language'),
   // one for each control the map names (chat/map.mjs)
   ...on('', 'menu.open privacy'),
-  ...on('home', 'go.home home.start-lm home.get-model home.get-smaller home.open-settings home.cannot home.cannot-settings home.way home.build home.running'),
+  ...on('home', 'go.home home.start-lm home.get-model home.get-smaller home.one-model home.open-settings home.cannot home.cannot-settings home.way home.build home.running'),
   ...on('try', 'go.try try.ask try.touch try.more try.home'),
   ...on('apps', 'go.apps apps.player-close apps.change apps.undo apps.fix apps.ideas apps.build-start apps.build-get apps.build-cloud apps.build-choose apps.for-computer apps.show-all apps.bring-back apps.computer-games apps.back'),
   ...on('things', 'go.things'),

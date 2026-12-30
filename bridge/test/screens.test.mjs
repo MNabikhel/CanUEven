@@ -14,6 +14,7 @@ import { ZH as privacy, privacyOf } from '../glasses/privacy.js';
 import * as phone from '../glasses/phone.js';
 import { wordsIn, inPlace } from '../glasses/language.js';
 import * as setup from '../panel/setup.js';
+import { modelLabel } from '../panel/model.js';
 import { FIRST, SAYINGS } from '../glasses/sayings.js';
 import { paint, WIDTH, HEIGHT } from '../glasses/paint.js';
 import { traditional } from '../glasses/traditional.js';
@@ -99,7 +100,10 @@ test('everything on Settings has its Chinese words, also what the computer answe
   const answers = refusedIn('settings.mjs', 'update.mjs').filter((x) => !/^(?:UPDATE_TEST_SOURCE|7 has characters|TimeoutError$|The (?:API key|model name|API token|server name|language|address)$)/.test(x)); assert.ok(answers.length > 40, String(answers.length));
   assert.deepEqual(stillEnglish(answers), []);
   assert.equal(wordsIn('zh', screens.ZH, screens.FORMS)('A sentence nobody knows.'), 'A sentence nobody knows.', 'in English rather than not at all');
-  assert.equal(wordsIn('zh', screens.ZH, screens.FORMS)('qwen3-8b (loaded now)'), 'qwen3-8b（已载入）');   // the list of models in Settings
+  // the list of models, in Settings and on Home, and the line there (panel/model.js)
+  const said_ = wordsIn('zh', screens.ZH, screens.FORMS), list = [{}, { loaded: true }, { tooBig: true }].flatMap((m) => ['', 'a'].flatMap((mark) => [modelLabel({ id: 'a', name: 'qwen3-8b', gb: 5.2, ...m }, mark), modelLabel({ id: 'b', name: 'qwen3-8b', gb: 5.2, ...m }, mark)]));
+  assert.deepEqual(list.filter((x) => /, (?:loaded|suggested|may be)/.test(said_(x)) && !/large.*suggested/.test(x)), []); assert.equal(said_('qwen3-8b, 5.2 GB, loaded now'), 'qwen3-8b，5.2 GB，已加载'); assert.equal(said_('qwen3-8b, loaded now'), 'qwen3-8b，已加载');
+  assert.deepEqual(sentencesIn(read('panel/model.js').replace(/^\/\/.*$|\/\*\*[\s\S]*?\*\/|\/\/ .*$/gm, '')).filter((x) => x !== 'Escape' && !chinese(said_(x))), []);
 });
 
 /** What each of these files answers when something cannot be done, as sentences with a made-up value in them. */
@@ -202,7 +206,7 @@ test('everything the phone page says itself has its Chinese words', () => {
 test('what the computer answers when an app cannot be built or changed has its Chinese words too, and nothing in braces is lost', () => {
   const t = inWords('zh'), from = (file) => [...read(file).matchAll(/(?:new Error|\bfail)\((?:local\s*\? )?(?:'([^'\n]+)'|"([^"\n]+)")/g)].map((m) => m[1] ?? m[2]);
   const said = [NO_LOCAL, ...from('builder/maker.mjs'), ...from('apps.mjs'), 'The model stopped before the app was finished. Ask for something simpler.', "Can't reach Anthropic. Check this PC's internet connection.", 'OpenAI took too long to answer.', 'Anthropic is busy right now. Try again in a minute.',
-    'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.', 'LM Studio no longer has the model chosen in Settings (small-model). Choose another one in Settings.'];
+    'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.', 'LM Studio no longer has small-model. Choose another model on CanUEven\'s Home screen on the computer.', 'Good did not load. A OCR may be taking the memory. See CanUEven\'s Home screen on the computer.', 'Good did not load. Close some programs, or choose a smaller model on CanUEven\'s Home screen on the computer.', 'Good could not answer this. Ask again. If it happens again, choose another model on CanUEven\'s Home screen on the computer.', 'Good stopped working. Try again. If it happens again, choose another model on CanUEven\'s Home screen on the computer.'];
   assert.ok(said.length > 18, String(said.length));
   assert.deepEqual(said.filter((x) => !chinese(t(x))), []);
   // it names what really stands on the screen
@@ -652,6 +656,11 @@ const table = [
   ['it could not be started', { health: down('unreachable'), pc: here, lm: { inUse: true, startWhy: 'LM Studio did not start.' } }, 'fault', /^LM Studio did not start\.$/],
   ['LM Studio on another computer', { health: down('unreachable', { at: 'network' }), pc: here, lm: { inUse: true } }, 'fault', /^Why it does not answer/],
   ['it is starting', { health: down('unreachable'), pc: pc(), lm: { inUse: true, starting: true } }, 'loading', /^LM Studio is starting\. Meanwhile, connect your glasses\.$/],
+  ['the chosen model is gone', { health: down('model gone', { name: 'Good' }), pc: pc(), lm: { inUse: true } }, 'model gone', /^LM Studio no longer has Good\.$/],
+  ['it did not load, another one is there', { health: down('not loaded', { name: 'Good' }), pc: pc(), lm: { inUse: true, model: { inWay: [{ name: 'A OCR' }] } } }, 'not loaded', /^A OCR is loaded too and may be taking the memory\. Unloading it deletes nothing\.$/],
+  ['... or two', { health: down('not loaded', { name: 'Good' }), pc: pc(), lm: { inUse: true, model: { inWay: [{ name: 'A OCR' }, { name: 'B' }] } } }, 'not loaded', /^A OCR, B are loaded too/],
+  ['... or none', { health: down('not loaded', { name: 'Good' }), pc: pc(), lm: { inUse: true, model: {} } }, 'not loaded', /^There may be too little memory\./],
+  ['the model that loads has a name', { health: { ...good, llm: { ok: true, at: 'here', loading: true, name: 'Good' } }, pc: pc() }, 'loading', /^Good is loading\. Meanwhile, connect your glasses\.$/],
   ['a token is asked for', { health: down('token'), pc: pc(), lm: { inUse: true } }, 'fault', /^Why/],
   ['the key is refused', { health: down('key', { cloud: true, provider: 'OpenAI' }), pc: pc() }, 'fault', /^Why/],
   ['no model', { health: down('no model'), pc: pc(), lm: { inUse: true, suggestion: E2B } }, 'no model', /^Download one here\. Meanwhile, connect your glasses\.$/],
@@ -688,6 +697,7 @@ test('Home is in one state at a time, and each says what is so or what to do, in
     if (!/^(?:Why|On its way|It is missing|The disk is full\.|LM Studio did not start\.)/.test(is.lead)) assert.ok(chinese(inZh(is.lead)), is.lead);
   }
   assert.deepEqual([...met].sort(), Object.keys(setup.HOME_PARTS).sort(), 'every state is tried');
+  assert.equal(setup.homeState({ now, health: down('not loaded', { name: 'Good' }), pc: pc() }).state, 'starting', 'what else is in memory is not known yet: no reason is given that may change at once');
   for (const platform of ['win32', 'darwin', 'linux']) for (const shortcut of [true, false]) assert.ok(chinese(inZh(`CanUEven has stopped. ${setup.startAgain(platform, shortcut)}`)));
 });
 
@@ -903,7 +913,7 @@ test('the speech model did not arrive: Home says so in every state, once, and ta
     for (const stt of [good.stt, busy, { ok: false, checking: true }]) assert.equal(at(input, stt).hearing, '', `${name}: here, on its way, or not known yet`);
     assert.deepEqual(rest(is), rest(at(input, busy)), name);
   }
-  assert.deepEqual([...before].sort(), ['fault', 'loading', 'no model', 'try first']);
+  assert.deepEqual([...before].sort(), ['fault', 'loading', 'model gone', 'no model', 'not loaded', 'try first']);
   // it is what Home is about: the title and its sentence say it, and not a second time
   const last = at({ health: good, pc: pc() }, bad); assert.deepEqual([last.title, last.lead, last.hearing], ['The hearing is not ready', error, '']);
   assert.equal(at({ health: null, pc: pc() }).hearing, ''); assert.equal(at({ health: down('no model'), lm: null, pc: pc() }, bad).hearing, '', 'this very second it says that it is looking');

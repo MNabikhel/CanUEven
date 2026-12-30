@@ -111,7 +111,9 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
   // Work IQ on: company information can be in anything the owner says, so nothing goes to a cloud service.
   if (workIq && SERVICES[which].cloud) return { ...same, problem: `Work IQ is on, so nothing is sent to ${SERVICES[which].company}. Apps are built by LM Studio on this computer until Work IQ is switched off.` };
   try {
-    const provider = makeProvider({ ...env, PROVIDER: which, LLM_MODEL: env.BUILD_MODEL || usualBuilder(which) });
+    // on this computer, the model chosen there builds too, also while a cloud service answers the questions
+    const chosenHere = which === 'lmstudio' ? (serviceOf(env) === which ? env.LLM_MODEL : env.LMSTUDIO_LAST_MODEL) : '';
+    const provider = makeProvider({ ...env, PROVIDER: which, LLM_MODEL: env.BUILD_MODEL || chosenHere || usualBuilder(which) }, { elseAny: !env.BUILD_MODEL && serviceOf(env) !== which });
     return { provider, own: true, service: which, problem: '', workIq, questionsHere: same.questionsHere, local: here && !provider.cloud ? provider : same.local };
   }
   catch (e) { return { ...same, problem: `${e.message} Until then, apps are built by the model that answers questions.` }; }

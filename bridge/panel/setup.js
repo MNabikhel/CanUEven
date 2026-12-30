@@ -65,7 +65,7 @@ export const noWayIn = (pc) => (!pc || pc.targets?.length ? null : pc.localOnly 
 /** Which parts of Home (panel.html) each state shows under its title. */
 export const HOME_PARTS = {
   starting: [], 'try first': ['home-try'], loading: ['home-wait'], first: ['connect'], away: ['connect'], glasses: ['home-glass'], question: ['home-glass'], daily: ['home-build', 'works'],
-  blocked: ['cannot'], 'no network': ['cannot'], 'no safe way': ['cannot'], fault: ['fix', 'works'], 'no model': ['fix', 'works'], stopped: ['home-wait'],
+  blocked: ['cannot'], 'no network': ['cannot'], 'no safe way': ['cannot'], fault: ['fix', 'works'], 'no model': ['fix', 'works'], 'model gone': ['works'], 'not loaded': ['works'], stopped: ['home-wait'],
 };
 /** Why nothing can be heard ends with "Typed questions on Try it still work.": not true while no AI answers. zh: the same in its Chinese words (screens.js). */
 export const withoutTyped = (why, zh = false) => (zh ? why.replace('在“试一试”里仍然可以打字提问。', '') : why.replace(/ ?Typed questions on Try it still work\./, ''));
@@ -90,7 +90,7 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
     if (!['glasses', 'question', 'daily'].includes(next.state)) return what;                                   // no way in, or not asked yet
     return { ...what, lead: stt.ok ? `${what.lead} Your phone is connected: timers and lists work already.` : `${what.lead} Your phone is connected.` };
   };
-  if (!llm.ok && own && llm.code === 'no model' && !lm) return is('starting', 'Looking for LM Studio...', 'Checking the model and the hearing.');      // whether one is on its way is known only from it
+  if (!llm.ok && own && ['no model', 'not loaded'].includes(llm.code) && !lm) return is('starting', 'Looking for LM Studio...', 'Checking the model and the hearing.');      // whether one is on its way, or what else is in memory, is known only from it
   if (getting) return meanwhile(is('loading', 'Getting a model', 'It is used as soon as it is here.'));
   if (!llm.ok && own && (llm.none || lm?.missing || lm?.unopened)) {
     const [, phone, glasses] = setupSteps({ health: { ok: true }, pc, setup, now });
@@ -100,11 +100,18 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   }
   if ((none || tooBig) && lm.download?.error) return meanwhile(is('no model', 'The download did not work', lm.download.error, true), true);
   if (tooBig) return meanwhile(is('no model', 'This model is too large', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`), true);
-  if (llm.loading || (none && lm.model)) return meanwhile(is('loading', 'Almost ready', 'The model is loading.'));      // just downloaded: the health answer does not know it yet
+  if (llm.loading || (none && lm.model)) return meanwhile(is('loading', 'Almost ready', llm.loading && llm.name ? `${llm.name} is loading.` : 'The model is loading.'));      // just downloaded: the health answer does not know it yet
   if (none && !lm.suggestion) return is('fault', 'A model is missing', llm.error);      // none that fits can be offered: the reason, and the settings
   if (none) return meanwhile(is('no model', 'One thing is missing: a model', 'Download one here.'));
   if (!llm.ok && own && (lm?.starting || llm.starting)) return meanwhile(is('loading', 'Almost ready', 'LM Studio is starting.'));
   if (!llm.ok && own && llm.code === 'unreachable') return meanwhile(is('fault', 'LM Studio is not answering', lm?.startWhy || (llm.at && llm.at !== 'here' ? llm.error : 'Its server is off. The glasses wait until it is back.')), true);
+  // what puts these two right stands under the title: the list of models, or the button that makes room (panel/model.js)
+  if (llm.code === 'model gone' && llm.name) return is('model gone', 'Choose another model', `LM Studio no longer has ${llm.name}.`);
+  if (llm.code === 'not loaded' && llm.name) {
+    const others = (lm?.model?.inWay ?? []).map((m) => m.name);
+    return is('not loaded', `${llm.name} did not load`, others.length > 1 ? `${others.join(', ')} are loaded too and may be taking the memory. Unloading them deletes nothing.`
+      : others.length ? `${others[0]} is loaded too and may be taking the memory. Unloading it deletes nothing.` : 'There may be too little memory. Close some programs and try again, or choose a smaller model.');
+  }
   if (!llm.ok) return is('fault', llm.code === 'token' && own ? 'LM Studio asks for a token' : 'The AI is not answering', llm.error);
   if (!stt.ok) return stt.loading ? meanwhile(is('loading', 'Almost ready', stt.error))
     : { ...is('fault', 'The hearing is not ready', stt.error), hearing: '', code: Boolean(pc?.targets?.length && !pc.phoneSeenAt && !before) };   // typed questions work: the phone can still come

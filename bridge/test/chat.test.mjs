@@ -240,7 +240,7 @@ test('about CanUEven there is no free answer, and without a model there is the s
 
 test('a model that did not fit into the memory is asked again, as the screens say; the status still says that it is not there', async () => {
   const s = standIn({ ready: false }), health = s.hands.health;
-  s.hands.health = async () => { const h = await health(); return { ...h, llm: { ...h.llm, code: 'not loaded', error: 'LM Studio could not load the model.' } }; };
+  s.hands.health = async () => { const h = await health(); return { ...h, llm: { ...h.llm, code: 'not loaded', error: 'A model did not load.' } }; };
   assert.equal((await s.engine.say({ text: 'what is two plus two' }, {})).text, 'Four.');
   assert.deepEqual(s.did.asked, ['what is two plus two']);
   const state = await look(s.hands);

@@ -3,6 +3,7 @@
 // relative to this page, which carry the bridge key.
 import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
+import { modelLabel, mountModel, suggestedIn } from './panel/model.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
@@ -252,7 +253,7 @@ function drawStatus() {
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
   tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses });
-  placeDisplay();
+  placeDisplay(); homeModel.draw({ health: h, lm, state: silent ? '' : state, code: Boolean(now.code) });
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
   // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
   const waiting = state === 'first' || state === 'away' || now.code, card = $('desk');
@@ -490,6 +491,17 @@ async function toldAlready() {
   if (answer === 'back') { settings = await post('settings', untold.builds ? { build: { provider: '' } } : { provider: 'lmstudio' }); drawSettings(); await refreshHealth(); }
   else await posted('holding/told', { to: untold.to });
 }
+/** Which model in LM Studio answers: the line on Home, its list and its button (panel/model.js). */
+const homeModel = mountModel({ $, news, settings: () => call('settings'),
+  async save(model, mark) {
+    settings = await post('settings', { mark, model });
+    chat?.screen();
+    // the same in Settings. What was changed there and not saved yet stays, but for the model: this is the newer choice
+    if (dirty) { drawModels(); asSaved = ''; changed(); } else drawSettings();
+    await Promise.all([refreshHealth(), refreshLm()]);
+  },
+  // the answer comes when it is loaded or not; meanwhile Home says that it is loading
+  async load(ids) { const over = lmStep('load', 'lmstudio/reload', 'model', { unload: ids }); setTimeout(refreshHealth, 500); await over; } });
 let silent = false;                                            // it takes the question and says nothing: frozen, not closed
 const FROZEN = 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.';
 async function refreshHealth() {
@@ -581,7 +593,8 @@ function drawLm() {
     const words = offerWords(false);
     state = 'bad'; button = words.button;
     text = d?.error || words.low || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory.`;
-  } else if (!m) { state = 'bad'; text = lm.problem; }
+  } else if (!m) { state = 'bad'; text = lm.code === 'model gone' ? 'LM Studio no longer has the chosen model. Choose another one in the list, then save.' : lm.problem; }
+  else if (lm.failed) { state = 'bad'; text = lm.failed; button = 'Load it now'; }
   else if (m.loaded !== true) { text = `${m.name} is not loaded yet. It loads at your next question.`; button = 'Load it now'; }
   else if (m.context && m.context < Math.min(lm.wantedContext, m.maxContext || lm.wantedContext)) { text = 'It has room for questions, not for building apps.'; button = 'Load it again with more room'; }
   else { state = 'ok'; text = 'Ready.'; }
@@ -1281,10 +1294,10 @@ function drawProviderPart() {
 }
 
 function drawModels() {
-  const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : '';
+  const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : settings.localModel ?? '', mark = suggestedIn(settings);      // chosen before a cloud service was: it still is, for whoever comes back
   pick.innerHTML = '';
   pick.add(new Option('Whichever is loaded', ''));
-  for (const m of settings.models) pick.add(new Option(`${m.name}${m.loaded ? ' (loaded now)' : ''}`, m.id));
+  for (const m of settings.models) pick.add(new Option(modelLabel(m, mark), m.id));
   if (wanted && !settings.models.some((m) => m.id === wanted)) pick.add(new Option(wanted, wanted));
   pick.value = wanted;
   $('model-help').hidden = settings.models.length > 0;
@@ -1457,10 +1470,10 @@ async function loadSettings() {
 }
 /** The list of models, once LM Studio has sent it. Only the list is drawn: what is chosen on the page stays. */
 async function lateModels() {
-  let models;
-  try { ({ models } = await call('settings')); } catch { return; }
+  let models, suggested;
+  try { ({ models, suggested } = await call('settings')); } catch { return; }
   const pick = $('model-pick'), chose = pick.value;
-  settings.models = models;
+  settings.models = models; settings.suggested = suggested;
   drawModels();
   pick.value = chose;
 }

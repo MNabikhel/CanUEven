@@ -125,7 +125,7 @@ export function settingsView(env) {
   let language = 'en,zh';
   try { language = speechLanguages(env.STT_LANGUAGE).join(',') || 'auto'; } catch { /* shown as the default */ }
   return {
-    provider: serviceOf(env), model: env.LLM_MODEL || '', copilotModel: env.COPILOT_LAST_MODEL || '', language, chinese: chineseOf(env),
+    provider: serviceOf(env), model: env.LLM_MODEL || '', localModel: serviceOf(env) === 'lmstudio' ? '' : env.LMSTUDIO_LAST_MODEL || '', copilotModel: env.COPILOT_LAST_MODEL || '', language, chinese: chineseOf(env),
     showThinking: env.SHOW_THINKING === '1', think: env.THINK === '1', sendAfterPause: env.SEND_AFTER_PAUSE === '1', betterHearing: env.BETTER_HEARING === '1',
     lmWindow: env.LM_STUDIO_WINDOW !== '0',
     ownSpeech: ['STT_CMD', 'STT_URL', 'STT_MODEL'].find((name) => env[name]) ?? '', remoteUrl: env.REMOTE_URL || '',
@@ -192,8 +192,10 @@ export function settingsChanges(input, env) {
     if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${provider === 'copilot' ? COPILOT_GETS : service.company}.`);
   }
   // with Copilot the model says which company gets the words too: going back to it takes the one from before, not another company's
-  const before = provider === 'copilot' && provider !== now ? env.COPILOT_LAST_MODEL : '';
+  // and the model chosen in LM Studio is still the chosen one after a time with a cloud service. '' is a choice there: whichever is loaded
+  const before = provider === now ? '' : provider === 'copilot' ? env.COPILOT_LAST_MODEL : provider === 'lmstudio' && input.model === undefined ? env.LMSTUDIO_LAST_MODEL : '';
   if (now === 'copilot' && provider !== now) changes.COPILOT_LAST_MODEL = env.LLM_MODEL || '';
+  if (now === 'lmstudio' && provider !== now) changes.LMSTUDIO_LAST_MODEL = env.LLM_MODEL || '';
   if (input.model !== undefined || provider !== now) changes.LLM_MODEL = plain(input.model || before, 200, 'The model name');
 
   // LM Studio's own API token, for an LM Studio that has "Require Authentication" switched on
