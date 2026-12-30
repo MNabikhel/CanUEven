@@ -63,11 +63,14 @@ test('a file that passes ends with 0; one that fails, crashes, hangs or has no c
 
 test('in parts, as GitHub shares them out: together every check file, each once; a wrong part is an error, never fewer files without a word', async () => {
   const real = path.join(import.meta.dirname, 'all.mjs'), every = fs.readdirSync(import.meta.dirname).filter((f) => f.endsWith('.test.mjs')).map((f) => f.replace('.test.mjs', '')).sort();
+  const times = JSON.parse(fs.readFileSync(new URL('times.json', import.meta.url), 'utf8'));
+  assert.ok(times.others > 0 && Object.values(times.files).every((s) => s > times.others), 'times.json: seconds, and it names only files longer than the others');
   const listed = (part) => execFileSync(process.execPath, [real, '--list'], { encoding: 'utf8', env: { ...process.env, CHECKS_PART: part } }).split('\n')[0].split(' ');
   for (const of of [1, 2, 3]) {
     const parts = Array.from({ length: of }, (_, i) => listed(`${i + 1}/${of}`));
     assert.deepEqual(parts.flat().sort(), every, `${of} parts: these very check files, none left out and none twice`);
-    assert.ok(Math.max(...parts.map((p) => p.length)) - Math.min(...parts.map((p) => p.length)) <= 1, `${of} parts of one size`);
+    const long = parts.map((p) => p.reduce((sum, f) => sum + (times.files[f] ?? times.others), 0));
+    assert.ok(Math.max(...long) - Math.min(...long) <= times.others + 1e-6, `${of} parts of one length, by times.json, but for one ordinary file: ${long}`);
   }
   // and run, not only listed. A check that starts this program again gets all its files: the part is not handed on
   const alone = `${HEAD}test('the part is not handed on', () => { if ('CHECKS_PART' in process.env) throw new Error('it was'); });`;
@@ -80,6 +83,32 @@ test('in parts, as GitHub shares them out: together every check file, each once;
   for (const wrong of ['', '0/2', '3/2', '2', '1/2/3', 'x']) { const r = await run([], { CHECKS_PART: wrong }); assert.equal(r.code, 1, wrong); assert.match(r.out, /^CHECKS_PART is ".*"\. It has to be a part such as 1\/2/); }
   assert.equal((await run([], { CHECKS_PART: '4/4' })).code, 1, 'a part with no file in it is no pass');
   assert.equal((await run(['a'], { CHECKS_PART: '1/2' })).code, 1, 'a part of files that were named');
+});
+
+test('the parts are equally long, not equally many; a file nobody has timed counts as an ordinary one; the longest is begun first', async () => {
+  const names = ['a', 'b', 'c', 'd', 'e'], files = Object.fromEntries(names.map((n) => [`bridge/test/${n}.test.mjs`, good()]));
+  const part = async (f, CHECKS_PART) => { const r = await f.run(['--list'], { CHECKS_PART }); assert.equal(r.code, 0, r.out); return r.out.split('\n')[0]; };
+  const timed = folder({ ...files, 'bridge/test/times.json': '{ "others": 2, "files": { "b": 6, "gone": 90 } }' });
+  assert.deepEqual([await part(timed, '1/2'), await part(timed, '2/2')], ['b e', 'a c d'], 'the long one with one other, against three; a file that is gone counts for nothing');
+  assert.equal((await timed.run(['--list'])).out, 'b a c d e\n', 'and this is the order they are begun in'); assert.equal((await timed.run(['--list', 'a', 'b'])).out, 'b a\n');
+  for (const broken of [undefined, '', '{}', 'null', '{ "files": null }', '{ "others": "2", "files": { "b": "x", "c": -3, "d": "1" } }']) {
+    const f = folder(broken === undefined ? files : { ...files, 'bridge/test/times.json': broken });
+    assert.deepEqual([...(await part(f, '1/3')).split(' '), ...(await part(f, '2/3')).split(' '), ...(await part(f, '3/3')).split(' ')].sort(), names, `with this list no file is lost either: ${broken}`);
+  }
+  // Written anew after a whole run that went well, and only then.
+  const slow = `${HEAD}test('takes its time', () => new Promise((r) => setTimeout(r, 1200)));`;
+  const f = folder({ 'bridge/test/q1.test.mjs': good(), 'bridge/test/q2.test.mjs': good(), 'bridge/test/q3.test.mjs': good(), 'bridge/test/z.test.mjs': slow }), list = path.join(f.top, 'bridge', 'test', 'times.json');
+  const r = await f.run(['--times'], { CI: 'true' }); assert.equal(r.code, 0, r.out);
+  const kept = JSON.parse(fs.readFileSync(list, 'utf8')); assert.ok(kept.others > 0, JSON.stringify(kept));
+  assert.match(r.out, new RegExp(`\\ntimes\\.json names the ${Object.keys(kept.files).length} longest files; every other counts as ${kept.others} s\\.`));
+  // Held against the times the run itself printed (to a tenth of a second), so that a busy computer changes nothing: named is what took more than twice the one in the middle.
+  const took = [...r.out.matchAll(/\/4 (\w+)\.test\.mjs ([\d.]+) s/g)].map(([, n, s]) => [n, Number(s)]), middle = took.map(([, s]) => s).sort((a, b) => b - a)[2];
+  assert.equal(took.length, 4, r.out);
+  for (const [n, s] of took) if (Math.abs(s - 2 * middle) > 0.2) assert.equal(kept.files[n] === undefined, s < 2 * middle, `${n}: ${s} s, the one in the middle ${middle} s, ${JSON.stringify(kept)}`);
+  f.write('bridge/test/z.test.mjs', good());
+  fs.writeFileSync(list, '{ "others": 1, "files": { "z": 9 } }'); f.write('bridge/test/q1.test.mjs', `${HEAD}test('fails', () => { throw new Error('no'); });`);
+  assert.equal((await f.run(['--times'])).code, 1); assert.equal(fs.readFileSync(list, 'utf8'), '{ "others": 1, "files": { "z": 9 } }', 'a run with a failure measures nothing');
+  assert.equal((await f.run(['--times', 'z'])).code, 1, 'nor do files that were named'); assert.equal((await f.run(['--times'], { CHECKS_PART: '1/2' })).code, 1, 'nor a part');
 });
 
 test('--near: what changed comes first, then the rarest shared word, committed or not', async () => {

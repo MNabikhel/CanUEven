@@ -3,7 +3,9 @@
 //   npm test -- orders 'hears*'     only orders.test.mjs and the files whose names begin with "hears"
 //   npm test -- --near              the check files that fit what was changed (near.mjs says how); --near COMMIT: changed since then
 //   npm test -- --near --list       only their names
-//   CHECKS_PART=1/2 npm test        every second check file, and 2/2 the others: GitHub shares them out like that (checks.yml)
+//   CHECKS_PART=1/2 npm test        half of the check files, and 2/2 the others: GitHub shares them out like that (checks.yml)
+//   npm test -- --times             every check, and when all is well how long each file took is written to times.json
+// The parts are made equally long, not equally many, by what times.json says; a file it does not name counts as an ordinary one.
 // It prints what failed and one line at the end, and ends with 1 when anything failed or nothing ran.
 import { run } from 'node:test';
 import fs from 'node:fs';
@@ -16,7 +18,7 @@ process.exitCode = 1;                             // until every file has been h
 const dir = path.dirname(fileURLToPath(import.meta.url)), github = Boolean(process.env.CI), args = process.argv.slice(2), began = Date.now();
 process.chdir(path.join(dir, '..'));
 const flag = (name) => { const at = args.indexOf(name); return at >= 0 && Boolean(args.splice(at, 1)); };
-const list = flag('--list'), choose = flag('--near'), limit = flag('--limit') ? Number(args.pop()) : 420_000;   // --limit is for all.test.mjs
+const list = flag('--list'), measure = flag('--times'), choose = flag('--near'), limit = flag('--limit') ? Number(args.pop()) : 420_000;   // --limit is for all.test.mjs
 const stop = (why) => { console.error(why); process.exit(1); };
 const all = fs.readdirSync(dir).filter((f) => f.endsWith('.test.mjs')).sort();
 const plain = (w) => w.replace(/^'|'$/g, '').replace(/^.*[\\/]/, '').replace(/\.test\.mjs$/, ''), fits = (f, w) => (plain(w).endsWith('*') ? f.startsWith(plain(w).slice(0, -1)) : f === `${plain(w)}.test.mjs`);
@@ -27,14 +29,22 @@ const [nth, of] = share === undefined ? [1, 1] : (share.match(/^([1-9])\/([1-9])
 if (!(nth <= of)) stop(`CHECKS_PART is "${share}". It has to be a part such as 1/2 or 2/2.`);     // an empty one too: never a part fewer without a word
 if (of > 1 && (choose || args.length)) stop('CHECKS_PART is for all the check files: name none, and leave out --near.');
 
-let files = all.filter((_, i) => i % of === nth - 1);
+// The longest first (one that began last would keep everyone waiting), each to the part that has the least to do so far. Without the list, or with an old one, the parts end less evenly; no file is lost.
+const known = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'times.json'), 'utf8')) ?? {}; } catch { return {}; } })();
+const seconds = (f) => [known.files?.[f.replace('.test.mjs', '')], known.others].find((s) => s > 0) ?? 1;
+const longest = (names) => [...names].sort((a, b) => seconds(b) - seconds(a) || (a < b ? -1 : 1));
+const parts = Array.from({ length: of }, () => ({ names: [], sum: 0 }));
+for (const f of longest(all)) { const least = parts.reduce((a, b) => (b.sum < a.sum ? b : a)); least.names.push(f); least.sum += seconds(f); }
+
+let files = parts[nth - 1].names;
+if (measure && (of > 1 || choose || args.length)) stop('--times is for every check file at once: name none, and leave out --near and CHECKS_PART.');
 if (choose) {
   if (args.length > 1) stop('Give --near one commit, or none.');
   try { const picked = near(dir, all, args[0]); files = picked.files; console.log(picked.said); } catch (e) { stop(e.message); }
 } else if (args.length) {
   const unknown = args.filter((w) => w.startsWith('--') || !all.some((f) => fits(f, w)));
   if (unknown.length) stop(`There is no such check file: ${unknown.join(' ')}`);
-  files = all.filter((f) => args.some((w) => fits(f, w)));
+  files = longest(all.filter((f) => args.some((w) => fits(f, w))));
 }
 if (!files.length && !choose) stop(`There are no check files in ${dir}`);
 const still = () => { if (choose) console.log(`This was a choice, ${files.length} of ${all.length} check files. The full "npm test" is still needed before a push.`); if (of > 1) console.log(`This was part ${nth} of ${of}: ${files.length} of ${all.length} check files. The others are in the other ${of === 2 ? 'part' : 'parts'}.`); };
@@ -51,7 +61,7 @@ process.on('exit', () => {
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 process.setMaxListeners(0);                       // each run() listens for the end of this program
 
-const total = { files: 0, checks: 0, failed: 0, skipped: 0 }, bad = [], running = new Map();
+const total = { files: 0, checks: 0, failed: 0, skipped: 0 }, bad = [], running = new Map(), took = new Map();
 const long = (ms) => (ms < 60_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.floor(ms / 60_000)} min ${Math.floor(ms / 1000) % 60} s`);
 const cut = (text, most) => (text.length > most ? `${text.slice(0, most)} [...]` : text).trimEnd().replace(/^/gm, '    ');
 
@@ -74,7 +84,7 @@ async function check(file) {
       cut(String(cause?.message ?? cause), 1500), ...(at && !itself ? [`    ${at.trim()}`] : []));
     if (itself || github) tail = true;
   }
-  clearTimeout(late); running.delete(file);
+  clearTimeout(late); running.delete(file); took.set(file, (Date.now() - from) / 1000);
   if (!checks && !failed && !left.length) { failed++; wrong = tail = true; out.push(`FAILED test/${file}  NO CHECK RAN in it`); }
   if (tail && printed.length) out.push('  it printed (the end of it):', cut(printed.join('').slice(-4000), 4000));
   total.files++; total.checks += checks; total.failed += failed; total.skipped += left.length;
@@ -91,4 +101,11 @@ clearInterval(alive);
 const good = !bad.length && total.files === files.length, sum = `${total.files} ${total.files === 1 ? 'file' : 'files'}: ${total.checks} checks passed, ${total.failed} failed, ${total.skipped} left out, in ${long(Date.now() - began)}.`;
 if (!good) console.log(`\nNot good: ${bad.map(plain).join(' ')}`);
 console.log(sum); still();
+if (good && measure) {
+  // Only the files that take more than twice as long as the one in the middle are named: the others hardly change how the parts end.
+  const all = [...took].sort((a, b) => b[1] - a[1]), line = 2 * all[Math.floor(all.length / 2)][1], long = all.filter(([, s]) => s > line), rest = all.slice(long.length);
+  const others = Math.max(0.1, Math.round(rest.reduce((n, [, s]) => n + s, 0) / rest.length * 10) / 10);
+  fs.writeFileSync(path.join(dir, 'times.json'), `${JSON.stringify({ others, files: Object.fromEntries(long.map(([f, s]) => [f.replace('.test.mjs', ''), Math.round(s)])) }, null, 1)}\n`);
+  console.log(`times.json names the ${long.length} longest files; every other counts as ${others} s.`);
+}
 if (good) process.exitCode = 0;

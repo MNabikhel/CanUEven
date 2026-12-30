@@ -31,8 +31,10 @@ Changed words on a screen: search `bridge/test` for the old words and run every 
 
 Run it in the background: it says once a minute how far it is and which files are running. One run at a time on a
 computer. On GitHub the log also has every file with its time, and why a check was left out.
-There, Linux and Windows run it in two parts (`CHECKS_PART=1/2` and `2/2`, in the name of the run): it is every
-check only when both are green. For the same files here: `CHECKS_PART=1/2 npm test`.
+There, two or three machines share the files (`CHECKS_PART=1/2` and `2/2`, in the name of the run): it is every
+check only when all parts are green. For the same files here: `CHECKS_PART=1/2 npm test`.
+The parts are equally long by `bridge/test/times.json`. When long files have become shorter, or parts on GitHub
+end minutes apart, write it anew: `npm test -- --times` (every check, with nothing else running).
 
 ## 3. The start files and a day with the app
     cd bridge && env -u ORT_DISABLE_TELEMETRY node test/real-start.mjs   # about 70 s; downloads Node.js, parts, speech model
