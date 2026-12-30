@@ -736,7 +736,8 @@ const table = [
   ['no network', { health: good, pc: pc({ targets: [] }) }, 'no network', /Connect this computer to Wi-Fi/],
   ['Work IQ without an encrypted way', { health: good, pc: pc({ targets: [], encryptedOnly: true }) }, 'no safe way', /no encrypted connection is set up/],
   ['the phone is there', { health: good, pc: here }, 'glasses', /glasses light up/],
-  ['the glasses did not take it', { health: good, pc: here, setup: { glasses: 'refused' } }, 'glasses', /did not take it/, true],
+  ['the glasses did not take it', { health: good, pc: here, setup: { glasses: 'refused' } }, 'first', /did not take it/, true],
+  ['... with a code from before', { health: good, pc: { ...here, phoneWay: 'open' }, setup: { glasses: 'refused' } }, 'glasses', /did not take it/, true],
   ['an ordinary browser', { health: good, pc: here, setup: { glasses: 'browser' } }, 'first', /tap Scan QR there/, true],
   ['no question yet', { health: good, pc: here, setup: { glasses: 'glasses' } }, 'question', /Why is the sky blue/],
   ['... but on an earlier day', { health: good, pc: here, setup: { glasses: 'glasses' }, before: true }, 'daily', /Tap the touchpad/],
@@ -772,7 +773,10 @@ test('each part of Home belongs to a state, stays hidden until then, and every p
   for (const id of new Set(Object.values(setup.HOME_PARTS).flat())) assert.match(home, new RegExp(`id="${id}"[^>]* hidden>`), id);
   // the code stands in the states that need it scanned, and is a press away in the others
   for (const [state, parts] of Object.entries(setup.HOME_PARTS)) assert.equal(parts.includes('connect'), ['first', 'away'].includes(state), state);
-  assert.equal((home.match(/class="text show-code"/g) ?? []).length, 2);
+  assert.equal((home.match(/class="text show-code"/g) ?? []).length, 1, 'one, always at the same place');
+  // it says why the code went, in every language, right under the title
+  const hides = home.match(/id="phone-hides">([^<]+)</)?.[1] ?? ''; assert.ok(chinese(inZh(hides)), hides);
+  assert.ok(home.indexOf('id="scan-again"') < home.indexOf('id="phone-line"') && home.indexOf('id="phone-line"') < home.indexOf('id="home-wait"'));
   // blue means "do this next": none where all is well
   for (const part of ['home-build', 'works', 'home-glass', 'connect']) { const from = home.indexOf(`id="${part}"`), end = home.indexOf('class="gap', from); assert.doesNotMatch(home.slice(from, end < 0 ? undefined : end), /class="btn next"/, part); }
   assert.deepEqual([...panel.matchAll(/<button class="go" data-go="([a-z]+)"/g)].map((m) => m[1]), ['home', 'try', 'apps', 'things', 'connectors', 'settings']);
@@ -1004,7 +1008,10 @@ test('while no AI is chosen Home notices the glasses, and says what they can do 
   for (const asked of ['', 'answered', 'failed']) assert.deepEqual(at({ setup: { ...on, asked } }), ['Your glasses are connected', 'Timers and lists work already. For questions, choose an AI.', false]);
   assert.deepEqual(at({ health: { ...down('unreachable'), stt: { ok: false, loading: true, error: 'On its way.' } } }), ['Your glasses are connected', 'For questions, choose an AI.', false], 'nothing is heard yet');
   // nobody there, gone again, not known yet, or a phone whose glasses are not known yet: as without glasses
-  for (const more of [{ pc: null }, { pc: pc() }, { pc: pc({ phoneSeenAt: now - 80000 }) }, { setup: null }, { setup: { glasses: '' } }]) assert.deepEqual(at(more), today);
+  for (const more of [{ pc: null }, { pc: pc() }, { pc: pc({ phoneSeenAt: now - 80000, targets: [] }) }, { setup: null }, { setup: { glasses: '' } }]) assert.deepEqual(at(more), today);
+  // it was here and has gone: it has to scan again, and why, as with an AI
+  const gone = { phoneSeenAt: now - 80000 }; assert.deepEqual(at({ pc: pc(gone) }), ['Ready for the glasses', 'The page stops when the phone locks. Scan the code again.', false]);
+  for (const [more, says] of [[{ addressChanged: true }, /address has changed/], [{ phoneOldCodeAt: now - 1000 }, /old code/]]) { const is = at({ pc: pc({ ...gone, ...more }) }); assert.equal(is[0], 'Ready for the glasses'); assert.match(is[1], says); assert.equal(is[2], true); }
   // the page is open on the phone, and not on the glasses: what to do about it
   for (const [glasses, title, says] of [['browser', 'Connect your glasses', /tap Scan QR there/], ['refused', 'Put your glasses on', /did not take it/], ['lost', 'Put your glasses on', /lost the glasses/]]) {
     const is = at({ setup: { glasses } }); assert.equal(is[0], title); assert.match(is[1], says); assert.equal(is[2], true); assert.deepEqual(at({ setup: { glasses }, pc: pc() }), today);

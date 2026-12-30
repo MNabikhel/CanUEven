@@ -364,7 +364,7 @@ test('after an update a phone with its old code: Home says so in sight, opens th
     if (width === 390) {
       await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('health');
       await line.waitFor({ state: 'hidden' }); assert.equal(await code.isVisible(), false, 'it was scanned');
-      assert.equal(await page.locator('#works-code').isVisible(), true, 'and is a press away, as before');
+      assert.equal(await page.locator('#phone-code').isVisible(), true, 'and is a press away, as before');
     }
     assert.deepEqual(page.faults, []);
   }));
@@ -408,7 +408,7 @@ test("Home begins with the one-time sign-in at Even's site until an Even app has
   await seen('browser', 'camera12');
   await until('the camera opened it', async () => /ordinary browser/.test(await page.locator('#lead').textContent())); assert.equal(await steps.count(), 3, 'a camera needs no sign-in');
   await seen('glasses', 'evenapp1');
-  await page.locator('#glass-code button').click(); await page.locator('#connect').waitFor();
+  await page.locator('#phone-code').click(); await page.locator('#connect').waitFor();
   assert.equal(await steps.count(), 2); assert.equal((await heard()).match(/- listitem/g).length, 2); assert.doesNotMatch(await heard(), /sign in/i);
 
   // the program starts again and knows of no phone; this page does. How far the phone got is said late: nothing is shown and then taken back

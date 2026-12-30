@@ -29,8 +29,7 @@ function controls() {
       const details = [...html.slice(0, m.index).matchAll(/<details\b[^>]*>/g)].at(-1)[0];
       const words = /^\s*<span>([^<&]*)/.exec(html.slice(m.index + tag.length))?.[1];
       key = attr(details, 'id') ? `summary:#${attr(details, 'id')}` : `summary:${words.trim().replace(/ /g, '-')}`;
-    } else if (!key && /\bshow-code\b/.test(attr(tag, 'class') ?? '')) key = 'text:show-code';
-    else if (!key && html.slice(0, m.index).lastIndexOf('id="own-back"') > html.slice(0, m.index).lastIndexOf('</p>')) key = 'text:own-back';
+    } else if (!key && html.slice(0, m.index).lastIndexOf('id="own-back"') > html.slice(0, m.index).lastIndexOf('</p>')) key = 'text:own-back';
     found.push(key || tag);
   }
   return found;

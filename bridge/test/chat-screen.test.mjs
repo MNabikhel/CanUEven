@@ -295,7 +295,8 @@ test('every place on the list is known, marked where it is on the page, and only
   const listed = fs.readFileSync(at('test/fixtures/chat-places.txt'), 'utf8').trim().split(' ');
   assert.deepEqual(Object.keys(PLACES).sort(), [...listed].sort());
   const s = await screen(t, { places: listed, quick: true }), went = [], go = (to) => went.push(to);
-  for (const name of listed) assert.equal(await show(name, undefined, go), s.marks[name], name);
+  // who asks for the button of the code gets the code itself
+  for (const name of listed) assert.equal(await show(name, undefined, go), s.marks[name === 'home.show-code' ? 'home.connect' : name], name);
   assert.equal(s.main.querySelectorAll('.chat-here').length, 1, 'one mark at a time');
   const details = s.page.createElement('details'), inside = s.page.createElement('div'); inside.dataset.place = 'work.iq'; details.append(inside); s.marks['work.iq'].remove(); s.main.append(details);
   await show('work.iq', undefined, go); assert.equal(details.open, true);
@@ -380,7 +381,7 @@ test('text grows with the browser\'s text size, and the chat does not cover what
 
 test('the answer about a phone that does not connect opens that fold, also when the day\'s Home hides the code', async (t) => {
   const s = await screen(t, { places: ['home.connect-help'] }), button = s.page.createElement('button');
-  button.setAttribute('id', 'works-code'); button.setAttribute('aria-expanded', 'false'); button.id = 'works-code';
+  button.setAttribute('id', 'phone-code'); button.setAttribute('aria-expanded', 'false'); button.id = 'phone-code';
   const block = s.page.createElement('div'), fold = s.marks['home.connect-help'], details = s.page.createElement('details');
   block.hidden = true; details.append(fold); block.append(details); s.main.append(button, block);
   button.click = () => { block.hidden = false; };

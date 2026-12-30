@@ -331,6 +331,11 @@ seconds; after two answers that came too late, timers start at once for half an 
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was
   the iPhone's switch for the local network.
+- **The code that hides after the scan** (new after 0.7.3): the person with real glasses was confused when it
+  went and had trouble getting it back. Since then one line on Home says why it went and has the button for it. Checked in
+  Chromium at four sizes, in English and Chinese, light and dark, with a stand-in for the phone: scanned, gone and scanned
+  again, a second phone, LM Studio off, no AI, glasses that did not take the page. Nobody has tried it with
+  real glasses, the real Even app or a phone that really locks.
 - **The pictures in these guides** were made on December 22, 2026. The app pictures are painted from the
   apps' own drawing code, with made-up names, dates and meetings. The screens are from Chromium with a
   stand-in model, and the simulator picture is the simulator on Linux. None shows real glasses.

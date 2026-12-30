@@ -62,9 +62,10 @@ what is the address of a good pasta recipe
 test('ordinary questions are not taken for questions about this program', () => {
   const taken = ORDINARY.filter((q) => ours(q));
   assert.ok(taken.length <= 5, `${taken.length} of ${ORDINARY.length}: ${taken.join(' | ')}`);
+  for (const q of ['how often should I scan again for viruses', 'I have to scan again for my knee']) assert.ok(!ours(q), q);
 });
 
 test('questions about this program still are', () => {
   for (const q of ['where do I put my key', 'how do I connect my phone', 'what is LM Studio', 'it does not work', 'how do I set this up', 'my glasses show nothing', 'which model should I use', 'is this thing free',
-    'where do i start', 'what do I do now', '手机连不上怎么办', '密钥在哪里填', '怎么开始', '它为什么听不见我']) assert.ok(ours(q), q);
+    'I need to scan again', 'where do i start', 'what do I do now', '手机连不上怎么办', '密钥在哪里填', '怎么开始', '它为什么听不见我']) assert.ok(ours(q), q);
 });

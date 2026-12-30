@@ -511,6 +511,8 @@
     <div class="near" id="settings-held" role="status" hidden><p>CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.</p></div>
     <!-- a phone still uses a code from before 0.7.0: the code opens right under this, and it goes once the new one was scanned -->
     <div class="near" id="scan-again" hidden><p>Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.</p><p style="margin-top:16px"><button type="button" class="btn next show-code" id="scan-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div>
+    <!-- the code goes once a phone has scanned it: why, and the way back to it, always at this place. It opens right under this line -->
+    <p class="buttons" id="phone-line" style="margin-top:16px" hidden><button type="button" class="text show-code" id="phone-code" aria-expanded="false" aria-controls="connect" aria-describedby="phone-hides">Show the code for the phone</button><span class="small soft" id="phone-hides">The QR code hides after the scan. If the phone locks, scan again.</span></p>
     <div class="gap buttons soft" id="home-wait" hidden><span class="spin"></span><span id="home-wait-text"></span></div>
     <!-- no AI is chosen yet: the display of Try it (#glasses) stands here meanwhile, with three sentences to press (panel/try-first.js) -->
     <div class="near" id="home-try" hidden>
@@ -574,7 +576,7 @@
     <div class="gap" id="along" hidden></div><!-- "Take it along": what is pasted here, as the glasses show it (panel/along.js) -->
     <div class="gap" id="desk" hidden></div>
     <!-- the phone is there: what the glasses show, until the first question is answered -->
-    <div class="stage" id="home-glass" hidden><div><div class="lens"><canvas id="home-lens" role="img" aria-label="What the glasses show"></canvas></div><p id="glass-code" style="margin-top:20px"><button type="button" class="text show-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div></div>
+    <div class="stage" id="home-glass" hidden><div><div class="lens"><canvas id="home-lens" role="img" aria-label="What the glasses show"></canvas></div></div></div>
     <!-- all is well: a wish for an app, how some look, and what is running -->
     <div class="gap" id="home-build" hidden>
       <label class="above big" for="home-want">What app do you want on your glasses?</label>
@@ -585,7 +587,6 @@
       <div class="ends" id="shortcut-home" hidden></div>
       <div class="ends">
         <details class="short" id="running"><summary><span id="running-name">Everything works</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary><div class="in arrive"><dl class="facts" id="facts"></dl></div></details>
-        <button type="button" class="text show-code" id="works-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button>
       </div>
     </div>
     <!-- the code for the phone, and the steps to it; the first of them until an Even app has opened the code (panel.js) -->
