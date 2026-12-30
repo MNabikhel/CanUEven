@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { hearsOf, sentenceOf, whatFits } from '../glassapps/hears.mjs';
+import { SAID as WAIT } from '../glassapps/runner.mjs';
+import { LIMITS } from '../glassapps/box.mjs';
 import { spokenAgain, correction } from '../answers.mjs';
 import { wishFor, changeFor } from '../builder/wish.mjs';
 import { makeMaker } from '../builder/maker.mjs';
@@ -18,6 +20,7 @@ import { convert } from './make-traditional.mjs';
 import { L } from '../glasses/lens.js';
 import { LINES, LINE_WIDTH, pixelsOf, widthOf } from '../glasses/text.js';
 
+WAIT.ms = 20000; LIMITS.turnMs = 10000;   // not about slowness (test/hears-slow.test.mjs is): a busy computer must not fail these
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-all-')), appsFolder = path.join(folder, 'apps'), HOUR = 3600000, DAY = 24 * HOUR;
 let maker = null;
 const ctxFor = (text, more = {}) => {
