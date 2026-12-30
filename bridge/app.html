@@ -814,7 +814,7 @@ const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption
 const offersApps = () => isHome() && !inTheWay() && !first.guides && !busy && !micWanted() && !closed;
 /** Back to the first screen: from an answer or a message, with a double tap. It never says "ready" when it is not. */
 function goHome() {
-  toolText = null; finishing = null;
+  cleared = false; toolText = null; finishing = null;
   const why = notReady(menuLang), keeps = lost();
   if (why && !keeps) show(why); else showHome();
   say(why && !keeps ? why : homeText());
@@ -867,7 +867,7 @@ const tools = makeTools({
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
   // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here; so are other settings (another AI).
   // Not while the microphone is on: what is being said was meant for the AI this page names, and the computer refuses to send it elsewhere
-  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); if (r?.settings && !micWanted()) newsLook ??= checkHealth().then(upToDate).finally(() => { newsLook = null; }); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name.startsWith('stage-wait') && typeof r?.wiped === 'string') heardWiped(r.wiped); if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); if (r?.settings && !micWanted()) newsLook ??= checkHealth().then(upToDate).finally(() => { newsLook = null; }); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); if (/^(?:reminders|day|did)-/.test(name)) askDay(); return r; }),
   ask: (text) => askText(text), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,
@@ -940,10 +940,19 @@ setInterval(() => { tools.tick(); toolButtons(); }, 1000);
 for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { if (!toolDoes(what) && what === 'tap') toggle(); };   // a tap the tool leaves to the page asks
 
 // ---- asking -------------------------------------------------------------------------
+let questionWiped = null;                  // while a question is under way: everything was forgotten on another screen, or (true) Work IQ went off
 /** Sends a question, or a change to an answer (again: 'more', 'shorter' ...), and shows what
  *  comes back as it comes. question: the words, when they are known already (typed). */
 async function ask(route, init, { question = '', again = '', whole = null } = {}) {
-  const before = card;
+  let before = card, cameUnder = null, ended = false, withWork = false, workLeft = false;     // cameUnder: the computer's mark when this question came in; withWork: Work IQ was on then. Not known until it says what it heard
+  cleared = false;
+  // the answer from before goes. The question itself ends when it was asked before that too: the computer stops the model
+  questionWiped = (work = false) => {
+    if (card === before) card = null;
+    before = null; workLeft ||= work;
+    if (!again && !(workLeft && withWork) && !(cameUnder !== null && Number(cameUnder) < Number(wipedSeen))) return;
+    ended = true; liveNew = null; asking?.abort();
+  };
   const begin = (q, more) => { card = newCard(q, { lang: waitingLang(q, menuLang, health?.stt?.chinese), ...more }); };   // until the computer says
   // "more" goes on behind what is there, on a page of its own; anything else starts at the top
   const beginAgain = (how) => (how === 'more' && before ? { ...before, note: wordsFor(before.lang).thinking, fresh: '', tip: '', writing: true } : newCard(before?.q ?? '', { lang: before?.lang, turn: before?.turn }));
@@ -955,8 +964,11 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, card: tools.card, offered: tools.offered, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
+      if (ended) return;
       if (ev.heard) {
-        replacing = '';
+        replacing = ''; cameUnder = ev.wiped ?? wipedSeen ?? ''; withWork = ev.source === 'open';
+        if (wipedSeen !== null && Number(cameUnder) > Number(wipedSeen)) heardWiped(cameUnder); else if (Number(cameUnder) < Number(wipedSeen) || (workLeft && withWork)) questionWiped();
+        if (ended) return;
         if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
         if (ev.again && !again) { how = ev.again; card = before?.turn && before.turn === ev.turn ? beginAgain(how) : newCard(ev.heard); }   // "shorter", said out loud
         else if (!again) begin(ev.heard);
@@ -977,8 +989,10 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     r = await callAsk(route, init, onEvent);
     if (r.resend) r = await callAsk(whole.route, { ...whole.init, headers: init.headers }, onEvent);
   } catch (e) { problem = Object.assign(e, { asks }); }
+  await endLive();                         // the glasses can take a moment here: what is forgotten meanwhile still ends this question
+  questionWiped = null;
+  if (ended) { card = null; lastAsked = { q: '', turn: '' }; return { wiped: true }; }
   const wrote = card !== before && card?.fresh;
-  await endLive();
   if (problem) {
     // What has arrived is not thrown away: a stopped or broken-off answer can still be read, and
     // a change that did not work leaves the answer as it was.
@@ -1032,6 +1046,8 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     if (heard) { question = await heard(); typedIt = Boolean(question); init = { ...init, body: JSON.stringify({ text: question }) }; }
     const r = heard && !question ? { silent: true } : await ask(route, init, { question, again, whole });
     mayBeWrong = Boolean(card || lastAsked.turn);
+    if (r.silent) cleared = false;                                           // that screen says something else, and nothing is offered any more
+    if (r.wiped || cleared) { next = ''; cleared = true; return; }          // forgotten while it was being answered: the first screen (working)
     if (known.pieces.some((p) => p.from === 'reminders')) askDay();         // one of them can have been taken back or moved by what was said
     if (spoken && !r.refused) report({ asked: r.heard || question ? 'answered' : 'silent' });
     if (closed || !(r.card || r.shown)) next = '';
@@ -1045,6 +1061,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
         card.tip = first.answered(pages[0], { lang: card.lang, byHold, picture: pictured, fits });
       }
       await showCard({ same: false });
+      if (cleared) { next = ''; return; }                                    // forgotten while the glasses drew it
       arrived(LATE_MS);
       say(r.shown || typedIt || again ? r.reply : `Q: ${r.heard}\n\n${r.reply}`);
     } else if (spoken && !r.heard && !r.refused && !typedIt) {
@@ -1197,6 +1214,7 @@ const working = (on) => {
   begunFor = on ? begunFor || shownAi : '';
   busy = on; busySince = performance.now(); thinkNow = null; asking = on ? new AbortController() : null;
   lensBusy(on); askState(); talkButton(listening); answerButtons();
+  if (!on && cleared) setTimeout(upToDate, 0);
   if (!on && next) { const does = next; next = ''; setTimeout(() => change(does)); }
   if (state === 'browser' || state === 'refused') $('talk-row').hidden = !on;   // no microphone here, but there is an answer to stop
 };
@@ -1636,16 +1654,21 @@ let goesTo = '';                           // the sentences about where question
 // than the last one heard from counts.
 let healthAsked = 0, healthSeen = 0;
 // The computer's mark of the last "forget everything", as this page last heard it. null: not heard from yet.
-let wipedSeen = null;
+let wipedSeen = null, cleared = false;     // cleared: the display still shows what was forgotten, or offers it. The first screen takes its place as soon as nothing is in the way
+/** What was asked and answered goes, also what a question under way would bring back. Then the first screen, after this check has drawn the rest. */
+function letGo(work) {
+  if (questionWiped) questionWiped(work); else { card = null; lastAsked = { q: '', turn: '' }; mayBeWrong = false; cleared = true; }
+  setTimeout(upToDate, 0);
+}
 function heardWiped(wiped = '') {
   const clear = wipedSeen !== null && wiped !== wipedSeen;       // also a mark that is gone: then nobody can tell
   wipedSeen = wiped;
-  if (clear) { card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons(); known = NO_DAY; askDay(); }
+  if (!clear) return;
+  letGo(false); tools.forgetAll(); toolButtons(); known = NO_DAY; askDay();
 }
 /** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
 function leaveWorkIq() {
-  card = null; lastAsked = { q: '', turn: '' }; tools.leaveWorkIq(); toolButtons();
-  if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
+  letGo(true); tools.leaveWorkIq(); toolButtons();
 }
 async function checkHealth() {
   const mine = ++healthAsked;
@@ -1714,6 +1737,7 @@ setInterval(() => { if (health?.workIq?.on && !closed) checkHealth().then(upToDa
  *  is now, whichever check saw it first. An answer or a problem from a question stays in view. */
 async function upToDate() {
   if (!started || listening || starting || busy || closed || leaving || tools.open) return;
+  if (cleared) return goHome();
   const was = $('lens').textContent;
   // the first screen without the computer stays as long as it has something to show; the clock on it goes on by itself. (An answer can say the same words: it stays.)
   if (!cardShown && OFF.some((words) => was.includes(words))) { if (!lost() && !micWanted()) goHome(); return; }

@@ -120,9 +120,9 @@ test('code that does not end is stopped, and cannot catch that', async () => {
   for (const [name, r] of Object.entries({ loop, jobs, regex })) { assert.ok(r.late >= 1, `${name}: ${JSON.stringify(r)}`); assert.equal(r.ended, '', name); }
   assert.equal(load.ready.ok, false);
   // Jobs that each wait for the next are all kept, so these fill the box's memory. Whether that or the time ends them
-  // depends on how fast the computer is: either way the turn is over, inside the box.
+  // depends on how fast the computer is: either way the turn is over, by a limit of the box.
   const kept = await box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });', { limits: { turnMs: 500 } });
-  assert.equal(kept.ready.ok, true); assert.equal(kept.ended, '', JSON.stringify(kept));
+  assert.equal(kept.ready.ok, true); assert.ok(kept.ended === 'memory' || (kept.late >= 1 && kept.ended === ''), JSON.stringify(kept));
 });
 
 test('a function of the engine itself that does not come back is ended from outside', async () => {
