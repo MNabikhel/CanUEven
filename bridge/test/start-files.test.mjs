@@ -507,11 +507,17 @@ test('What Home and the glasses are quoted as saying in README and the guide is 
 // The guide also names two earlier versions by their commit, on purpose.
 test('README and the guide: the ZIP of the main branch, the Mac way as open as the Windows one, and the way for somebody who has CanUEven already', () => {
   const branch = read('.github/workflows/checks.yml').match(/^ {6}- (\S+)\r?$/m)[1];
-  for (const [name, links] of [['README.md', 5], ['README.zh-CN.md', 5], ['docs/guide.md', 1]]) {
+  for (const [name, links] of [['README.md', 7], ['README.zh-CN.md', 7], ['docs/guide.md', 1]]) {
     assert.deepEqual(read(name).match(/CanUEven\/archive\/(?![0-9a-f]{40}\.)[^)"\s]+/g), Array(links).fill(`CanUEven/archive/refs/heads/${branch}.zip`), name);
   }
   for (const name of ['README.md', 'README.zh-CN.md']) {
     for (const system of ['Windows', 'Mac']) assert.match(read(name), new RegExp(`<details open>\\r?\\n<summary><b>${system}</b>`), `${name}: ${system}`);
+  }
+  // the one line for Terminal: also over an older copy (-o: unzip would stop with a question), and it starts a file that is there
+  for (const name of ['README.md', 'README.zh-CN.md']) {
+    const lines = [...read(name).matchAll(/^cd ~ && curl -fL (\S+) -o CanUEven\.zip && unzip -oq CanUEven\.zip && bash CanUEven-(\S+?)\/(\S+)\r?$/gm)].map((m) => m.slice(1));
+    assert.deepEqual(lines.map(([, folder, file]) => [folder, file]), [[branch, 'mac-start.command'], [branch, 'linux-start.sh']], name);
+    for (const [, , file] of lines) assert.ok(fs.existsSync(path.join(root, file)), file);
   }
   for (const [name, words] of [['README.md', 'Already have CanUEven?'], ['README.zh-CN.md', '已经有 CanUEven？'], ['docs/guide.md', 'Already have CanUEven?']]) assert.ok(read(name).includes(words), name);
   // three places in the guide send people who have it to Step 1

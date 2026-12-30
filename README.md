@@ -58,6 +58,12 @@ Already have CanUEven? Do not download it again: open **Settings**, **Updates** 
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack into your own user folder (not Documents or Desktop).
 2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**. On a computer from work: stop here and ask IT first.
 3. Your web browser opens. Choose who answers and connect the phone.
+
+Or with one line: open **Terminal**, paste it and press **Return**. It downloads CanUEven into your user folder and starts it. If CanUEven is still open, close it first. On a computer from work, ask IT before you paste it.
+
+```
+cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/mac-start.command
+```
 </details>
 <details>
 <summary><b>Linux</b>: click to open</summary>
@@ -65,6 +71,12 @@ Already have CanUEven? Do not download it again: open **Settings**, **Updates** 
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip) and unpack into your own user folder.
 2. Right-click `linux-start.sh`, **Run as a Program** (or type `bash linux-start.sh`).
 3. Your web browser opens. Choose who answers and connect the phone.
+
+Or with one line: open **Terminal**, paste it and press **Return**. It downloads CanUEven into your user folder and starts it. If CanUEven is still open, close it first.
+
+```
+cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/linux-start.sh
+```
 </details>
 
 The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network. On a computer from work: stop here and ask IT first.

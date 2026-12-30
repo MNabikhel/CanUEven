@@ -59,6 +59,12 @@
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)并解压到你自己的用户文件夹（不要放在“文稿”或“桌面”）。
 2. 双击 `mac-start.command`。如果 Mac 不让打开：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。如果是工作单位的电脑：请到此为止，先问 IT 部门。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
+
+也可以只用一行命令：打开**终端**，粘贴后按**回车**。它会把 CanUEven 下载到你的用户文件夹并启动。如果 CanUEven 还开着，请先关闭。公司的电脑，请先问 IT 再粘贴。
+
+```
+cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/mac-start.command
+```
 </details>
 <details>
 <summary><b>Linux</b>：点击展开</summary>
@@ -66,6 +72,12 @@
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)并解压到你自己的用户文件夹。
 2. 右键点 `linux-start.sh`，选“作为程序运行”（或输入 `bash linux-start.sh`）。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
+
+也可以只用一行命令：打开**终端**，粘贴后按**回车**。它会把 CanUEven 下载到你的用户文件夹并启动。如果 CanUEven 还开着，请先关闭。
+
+```
+cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/linux-start.sh
+```
 </details>
 
 第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。如果是工作单位的电脑：请到此为止，先问 IT 部门。
