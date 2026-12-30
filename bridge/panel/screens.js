@@ -60,7 +60,7 @@ export const ZH = {
   'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.': 'CanUEven 认不出这个密钥。请检查是否复制完整，或者在“设置”里选择服务。',
   "Start LM Studio's server": '启动 LM Studio 的服务器', 'Or open LM Studio and switch the server on in its Developer tab.': '也可以打开 LM Studio，在 Developer 页里打开服务器。', 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   // Home: all is well
-  'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码',
+  'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码', 'The QR code hides after the scan. If the phone locks, scan again.': '扫描后，二维码会收起。手机锁屏后，请重新扫描。',
   'Everything works': '一切正常', 'Everything else works': '其他一切正常', 'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', Glasses: '眼镜', Connected: '已连接', 'Connected, with an old code': '已连接，用的是旧二维码',
   'CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.': 'CanUEven 启动时无法打开设置文件，可能有别的程序正在使用它。现在先用默认设置，你的文件没有改动。请关闭 CanUEven 再重新启动。',
   'Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.': '请用手机再扫一次二维码。在那之前，同一个 Wi-Fi 上的人能看到你的问题和回答。手机上现有的计时器和清单会在扫码后结束。',

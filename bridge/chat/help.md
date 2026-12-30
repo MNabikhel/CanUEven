@@ -245,6 +245,14 @@ en: There is no code without a network. With Work IQ on there is one only for an
 zh: 没有网络就没有码。开着 Work IQ 时，只有加密的连接（私人网络或 https 地址）才有码。
 place: home.connect
 
+## code-gone
+when: phone=now
+ask: the code disappeared; the qr code is gone; where did the qr code go; the code went away after the scan
+问: 二维码不见了; 二维码去哪了; 扫完二维码就没了
+en: The QR code hides after the scan. If the phone locks, scan again: "Show the code for the phone" on Home brings it back.
+zh: 扫描后，二维码会收起。手机锁屏后，请重新扫描：点主页上的“显示手机用的二维码”，它就会回来。
+place: home.connect
+
 ## port
 ask: another program is using; address in use; port 8787 is in use; address in use; another program is using the port; the port number changed
 问: 端口被占用; 8787 被占用; 端口变了
@@ -650,8 +658,8 @@ zh: 扫过这个码的手机都能使用这台电脑，所以只给你信任的�
 place: home.connect
 
 ## scan-again
-ask: do i have to scan every time; must i scan again; scan the code again each time
-问: 每次都要重新扫码吗; 还要再扫一次吗
+ask: do i have to scan every time; must i scan again; i need to scan again; scan the code again each time
+问: 每次都要重新扫码吗; 还要再扫一次吗; 我要重新扫码
 en: After the phone locked or the Even app was closed, scan the code on Home again. It changes a little after a scan, so use the one on the screen, not a saved picture.
 zh: 手机锁屏或关掉 Even 应用之后，请再扫一次主页上的码。每次扫过后码会有一点变化，所以请扫屏幕上的，不要用保存的图片。
 place: home.connect

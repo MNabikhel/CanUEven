@@ -346,8 +346,8 @@ Then ask the glasses **"What can you do?"**, or go on with [everything the glass
 
 Open the start file again as in [Step 2](#step-2-start-canueven), wait for CanUEven's page, and scan the code with the Even app. If you started the
 first time with the one line from the [front page](../README.md#start), the start file is in the folder
-`CanUEven-main` in your own user folder; do not paste the line every day, because it downloads everything again. If you see no
-code, press **Show the code for the phone**. LM Studio does not have to be opened
+`CanUEven-main` in your own user folder; do not paste the line every day, because it downloads everything again. The QR code
+hides after the scan. If you see none, press **Show the code for the phone** on Home, under the title. LM Studio does not have to be opened
 first: CanUEven opens it, starts its server and loads the model. Leave the start window open
 while the glasses are in use; closing it stops the answers.
 

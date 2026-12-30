@@ -209,6 +209,8 @@ const ASKED = {
   'what-leaves': 'Does anything leave this computer? | who can see my questions | is my data private | do you save my questions | 有内容会离开这台电脑吗？ | 我的问题会传出去吗 | 安全吗',
   company: 'This is a company computer | my work laptop blocks it | smart app control blocked it | 这是公司的电脑 | 公司電腦不讓運行',
   firewall: 'nothing happens after i scan the code | phone cant open the page | timeout after scanning the qr | how do i allow it in my firewall | 扫码后一直在加载 | 手机打不开页面',
+  'code-gone': 'the code went away | where has the qr code gone | the qr code disappeared after i scanned it | 二维码去哪了',
+  'scan-again': 'i need to scan it again | 我需要重新扫码',
   'connect-phone': 'where is the qr code | how do i pair my glasses | how do i connect g2 | 怎么配对眼镜',
   'kept-how-long': 'How long is my question kept? | how long do you remember this conversation | 我的问题会保存多久？',
   'what-can-glasses': 'What can my glasses do? | what can i ask them | what features does it have | 我的眼镜能做什么？',

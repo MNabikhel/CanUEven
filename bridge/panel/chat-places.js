@@ -6,7 +6,7 @@ const on = (screen, names) => Object.fromEntries(names.split(' ').map((name) => 
 export const PLACES = {
   ...on('home', 'home.model home.connect-help home.trouble'),
   'home.choose': { screen: 'home', reveal: ['home-ai'] },             // closed behind "Choose an AI", while there is something to try without one
-  'home.connect': { screen: 'home', reveal: ['scan-code', 'works-code', 'home-code'] },          // closed behind "Show the code for the phone"
+  'home.connect': { screen: 'home', reveal: ['scan-code', 'phone-code', 'home-code'] },          // closed behind "Show the code for the phone"
   ...on('try', 'home.sayings glasses.virtual'),                       // the sentences and the virtual glasses stand on Try it
   ...on('apps', 'apps.list apps.build apps.building apps.open apps.better'),
   ...on('connectors', 'connect.list connect.add'),
@@ -27,7 +27,7 @@ export const PLACES = {
 for (const [place, part] of Object.entries({ 'things.notes': 'kept', 'things.cards': 'cards', 'things.talks': 'talks', 'things.papers': 'papers', 'hearing.words': 'words' })) PLACES[place] = { screen: 'things', open: [`things-${part}`] };
 // the buttons a note's line sends to stand under the note, lower than the top of the list
 PLACES['things.notes'].see = '#things-kept [data-name="delete"]';
-PLACES['home.connect-help'] = { screen: 'home', reveal: ['scan-code', 'works-code', 'home-code'] };   // inside the code's block, which a day's Home hides
+PLACES['home.connect-help'] = { screen: 'home', reveal: ['scan-code', 'phone-code', 'home-code'] };   // inside the code's block, which a day's Home hides
 
 for (const one of ['lm-get', 'key', 'key-use', 'use-cloud']) PLACES[`home.${one}`] = PLACES['home.choose'];     // parts of that choice
 PLACES['apps.builder'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
@@ -69,8 +69,7 @@ async function bring(selector, wanted, below) {
 export async function show(place, values, go, { at, wanted = () => true, below = 0 } = {}) {
   unmark();
   if (values?.change && values.app && place === 'apps.build') place = 'apps.open';   // a change is asked on the app's own page
-  const code = place === 'home.show-code' && document.querySelector('#home-code');
-  if (code && !hidden(code)) place = 'home.connect';             // Home while no AI is chosen: its own button opens the code
+  if (place === 'home.show-code') place = 'home.connect';        // who asks for the code gets the code, not its button
   const known = Object.hasOwn(PLACES, place) ? PLACES[place] : null;
   if (!known) return null;
   const app = values?.app, now = at?.();

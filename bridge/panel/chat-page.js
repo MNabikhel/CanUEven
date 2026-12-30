@@ -34,7 +34,7 @@ export const MARKS = {
   'home.way': ['#way', 1],
   'home.build': ['#home-want', 1],
   'home.running': ['#running'],
-  'home.show-code': ['#works-code'],
+  'home.show-code': ['#phone-code'],
   'try.ask': ['#q', 1],
   'try.touch': ['#tool-row'],
   'try.more': ['#more-to-say'],

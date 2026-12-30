@@ -47,6 +47,9 @@ export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, no
   return steps.map((s, i) => (stuck >= 0 && i > stuck ? { title: s.title, state: '', detail: '' } : s));
 }
 
+/** Is a phone connected now? */
+export const phoneHere = (pc, now = Date.now()) => Boolean(pc?.phoneSeenAt) && now - pc.phoneSeenAt < HERE_MS;
+
 /** Does a phone that is here have the glasses? */
 export const glassesHere = (pc, setup, now = Date.now()) => setupSteps({ health: { ok: true }, pc, setup, now })[2].state === 'ok';
 
@@ -90,12 +93,14 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
     if (!['glasses', 'question', 'daily'].includes(next.state)) return what;                                   // no way in, or not asked yet
     return { ...what, lead: stt.ok ? `${what.lead} Your phone is connected: timers and lists work already.` : `${what.lead} Your phone is connected.` };
   };
+  const locked = (step) => (step.state === 'bad' && pc.phoneSeenAt ? step.detail : 'The page stops when the phone locks. Scan the code again.');      // a phone was here, or on an earlier day
   if (!llm.ok && own && llm.code === 'no model' && !lm) return is('starting', 'Looking for LM Studio...', 'Checking the model and the hearing.');      // whether one is on its way is known only from it
   if (getting) return meanwhile(is('loading', 'Getting a model', 'It is used as soon as it is here.'));
   if (!llm.ok && own && (llm.none || lm?.missing || lm?.unopened)) {
     const [, phone, glasses] = setupSteps({ health: { ok: true }, pc, setup, now });
     if (glasses.state === 'ok') return is('try first', 'Your glasses are connected', `${stt.ok ? 'Timers and lists work already. ' : ''}For questions, choose an AI.`);
     if (phone.state === 'ok' && glasses.state === 'bad') return is('try first', setup.glasses === 'browser' ? 'Connect your glasses' : 'Put your glasses on', glasses.detail, true);
+    if (pc?.phoneSeenAt && phone.state !== 'ok' && !noWayIn(pc)) return is('try first', 'Ready for the glasses', locked(phone), phone.state === 'bad');
     return is('try first', 'Try it now', 'This is what the glasses show. No glasses and no AI needed.');
   }
   if ((none || tooBig) && lm.download?.error) return meanwhile(is('no model', 'The download did not work', lm.download.error, true), true);
@@ -113,11 +118,12 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   const [, phone, glasses, asked] = setupSteps({ health: { ok: true }, pc, setup, openFor, now });
   if (phone.state !== 'ok') {
     if (noWayIn(pc)) return is(...noWayIn(pc));
-    if (pc.phoneSeenAt || before) return is('away', 'Ready for the glasses', phone.state === 'bad' && pc.phoneSeenAt ? phone.detail : 'The page stops when the phone locks. Scan the code again.', phone.state === 'bad' && Boolean(pc.phoneSeenAt));
+    if (pc.phoneSeenAt || before) return is('away', 'Ready for the glasses', locked(phone), phone.state === 'bad' && Boolean(pc.phoneSeenAt));
     return is('first', 'Connect your glasses', phone.state === 'bad' ? phone.detail : 'This computer is ready.', phone.state === 'bad');
   }
   if (glasses.state !== 'ok') {
     if (setup?.glasses === 'browser') return is('first', 'Connect your glasses', glasses.detail, true);       // the code has to be scanned again, in the Even app
+    if (setup?.glasses === 'refused' && pc.phoneWay !== 'open') return is('first', 'Put your glasses on', glasses.detail, true);      // the same. An old code has its own button (scan)
     return is('glasses', 'Put your glasses on', glasses.state === 'bad' ? glasses.detail : 'The phone is connected. Your glasses light up when CanUEven is open on it.', glasses.state === 'bad');
   }
   if (asked.state === 'bad') return is('question', 'The last question did not work', asked.detail, true);

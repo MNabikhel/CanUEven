@@ -1,7 +1,7 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
+import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, phoneHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
@@ -199,6 +199,8 @@ function speechGoes(h) {
 }
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, codeWaits = false;       // codeWaits: the code was opened before the glasses came
+// the code that was opened by hand: which one it was (pc.codeAt), since when, and how long it stands beside a phone that is connected
+let codeWas, codeSince = 0; const CODE_MS = 10 * 60000;
 // Home while no AI is chosen: the choice of one is a press away, or open where LM Studio waits to be opened. needsAi: something asked for one.
 let aiOpen = null, needsAi = false;
 const trying = () => !$('home').hidden && shownState === 'try first', aiShown = () => shownState === 'try first' && (aiOpen ?? Boolean(lm?.unopened));
@@ -231,27 +233,32 @@ function drawStatus() {
 
   // the parts of this state, and nothing else. What a person is typing in is not taken away under their hands
   let changedState = false;
-  const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily', 'try first'].includes(state);
-  if (state !== shownState) { if (!opens) codeOpen = false; if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
-  if (scanAgain && !now.scan) codeOpen = false;                 // the phone has scanned it
+  const parts = HOME_PARTS[state], stands = parts.includes('connect') || Boolean(now.code);       // the code stands there by itself
+  const line = Boolean(pc?.targets?.length) && !stands && !now.scan && !['starting', 'stopped', 'try first'].includes(state), opens = line || now.scan || state === 'try first';      // where it can be opened: the last two have a button of their own
+  if (state !== shownState) { if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
+  if (!opens || (scanAgain && !now.scan)) codeOpen = false;     // or the phone has scanned it
   $('settings-held').hidden = !pc?.settingsShut;
   const glasses = glassesHere(pc, setup);
-  if (!codeOpen) codeWaits = !glasses;
-  else if (codeWaits && glasses && !now.scan) {                 // they came: it closes once, not when it is opened for a second phone, nor while Home asks for the scan. Who was looking at it sees the title then
-    codeOpen = codeWaits = false;
+  if (!codeOpen) { codeWaits = !glasses; codeSince = 0; } else if (!codeSince) { codeSince = Date.now(); codeWas = pc?.codeAt; }
+  // they came, or a phone used this very code: it closes once, not when it is opened for a second phone, nor while Home asks for the scan.
+  // And it does not stand open all day beside a phone that is connected. Who was looking at it sees the title then
+  else if ((glasses && !now.scan && (codeWaits || pc?.codeAt !== codeWas)) || (phoneHere(pc) && Date.now() - codeSince > CODE_MS && !using($('connect')))) {
+    codeOpen = codeWaits = false; codeSince = 0;
     if ($('connect').contains(document.activeElement)) $('headline').focus({ preventScroll: true });       // also from the list of ways, which would keep it open
     const { top, bottom } = $('qr').getBoundingClientRect();
     if (bottom > 0 && top < innerHeight && !document.activeElement?.matches('input, select, textarea')) setTimeout(() => $('headline').scrollIntoView({ block: 'nearest' }), 60);
   }
   scanAgain = now.scan; $('scan-again').hidden = !scanAgain;
-  const above = $(scanAgain ? 'scan-again' : 'works'); if ($('connect').previousElementSibling !== above) above.after($('connect'));
+  $('phone-line').hidden = !line; $('phone-hides').hidden = codeOpen || !phoneHere(pc);
+  const above = $(scanAgain ? 'scan-again' : codeOpen && line ? 'phone-line' : 'works');      // not moved while the keyboard is in it: it would lose its place
+  if ($('connect').previousElementSibling !== above && !$('connect').contains(document.activeElement)) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
   $('where-from').hidden = !aiShown() && (Boolean(h?.llm.ok) || !using($('where-from')));
   const shut = state === 'try first' && codeOpen ? noWayIn(pc) : null;      // no code to show: why, and what can be done
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
-  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses });
+  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), known: came || Boolean(pc?.phoneSeenAt) });
   placeDisplay();
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
   // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
@@ -260,7 +267,6 @@ function drawStatus() {
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
   $('scan-code').classList.toggle('next', !codeOpen);
-  $('works-code').hidden = state !== 'daily' || scanAgain; $('glass-code').hidden = scanAgain;      // one button for the code
   if (now.code && !getting) $('home-wait').hidden = true;        // its ring alone would push the code down, and up again once all is ready
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
