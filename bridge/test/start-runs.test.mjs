@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { standIns, ran } from './fixtures/stand-ins.mjs';
 import { cleanEnv, cleared } from './helpers.mjs';
+import { FOR_IT } from '../panel/setup.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const windows = process.platform === 'win32', linux = process.platform === 'linux';
@@ -119,9 +120,10 @@ test('why Node.js could not be fetched: one plain sentence for each case, and no
     assert.deepEqual(sentences.filter((s) => r.out.includes(s)), [sentence], `curl ending with ${CURL}:\n${r.out}`);
     assert.doesNotMatch(r.out, /checksum|switch|turn off/i);
     assert.deepEqual([r.code, r.npm, r.launched, c.local()], [1, 0, 0, []], `curl ending with ${CURL}`);
+    assert.equal(r.out.split('\n').filter((l) => l === FOR_IT).length, ['23', '99'].includes(CURL) ? 0 : 1, `all that IT has to allow, once, and only where the network can be the cause: curl ending with ${CURL}\n${r.out}`);
   }
   let r = await c.run({ SUM_IS: '0'.repeat(64) });
-  assert.match(r.out, /does not match Node\.js's official checksum, so it was not used\./);
+  assert.match(r.out, /does not match Node\.js's official checksum, so it was not used\./); assert.ok(r.out.split('\n').includes(FOR_IT), r.out);
   assert.deepEqual([r.code, c.local()], [1, []]);
   assert.doesNotMatch(r.out, blocked);
 
@@ -131,6 +133,14 @@ test('why Node.js could not be fetched: one plain sentence for each case, and no
   assert.deepEqual([r.code, r.npm, c.local()], [1, 0, []], 'half a Node.js is not kept');
   r = await c.run();
   assert.deepEqual([r.code, r.curl, r.launched], [0, 1, 1], `and the next start fetches it again:\n${r.out}`);
+});
+
+test('the list for IT is the same in both start files, in the step that fetches the parts, and on Home', () => {
+  for (const f of ['windows-start.bat', 'mac-start.command', 'bridge/app/fetch-parts.mjs']) assert.equal(fs.readFileSync(path.join(root, f), 'utf8').split(FOR_IT).length, 2, f);
+  const bat = fs.readFileSync(path.join(root, 'windows-start.bat'), 'utf8').split(/\r?\n/), at = bat.indexOf(':for_it');
+  assert.deepEqual(bat.slice(at + 1, at + 4), ['echo.', `echo ${FOR_IT}`, 'goto stop'], 'outside of any block: the line has brackets in it');
+  assert.ok(bat.includes('for %%c in (5 6 7 18 22 28 35 56 60 77) do if "%CODE%"=="%%c" goto for_it'));
+  assert.deepEqual(bat.slice(bat.indexOf(':not_official'), at).filter((l) => /^(?:goto|exit|:)/.test(l)), [':not_official'], 'a wrong checksum runs into it');
 });
 
 test('a private Node.js without npm, left by an earlier version, is replaced', { skip }, async () => {
