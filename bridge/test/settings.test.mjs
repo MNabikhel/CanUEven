@@ -796,6 +796,15 @@ test('the one choice about thinking writes the same two settings as before, and 
   $('line-workiq').open = false; s.run('drawLines()'); assert.equal($('line-workiq').open, false, 'and stays as the person left it');
 });
 
+test('going back to LM Studio from a cloud service: its models come after the save, and no fault of LM Studio is made up', async () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), code = /\nfunction drawModels\(\) \{[\s\S]*?\n\}/.exec(js)[0];
+  const says = (settings) => { const help = {}, pick = { add() {} }; new Function('settings', '$', 'suggestedIn', 'modelLabel', 'Option', `${code}; drawModels();`)(settings, (id) => (id === 'model-help' ? help : pick), () => '', (m) => m.name, class {}); return help.hidden ? '' : help.textContent; };
+  const { ZH } = await import('../panel/settings-words.js');
+  for (const provider of ['openai', 'anthropic', 'copilot']) assert.equal(says({ provider, models: [], localModel: 'x/good' }), 'Your models appear here after you save.');
+  assert.match(ZH['Your models appear here after you save.'], /保存后/);
+  assert.match(says({ provider: 'lmstudio', model: '', models: [] }), /^The list is empty because LM Studio's server/); assert.equal(says({ provider: 'lmstudio', model: 'a', models: [{ id: 'a', name: 'A' }] }), '');
+});
+
 test('Settings can be changed only once the saved settings are there, and a service chosen on Home does not end an open change', () => {
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
   assert.match(html, /<form id="form"[^>]* inert>/); assert.match(js, /function drawSettings\(\) \{\s+form\.inert = false;/);

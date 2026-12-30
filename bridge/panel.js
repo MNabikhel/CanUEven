@@ -1324,7 +1324,7 @@ function drawModels() {
   if (wanted && !settings.models.some((m) => m.id === wanted)) pick.add(new Option(wanted, wanted));
   pick.value = wanted;
   $('model-help').hidden = settings.models.length > 0;
-  $('model-help').textContent = settings.models.length ? '' : "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.";
+  $('model-help').textContent = settings.models.length ? '' : settings.provider !== 'lmstudio' ? 'Your models appear here after you save.' : "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.";
 }
 
 function drawSettings() {
