@@ -22,7 +22,10 @@ minutes after the start before you scan. Coming from 0.6.0 or older, read first 
 - **The QR code no longer goes without a word.** It hides after the scan. A line on Home now says so, and that you scan again when
   the phone has locked. **Show the code for the phone** beside it brings the code back.
 - **"Forget what I said" forgets it.** CanUEven answered "OK.", but your next question still went to the AI together with the ones
-  before. "Forget what I asked" and "delete my questions" work too. Your timers and lists stay.
+  before. "Forget what I asked", "forget that question" and "delete my questions" work too, and in Chinese 忘掉我说的话. Your timers
+  and lists stay.
+- **"Forget everything" on the glasses clears the conversation on the computer's open page too,** within about half a minute. Before,
+  it stayed readable there.
 - **A question you delete on the computer while it waits for its answer goes from the glasses too.** If you then stopped it, its
   words could stay there until the next touch.
 - **Questions about privacy get the facts.** "Is my data private" is answered from your own settings, not by the AI. And before
@@ -33,6 +36,10 @@ minutes after the start before you scan. Coming from 0.6.0 or older, read first 
   - Two orders and a question in one sentence: both orders are done, and the answer stands under them.
   - "Remind me at 1 pm and again at 9 pm to take my tablets" sets both, when both are still to come today and at most twelve
     hours away. For another day, say each time by itself.
+  - "Thanks, that's all" while it asks "Set this reminder?" now tells you that it is not set yet. Before, it said "OK."
+  - "How long is left" shows the timer also after you asked something else, and your focus session also when a reminder is set.
+  - "Remind me tonight at 8 p.m.", heard with the dots, no longer adds "Not done" to a reminder that is set.
+  - "Never mind, keep it" right after you cancel a timer brings it back.
   - After "How long for the timer?", "no, I said fifty" corrects the timer instead of starting a second one.
 - **When the computer seems to be asleep, the glasses say so,** about 15 seconds after your question. Before, they said "still
   working" for over a minute.
@@ -40,7 +47,8 @@ minutes after the start before you scan. Coming from 0.6.0 or older, read first 
   network stops the speech model, Home has the same list, with **Copy the text for IT**. When a certificate is the reason why an
   update cannot be looked for, Settings says that.
 - **The first minutes are clearer.** With LM Studio there but not ready, the chat on the computer says what is missing. Before, it
-  said that no AI was chosen.
+  said that no AI was chosen. When the model you chose is gone or did not load, it says that, and no longer tells you to download one.
+  And once an AI is chosen, Home has **No glasses? Try it here**.
 - **Apps.**
   - Ready Together: looking back at the list of dishes no longer calls off the dinner and its reminders.
   - After you change an app on the computer, its screen stays open, with **Undo**. If the change hides what the app had saved,

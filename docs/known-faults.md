@@ -5,7 +5,7 @@ screens of the glasses as the code draws them (a few on the computer's page in a
 stand-in for the AI and made-up data. A "stand-in" is a small program that answers in place of the real
 thing. The list was not made with real glasses. Only what is said below about sentences in your own words comes from a
 real AI, one small model; what others do is not known. The list was made for version 0.6.0 and gone through
-again for 0.7.0. For 0.7.1 to 0.7.4 only what those versions changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
+again for 0.7.0. For 0.7.1 to 0.7.3 only what those versions changed was looked at again; for 0.7.4 also many everyday sentences and screens. Entries marked "not tried again" are carried over. There can be faults that are not on it.
 
 **What helps most:** look at the screen after you ask for a change. Where "undo" does not bring something
 back, say or type the change again.
@@ -13,8 +13,8 @@ back, say or type the change again.
 ## The wrong thing is done, or something is replaced
 
 - **One reminder at two times.** Say each time in a sentence of its own, and read what the glasses show before you tap.
-  - For another day, only one of the times is offered. "Remind me tomorrow to take my tablets at 1 pm and again at 9 pm" offers
-    only 9 pm. In Chinese it is the same: 提醒我明天下午一点和晚上九点吃药.
+  - For another day, only one of the times is offered, with odd words. "Remind me tomorrow to take my tablets at 1 pm and again at
+    9 pm" offers only 9 pm, 提醒我明天下午一点和晚上九点吃药 only 1 pm.
   - For today both are set only when both are still to come and at most twelve hours away. At 8 in the morning "remind me to take
     my tablets at 1 pm and again at 9 pm" sets neither, and it says so.
 - "Clear my shopping list" (or 清空购物清单) when you also have to-dos: they are one list, and a yes empties
@@ -26,6 +26,10 @@ back, say or type the change again.
 - "Add apples, I changed my mind": the apples are added. "Add apples, never mind" adds nothing. And "set a five
   minute timer, I changed my mind" starts a timer with that name. "Undo" right after takes either back.
 - 加苹果，改主意了，加香蕉 ("add apples, changed my mind, add bananas") adds both.
+- "Set a ten minute timer and add milk to my list and what's the capital of Peru", then "no, I meant Chile": milk is on the list
+  twice. Tick one off.
+- A reminder can lose its end when that sounds like a question: "remind me in three hours to ask the doctor for the results and
+  what do they mean" keeps only "ask the doctor for the results", and the rest goes to the AI. "And what they mean" stays in it.
 - With two phones connected, "put that on my computer" takes the last answer either phone was given, also when it was
   the other one's.
 
@@ -39,6 +43,14 @@ back, say or type the change again.
   the computer is not set, and nothing says so.
 - The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
   chose ChatGPT or Claude. What you ask in that time goes to that company.
+- "Forget what I said" typed on the computer leaves the last answer on the phone's page. The AI no longer gets it. To clear the
+  page, press **New conversation** there or ask something else.
+- "Forget everything" also calls off the reminders that apps had set, such as one of Promises, and does not say so. Open the app
+  once, and it sets them again.
+- "How long is left" can say "No timer is running" although something is: in a focus session right after you cancelled a timer, and
+  with the app Focus Tree. The first screen shows the time.
+- A line that an app put on the first screen of the glasses can stay the old one after you change or end the thing on the computer,
+  a dinner in Ready Together for example. Open the app on the glasses to see what holds.
 - After you set a timer, "That is not what I said" takes the timer away but does not say so.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
 - With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
@@ -46,8 +58,12 @@ back, say or type the change again.
 - With no AI chosen, a wish for an app that fits none of the ready designs is answered "Building it now" or "Building your
   app". Nothing is built: the screen **Apps** says so. Choose an AI first.
 - "Change Promises: show the days in red" typed on Settings does not change the app. Say "change my Promises app: ...".
-- When LM Studio asks for a token, or the model you chose was deleted in LM Studio, a question typed on **Home** is answered
-  "No AI is chosen". Your choice is still there: the headline above says what is really wrong.
+- When LM Studio asks for a token, a question typed on **Home** is answered "No AI is chosen", and "why does it not answer" tells
+  you to download a model. You need neither: the headline above says what is really wrong.
+- A wrong key for Claude or ChatGPT, typed on **Home**: it says "Check it in the settings", but the key was not saved there. Put it
+  right in the field on Home.
+- With too little memory for a model, the ready-made question "What is LM Studio?" still says to install it. Use Claude or ChatGPT
+  with your own key, as the line above it says.
 - When Home says for a moment that CanUEven has stopped and you type "no" then, the chat can say "Nothing was done" while a
   question such as "Delete ...?" stays open. Look at the display before you tap.
 - With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
@@ -55,6 +71,12 @@ back, say or type the change again.
 
 ## Dead ends
 
+- "Which one should I choose", "is my computer good enough" and "do I need glasses", typed while no AI is chosen, get no real answer.
+  In short: LM Studio is free and the most private, but needs memory (Home says if yours is too small); Claude and ChatGPT need a
+  key that costs money. You can try CanUEven without glasses, under **Try it**.
+- "How do I get a key", typed on **Home** while no AI is chosen, takes you to Settings, where no field for it is in sight. Go back to
+  Home: the field is there.
+- "How do I close CanUEven", typed on the computer, is answered for the glasses. On the computer, close the small start window.
 - A network that takes the connection for the speech model and then sends nothing: it can take five minutes until the
   start window and Home say that it did not work. After one minute the start window says that nothing has arrived yet; Home
   goes on saying that it is being downloaded.
@@ -77,9 +99,15 @@ back, say or type the change again.
 
 The sentence goes to the AI instead, or nothing happens.
 
-- "Sorry, forget what I just said", "forget I asked", "forget what I said earlier" and 把我的问题删掉 ("delete my questions")
+- "Sorry, forget what I just said", "forget I asked" and 删掉我说的话 ("delete what I said")
   forget nothing, also when the answer sounds like it ("OK."). Say "forget what I said", "delete my questions" or "new conversation" (新对话):
   the glasses then say "Earlier questions are forgotten."
+- A question said in one breath with a reminder can end up in the reminder and get no answer: "remind me in ten minutes to check if
+  the rice is done and tell me a joke", or 三小时后提醒我吃药。秘鲁的首都是哪里？ Ask it by itself.
+- "What's running" goes to the AI, which cannot know. The first screen shows only two things at a time. "Show my timers", "show my
+  stopwatch" and "show my list" bring up the others.
+- "Which model answers?" gets advice and no name on the computer; on the glasses it goes to the AI, which may make one up. So does
+  你现在用的是哪个模型. Home shows the name.
 - "How much longer" in a focus session goes to the AI, which cannot know it. "How long is left" shows it.
 - 煮面八分钟 ("noodles, eight minutes", without the word for timing) makes a reminder, not a timer, so
   "cancel all timers" leaves it. The answer says so.
@@ -136,6 +164,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
 - At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
 - When a timer rings over the message "That needs an AI", the line with the touches is missing afterwards. The touches work.
+- With the list of models left open on Home, the code for the phone can come back half out of sight. Scroll down, or press **Hide
+  the choice**.
 
 ## The apps that come along
 
@@ -154,6 +184,9 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - **Last Time:** its screen "Did you do it now?" is open, you ask it a question, and the answer goes away after about 4
   seconds. A tap in that moment notes the entry on the screen as done now.
 - **Last Time,** asked while it is closed: the answer is right, but a tap then opens the list on the newest entry.
+- Ready Together: "start chicken now" can come once more after you said that the chicken is in. Tap OK.
+- Ready Together: on the screen "NOW: start potatoes", a swipe down takes back the start of the dish before, and the screen does not
+  say so. Then say "the chicken is in" again: it counts from that moment, so dinner can move.
 - Ready Together: "the potatoes are in" said twice, then a swipe up: it says "Taken back", but they stay started.
 - Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it. After "I spent 12 on lunch", "no, 15"
   counts as one more expense: open the app, swipe down until both are taken back, and say the right one.
@@ -167,6 +200,10 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   pressure numbers") is sent without asking again. [security.md](security.md) says so (not tried again).
 - "Can you add a reminder line" is taken for a reminder: it asks "When?". "Get rid of it" closes the app and
   does not delete it.
+- When you change an app that came with CanUEven, you get your own version, and it starts empty. Nothing is lost: what you had
+  entered is still in the original, which stays in the list.
+- On the computer, a double tap on an app's screen while it is being changed closes the app. If the change then fails, the display
+  stays without it. Press **Apps** and open it again.
 - After you tap in an app that was just changed, "undo that" says a tap cannot be taken back, but not what does
   work: "undo the last change to", and the name of the app.
 - On a very slow connection: if you tap an app twice quickly and then, within a fraction of a second, say a
@@ -188,6 +225,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   once, or right after "forget everything", look once whether they are there.
 - English and Mandarin in one sentence, as 帮我 cancel 十分钟的 timer, can start a second timer instead of ending the first.
 - A timer cannot be renamed by voice.
+- The words of a long reminder are cut off after about 37 characters, also when it rings. Put what matters first.
+- 开始计时器 ("start a timer") and then 十五 ("fifteen") starts none. Say 十五分钟 ("fifteen minutes").
 - A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
 - 把第一个计时器关掉 ("turn the first timer off") with one timer and one reminder says there is none, and changes nothing.
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
