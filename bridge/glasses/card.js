@@ -95,7 +95,7 @@ export const isChinese = (text) => {
 
 export const WORDS = {
   en: {
-    voice: { listening: 'Listening', thinking: 'Thinking', translating: 'Translating', ...TOUCH.en, still: 'still working, {s} s', starting: 'Starting...',
+    voice: { listening: 'Listening', thinking: 'Thinking', translating: 'Translating', ...TOUCH.en, still: 'still working, {s} s', asleep: ['No answer. Is the computer asleep?', 'Is the computer asleep?'], starting: 'Starting...',
       ready: ['Local AI ready.', 'Cloud AI ready.', 'Local AI with Work IQ ready.'], hear: 'Listening...', tapSend: 'Tap to send.', pauseSend: 'Pause to send, or tap.', goSend: 'Let go to send.',
       stopped: 'Recording stopped.\nTap to talk.', nothing: 'I heard nothing', short: 'Hold, speak, then let go', noAnswer: 'No answer yet',
       noConnection: 'No connection', connected: 'Connected again', aiReady: 'The AI is ready', unanswered: 'Your question was not answered. If it was an order, it may be done: look first.' },
@@ -107,7 +107,7 @@ export const WORDS = {
     menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English', 'Close this', 'My apps', 'Close this app'],
   },
   zh: {
-    voice: { listening: '正在听', thinking: '正在想', translating: '正在翻译', ...TOUCH.zh, still: '还在想，{s} 秒', starting: '正在启动……',
+    voice: { listening: '正在听', thinking: '正在想', translating: '正在翻译', ...TOUCH.zh, still: '还在想，{s} 秒', asleep: ['没有回应。电脑睡眠了吗？', '电脑睡眠了吗？'], starting: '正在启动……',
       ready: ['本地 AI 已就绪。', '云端 AI 已就绪。', '本地 AI 和 Work IQ 已就绪。'], hear: '正在听……', tapSend: '轻点发送。', pauseSend: '停顿就发送，也可以轻点。', goSend: '松开就发送。',
       stopped: '录音已停止。\n轻点说话。', nothing: '没有听到声音', short: '按住，说话，再松开', noAnswer: '还没有回答',
       noConnection: '没有连接', connected: '重新连上了', aiReady: 'AI 已就绪', unanswered: '刚才的问题没有得到回答。如果是让它做事，可能已经做了：先看一看。' },
@@ -119,7 +119,7 @@ export const WORDS = {
     menu: ['短一点', '说简单点', '用中文说', '我说的不是这个', '新对话', '帮助', '用英文说', '关闭这个', '我的应用', '关闭这个应用'],
   },
   'zh-Hant': {
-    voice: { listening: '正在聽', thinking: '正在想', translating: '正在翻譯', ...TOUCH['zh-Hant'], still: '還在想，{s} 秒', starting: '正在啟動……',
+    voice: { listening: '正在聽', thinking: '正在想', translating: '正在翻譯', ...TOUCH['zh-Hant'], still: '還在想，{s} 秒', asleep: ['沒有回應。電腦睡眠了嗎？', '電腦睡眠了嗎？'], starting: '正在啟動……',
       ready: ['本地 AI 已就緒。', '雲端 AI 已就緒。', '本地 AI 和 Work IQ 已就緒。'], hear: '正在聽……', tapSend: '輕點傳送。', pauseSend: '停頓就傳送，也可以輕點。', goSend: '放開就傳送。',
       stopped: '錄音已停止。\n輕點說話。', nothing: '沒有聽到聲音', short: '按住，說話，再放開', noAnswer: '還沒有回答',
       noConnection: '沒有連線', connected: '重新連上了', aiReady: 'AI 已就緒', unanswered: '剛才的問題沒有得到回答。如果是讓它做事，可能已經做了：先看一看。' },
