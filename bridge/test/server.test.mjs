@@ -470,7 +470,7 @@ test("Home's standing notes are shown without being read out each time the scree
   const el = () => ({ hidden: true, textContent: '', className: '', value: '0', disabled: false, hasAttribute: () => false });
   const open = async (data) => {
     const page = { say: el(), 'fw-note': el(), 'vpn-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el(), 'phone-way': el() };
-    const run = new Function('$', 'call', 'drawStatus', 'phoneWay', `let pc; const drawWays = () => drawCode(); ${code}; return refreshPc;`)(
+    const run = new Function('$', 'call', 'drawStatus', 'phoneWay', `let pc; const drawWays = () => drawCode(), drawNoWay = () => {}; ${code}; return refreshPc;`)(
       (id) => page[id], async () => data, () => {}, () => '');
     await run();
     return page;
