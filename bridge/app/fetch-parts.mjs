@@ -42,6 +42,9 @@ const HELD = ['Another program is holding a file.', 'Wait a minute, then start a
 const CHECKED = ['A security check on this network stands in between, so the download was not used.', `CanUEven does not try to get around it. On a company computer, ask IT to let registry.npmjs.org through unchanged. Then ${again}.`];
 // EINTEGRITY: what arrived is not the part that was asked for, which is what a network's sign-in page in its place gives
 const SIGN_IN = ['What arrived was not the app parts, so it was not used. A hotel or company network\'s sign-in page does this.', `Open any website in your browser, sign in if it asks, then ${again}. On a company computer, ask IT whether registry.npmjs.org is allowed.`];
+// Under each of these: once IT has allowed the one name, the next one would be the next wall. That huggingface.co sends the files on, and
+// where to, was seen on 30 December 2026; it can change that at any time.
+const FOR_IT = 'For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and the server it sends the files from, today us.aws.cdn.hf.co (the speech model). That last name can change.';
 const REASONS = {
   EINTEGRITY: SIGN_IN,
   ENOSPC: FULL, EDQUOT: FULL, ENOTFOUND: OFFLINE, EAI_AGAIN: OFFLINE,
@@ -401,6 +404,7 @@ async function run({ base, deps = '', window }) {
     return true;
   }
   say(`\n${what} ${todo}`);
+  if ([OFFLINE, NOT_REACHED, REFUSED, CHECKED, SIGN_IN].some(([one]) => one === what)) say(`\n${words(FOR_IT)}`);
   return false;
 }
 

@@ -205,6 +205,19 @@ is allowed.
 - **What the first start downloads:** Node.js if the computer has none, the app's
   parts from the npm registry, and the speech model. No other program is fetched or
   started unless you ask for it in the app.
+- **For IT, in one request.** The first start needs all of these names. If only the first is
+  allowed, the next one stops it:
+  - `nodejs.org`, only if the computer has no Node.js
+  - `registry.npmjs.org`, for the app's parts
+  - `huggingface.co`, and the server it hands the large files on to, for the speech model. On
+    December 30, 2026 that was `us.aws.cdn.hf.co`. Hugging Face can change it at any time. A rule for
+    every name under `hf.co` may cover a change, but nobody promises that.
+
+  **Only if you want them:** `github.com` and `codeload.github.com` (the ZIP of CanUEven itself),
+  `raw.githubusercontent.com` and `codeload.github.com` (updates in the app), `github.com` and
+  `release-assets.githubusercontent.com` (the window of its own), `lmstudio.ai` and
+  `installers.lmstudio.ai` (LM Studio, which then gets its models itself), and `api.openai.com` or
+  `api.anthropic.com` (ChatGPT or Claude with your own key).
 - **Where the downloads come from**, for IT: the npm registry (the app's parts),
   huggingface.co (the speech model) and nodejs.org (only if the computer has no
   Node.js). Only when you ask for them in the app: GitHub (the window of its own, and
@@ -897,7 +910,7 @@ Outside the folder, and not under CanUEven's control:
 | The start window says the file with the key `was damaged` or `is gone` | Damaged: CanUEven made a new key; scan the new code on Home with the phone. Gone, while CanUEven is running: close it (its start window too) and start it again for a new key. |
 | The start window says `This file was started without the rest of CanUEven` | The ZIP was not unpacked, or the start file was moved or copied. Do [Step 1](#step-1-download-canueven-once) again, and start the file inside the unpacked folder. On Windows, a folder on a network drive has to be copied to the PC. |
 | The start window says the download did not finish or was cut off, or that it could not find the internet | Check the internet connection and that about 1.5 GB of disk space is free, then start the file again. Nothing half-done is used. |
-| The start window says that nodejs.org or registry.npmjs.org could not be reached, that the download was refused, or that a security check stands in between | On a company computer, ask IT whether the site it names is allowed. On your own network, try again later. |
+| The start window says that nodejs.org or registry.npmjs.org could not be reached, that the download was refused, or that a security check stands in between | On a company computer, ask IT whether the site it names is allowed, and ask for all the names in [On a company computer](#on-a-company-computer) at once: the next one would be the next to stop it. On your own network, try again later. |
 | The start window says `The disk is full`, or that CanUEven may not save in this folder | Free about 1 GB, or move the CanUEven folder into your own user folder, and start it there. If it happened during an update, CanUEven goes on as it was: free about 1 GB, then download the new version again in Settings. |
 | The start window says `Another program is holding a file` | Often a virus scanner that looks at the new files, or a CanUEven that still runs. Close CanUEven, wait a minute, then start again. |
 | The start window says `another start is fetching them` | Nothing to do: the start file was opened twice, and this window waits for the other one. |
