@@ -380,7 +380,7 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
   // a morning, on a clock the check sets: "at five" is then this afternoon, at whatever hour the checks run
   const MORNING = new Date(2026, 11, 22, 8, 0).getTime(), clockFile = path.join(dataDir, 'clock');
   fs.writeFileSync(clockFile, String(MORNING));
-  const bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'clock.mjs')).href, path.join(here, '..', 'server.mjs')], { env: cleanEnv({ FAKE_CLOCK_FILE: clockFile, SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
+  const bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'clock.mjs')).href, path.join(here, '..', 'server.mjs')], { env: cleanEnv({ FAKE_CLOCK_FILE: clockFile, SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, STT_URL: 'http://127.0.0.1:1/v1', LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
   let log = '';
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
   t.after(async () => { await stopped(bridge); model.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });

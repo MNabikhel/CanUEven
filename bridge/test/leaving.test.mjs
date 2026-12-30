@@ -127,7 +127,7 @@ test('every way to a company on the computer goes through that screen before any
 test('a company chosen by the settings file is said once; forget everything and reminders from the computer', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leaving-')), port = await freePort(), token = 'made-up-token-0123456789abcdefgh';
   const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: { ...cleanEnv(), PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: token, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'),
-    PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', OWN_WINDOW: '0' }, stdio: 'ignore' });
+    STT_URL: 'http://127.0.0.1:1/v1', PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', OWN_WINDOW: '0' }, stdio: 'ignore' });
   t.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   const at = `http://127.0.0.1:${port}/k/${token}/`;
   const ask = async (route, body, origin = `http://127.0.0.1:${port}`) => fetch(at + route, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) } : {});
@@ -164,7 +164,7 @@ test('the conversation line names what else "forget everything" takes, and only 
 test('with a real server: a text waiting on Home is counted, forgetting takes it, and the key check the pages use is there', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leaving-')), port = await freePort(), token = 'made-up-token-0123456789abcdefgh';
   const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: { ...cleanEnv(), PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: token, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'),
-    LLM_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', OWN_WINDOW: '0', START_LM_STUDIO: '0' }, stdio: 'ignore' });
+    STT_URL: 'http://127.0.0.1:1/v1', LLM_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', OWN_WINDOW: '0', START_LM_STUDIO: '0' }, stdio: 'ignore' });
   t.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   const at = `http://127.0.0.1:${port}/k/${token}/`;
   const ask = async (route, body) => fetch(at + route, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) } : {});

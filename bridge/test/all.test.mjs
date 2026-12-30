@@ -163,3 +163,11 @@ test('--near: what changed comes first, then the rarest shared word, committed o
   const nowhere = await run(['--near', 'elsewhere']);
   assert.equal(nowhere.code, 1); assert.match(nowhere.out, /finds no "elsewhere"/);
 });
+
+test('no check starts the app so that it fetches and loads the real speech model: each says what hears in its place', () => {
+  // With an empty folder the app gets its speech model from the internet at its start, 77 MB, loads it and tries it: seconds of work for each check, and red without a network.
+  const silent = [import.meta.dirname, path.join(import.meta.dirname, 'fixtures')].flatMap((dir) => fs.readdirSync(dir).filter((f) => dir.endsWith('fixtures') || f.endsWith('.test.mjs')).map((f) => path.join(dir, f)))
+    .filter((f) => f.endsWith('.mjs')).map((f) => [path.basename(f), fs.readFileSync(f, 'utf8')])
+    .filter(([, text]) => /\b(?:spawn|spawnSync|fork|execFile|execFileSync)\([^;]*server\.mjs/.test(text) && !/STT_(?:URL|CMD)\b|fake-speech-hook|fake-transformers|goes-wrong-portal/.test(text)).map(([f]) => f);
+  assert.deepEqual(silent, [], "give the app STT_URL: 'http://127.0.0.1:1/v1' (nothing is heard), or STT_CMD with a stand-in");
+});
