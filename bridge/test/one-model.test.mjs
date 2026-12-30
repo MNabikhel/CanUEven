@@ -122,6 +122,15 @@ test('the chat says why the chosen model does not answer, as Home does, and neve
   assert.match((await chat('法国的首都是哪里', 'zh')).text, /^LM Studio 里已经没有 good。/);
 });
 
+test('a question in the computer\'s chat that LM Studio refuses, or cannot load the model for, gets plain words and none of LM Studio\'s', async (t) => {
+  const s = await studio(t, [OCR(), GOOD({ in: true, refuses: 'Error rendering prompt for "a made-up secret"' })], { roomGb: 7 }), g = await bridge(t, s), own = { Origin: g.base };
+  const says = async (language) => (await g.call('chat/say', { text: language === 'en' ? 'who wrote Hamlet?' : '谁写了哈姆雷特', language }, own)).error;
+  assert.equal(await says('en'), "Good could not answer this. Ask again. If it happens again, choose another model on CanUEven's Home screen on this computer.");
+  assert.match(await says('zh'), /Good 没能回答这个问题/); assert.doesNotMatch(g.log(), /made-up secret|Hamlet|哈姆雷特/);
+  s.models[0].at = ['x/a-ocr']; s.models[1].at = []; await g.choose('x/good'); await until(async () => (await g.llm()).code === 'not loaded');
+  assert.match(await says('en'), /^Good did not load\. A OCR may be taking the memory\./); assert.match(await says('zh'), /没能加载 Good/);
+});
+
 test('a model that is too large by itself: nothing is said to be in its way', async (t) => {
   const s = await studio(t, [OCR({ in: true }), GOOD({ gb: 4000 })], { roomGb: 8 }), g = await bridge(t, s);
   assert.equal((await g.call('settings')).models[1].tooBig, true); assert.equal((await g.call('settings')).models[0].tooBig, undefined);

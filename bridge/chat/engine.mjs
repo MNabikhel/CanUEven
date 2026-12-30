@@ -191,7 +191,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (e?.none) return lang === 'en' ? e.none.en : e.none[lang] ?? own(lang, e.none.zh);
     const made = e?.status || e?.said || e?.code === 'unreachable' || e?.code === 'slow';
     if (!made || !e.message) return pick(lang, FIXED.failed);
-    return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`).text;
+    return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, inChinese(e.message))}`).text;
   }
 
   // ---- lines ----------------------------------------------------------------------------
