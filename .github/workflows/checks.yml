@@ -3,9 +3,9 @@
 # push to the default branch, and when someone presses "Run workflow" on the Actions page.
 #
 # Each run does what a person does by hand: in the bridge folder, "npm ci", then
-# "npm test". One run on each system then also uses the start file the way a new owner does: a
-# first start without Node.js, one that is cut off, a second one, and an update. Those three
-# download what a first start downloads. The checks use stand-ins and made-up values, so nothing here
+# "npm test". On Linux and Windows two runs share the check files. One run on each system then
+# also uses the start file the way a new owner does: a first start without Node.js, one that is
+# cut off, a second one, and an update. Those three download what a first start downloads. The checks use stand-ins and made-up values, so nothing here
 # needs a key, a secret or a sign-in, and the runs may only read the repository. Keep it that
 # way: no secrets, no permission to write, and no step that publishes, pushes or deploys.
 #
@@ -39,7 +39,7 @@ concurrency:
 
 jobs:
   checks:
-    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}
+    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}, part ${{ matrix.part }}
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 70
     strategy:
@@ -51,13 +51,24 @@ jobs:
           # (NODE_VERSION in mac-start.command and windows-start.bat). "lts/*" is the
           # newest long-term version, which is what the README tells people to install.
           # 20.17.0 is the oldest version the app accepts.
-          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)' }
-          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }
-          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version' }
-          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }
-          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version' }
-          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }
-          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version' }
+          #
+          # part: Linux and Windows share the check files out between two machines, so that they
+          # say sooner what failed. 1/2 is every second file and 2/2 the others
+          # (bridge/test/all.mjs), so both have to be here. A Mac runs them all (1/1): GitHub
+          # often has few Macs free, and every further one is one more to wait for. So a run
+          # mostly ends with its Macs, and the sharing hardly makes a whole run shorter.
+          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '1/2' }
+          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)', part: '2/2' }
+          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }
+          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '2/2' }
+          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version', part: '1/2' }
+          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version', part: '2/2' }
+          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/2', start: true }
+          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '2/2' }
+          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '1/2' }
+          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version', part: '2/2' }
+          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', part: '1/1', start: true }
+          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version', part: '1/1' }
     steps:
       - name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,6 +92,8 @@ jobs:
         run: npm ci
       - name: Run the checks (npm test)
         working-directory: bridge
+        env:
+          CHECKS_PART: ${{ matrix.part }}
         run: npm test
       # The start file itself, on the systems it is made for. It is given a computer without
       # Node.js and goes through what bridge/test/real-start.mjs says at its top. This is a

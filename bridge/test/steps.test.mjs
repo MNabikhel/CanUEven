@@ -476,10 +476,10 @@ const fake = http.createServer((req, res) => {
     const quick = lm.other && mine.messages[0].content !== STEPS_RULES;
     if (!mine.stream) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: quick ? lm.other : lm.lines.join('') } }] })); }
     res.setHeader('Content-Type', 'text/event-stream');
-    for (const line of quick ? [lm.other] : lm.lines) {
+    for (const [n, line] of (quick ? [lm.other] : lm.lines).entries()) {
       if (res.destroyed) return undefined;
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: line } }] })}\n\n`);
-      await new Promise((r) => { const wait = setTimeout(r, quick ? 0 : lm.pause); res.once('close', () => { clearTimeout(wait); r(); }); });
+      await new Promise((r) => { const wait = setTimeout(r, quick ? 0 : typeof lm.pause === 'function' ? lm.pause(n) : lm.pause); res.once('close', () => { clearTimeout(wait); r(); }); });
     }
     return res.end('data: [DONE]\n\n');
   });
@@ -544,8 +544,10 @@ test('what is asked after the first step is answered beside the rest of the step
   assert.equal((await fetchMore(tool.id)).done, false, 'they are still being written');
   let got; for (let i = 0; i < 80 && !got?.done; i++) { got = await fetchMore(tool.id); await new Promise((r) => setTimeout(r, 100)); }
   assert.deepEqual([got.steps.map((s) => s.text), got.broken], [['Park.', 'Lift.', 'Turn.', 'Lower.', 'Drive.'], false], 'whole');
-  // a model that goes quiet in the middle of them. Other steps, asked for on the same page, end these; those of another page do not
-  Object.assign(lm, { lines: ['1. Park.\n2. Lift.\n', '3. Turn.\n'], pause: 30000 });
+  // a model that goes quiet in the middle of them: two steps at once, the number of the third, and then nothing more
+  const quietNow = { lines: ['1. Park.\n2. Lift.\n', '3.', ' Turn.\n'], pause: (n) => (n ? 30000 : 0) };
+  // Other steps, asked for on the same page, end these; those of another page do not
+  Object.assign(lm, quietNow);
   const quiet = await ask('Walk me through changing a tyre', null, 'onephone1'); assert.ok(quiet.tool.id);
   assert.deepEqual(await quick('What is the capital of Peru?', about), ['Lima.', true]);
   Object.assign(lm, { lines: ['1. Mix.\n2. Bake.\n'], pause: 0 });
@@ -555,7 +557,7 @@ test('what is asked after the first step is answered beside the rest of the step
   assert.deepEqual([(await fetchMore(quiet.tool.id)).done, lm.stopped], [false, gone]); lm.lines = ['1. Mix.\n2. Bake.\n'];
   await ask('Walk me through baking bread', null, 'onephone1'); assert.deepEqual([(await fetchMore(quiet.tool.id)).broken, lm.stopped], [true, gone + 1]);
   // "forget everything" ends a quiet one at the model too, at once
-  Object.assign(lm, { lines: ['1. Park.\n2. Lift.\n', '3. Turn.\n'], pause: 30000 });
+  Object.assign(lm, quietNow);
   await ask('Walk me through changing a tyre', null, 'onephone1'); await ask('Forget everything', null, 'onephone1');
   for (let i = 0; i < 40 && lm.stopped < gone + 2; i++) await new Promise((r) => setTimeout(r, 50));
   assert.equal(lm.stopped, gone + 2); Object.assign(lm, { pause: 0, other: '' });

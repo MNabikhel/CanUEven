@@ -25,6 +25,10 @@ The lines of `checks.yml` are written down in `bridge/test/start-files.test.mjs`
 check compares the two: change both in the same commit. The same check keeps
 `checks.yml` the only file of its kind in `.github/workflows`.
 
+There, Linux and Windows share the check files out between two runs each: `CHECKS_PART=1/2 npm test`
+is every second file, `2/2` the others. Each system and Node.js version needs all its parts, and the
+same check holds that. A Mac runs every file, because GitHub often has few Macs free.
+
 One run each on Linux, Windows and a Mac then uses the start file for real: a first start
 that is cut off, two at once, a repair, an update and the shortcut (`bridge/test/real-start.mjs`). They download
 Node.js, the parts and the speech model, so they are not part of `npm test`; run the
