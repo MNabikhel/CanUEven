@@ -49,7 +49,11 @@ const ON_COMPUTER = /\b(?:on|for|in) (?:my|the|this) (?:computer|laptop|pc|mac|d
 const ON_GLASSES = /\b(?:on|for|in) (?:my|the|these) (?:smart )?glasses\b|\bglasses app\b|眼镜|眼鏡/iu;
 // The glasses show lines of text and know four touches. What lives from pictures, drawing, a keyboard or
 // something that moves many times a second is a page on the computer.
-const NEEDS_A_SCREEN = /\b(?:ping ?pong|pong|tetris|snake|pac-?man|breakout|asteroids|space (?:shooter|invaders)|flappy|platform(?:er| game)|racing|race car|shooter|shooting|pinball|air hockey|minesweeper|solitaire|chess|checkers|sudoku|2048|bricks?|arcade|jump(?:ing)? game|draw(?:ing)?|paint(?:ing)?|sketch|whiteboard|canvas|photo|picture|image|piano|drum|synth|music maker|animation|animated|3d|map|charts?|graphs?|spreadsheet|calculator with buttons|mouse|keyboard|typing)\b|乒乓|贪吃蛇|貪吃蛇|俄罗斯方块|俄羅斯方塊|赛车|賽車|射击|射擊|打砖块|打磚塊|扫雷|掃雷|象棋|数独|數獨|画画|畫畫|绘图|繪圖|画板|畫板|钢琴|鋼琴|动画|動畫|太空/iu;
+const NEEDS_A_SCREEN = /\b(?:ping ?pong|pong|tetris|snake|pac-?man|breakout|asteroids|space (?:shooter|invaders)|flappy|platform(?:er| game)|racing|race car|shooter|shooting|pinball|air hockey|minesweeper|solitaire|chess|checkers|sudoku|2048|bricks?|arcade|jump(?:ing)? game|draw(?:ing)?|paint(?:ing)?|sketch|whiteboard|canvas|photo|picture|image|piano|drum|synth|music maker|animation|animated|3d|map|spreadsheet|calculator with buttons|mouse|keyboard|typing)\b|乒乓|贪吃蛇|貪吃蛇|俄罗斯方块|俄羅斯方塊|赛车|賽車|射击|射擊|打砖块|打磚塊|扫雷|掃雷|象棋|数独|數獨|画画|畫畫|绘图|繪圖|画板|畫板|钢琴|鋼琴|动画|動畫|太空/iu;
+// A wish that begins with noting, counting, reminding or practising is about the wearer's day: "piano" and "picture" in it
+// name what is practised or noted, not what the screen has to show
+const EVERYDAY = /^(?:(?:an? )?app (?:that|which|to) )?(?:help me (?:to )?)?(?:(?:log|track|count|remind)s?|practi[cs]es?)\b|^(?:(?:应用|應用)[，,]? ?)?(?:帮我|幫我)?(?:记录|記錄|提醒)/iu;
+const ITS_THING = /\b(?:piano|photo|picture|image|typing breaks?)\b|钢琴|鋼琴/giu;
 const GAME = /\bgames?\b|游戏|遊戲/iu;
 const WORD_GAME = /\b(?:word|text|trivia|quiz|riddles?|guess(?:ing)?|twenty questions|20 questions|hangman|adventure|story|would you rather|truth or dare|charades|number|memory|dice|coin|spelling|rhym\w*|vocabulary|rock,? paper,? scissors|tic[ -]?tac[ -]?toe|noughts)\b|猜|谜|謎|文字|成语|成語|故事|冒险|冒險|问答|問答|骰子|记忆|記憶|石头剪刀布|石頭剪刀布|单词|單詞/iu;
 
@@ -73,7 +77,7 @@ export function whereFor(wish) {
   if (ON_GLASSES.test(s)) return 'glasses';
   if (ON_COMPUTER.test(s)) return 'computer';
   if (GAME.test(s)) return WORD_GAME.test(s) && !NEEDS_A_SCREEN.test(s) ? 'glasses' : 'computer';
-  return NEEDS_A_SCREEN.test(s) ? 'computer' : 'glasses';
+  return NEEDS_A_SCREEN.test(EVERYDAY.test(s) ? s.replace(ITS_THING, '') : s) ? 'computer' : 'glasses';
 }
 
 /** What a sentence asks to have built: { wish, where: 'glasses' | 'computer', unclear }, or null for an

@@ -129,7 +129,7 @@ export const ZH = {
   // the rebuilt screen and an app's own screen
   'For this computer instead': '改为在这台电脑上用',
   'Building it. It opens here when it is done. You can keep using CanUEven.': '正在制作。做好后会在这里打开。这期间可以继续使用 CanUEven。',
-  'This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.': '这个需要比眼镜更大的屏幕，所以正在为这台电脑制作。做好后会在这里打开。',
+  'This may need a bigger screen than the glasses. Where do you want to use it?': '这个可能需要比眼镜更大的屏幕。你想在哪里用？', 'On my glasses': '在眼镜上',
   'Better apps. Paid, with your own key.': '应用做得更好。收费，需要你自己的密钥。',
   'Building: {n}': '正在制作：{n}',
   'On the glasses, say “open {n}”.': '对眼镜说“打开{n}”。',

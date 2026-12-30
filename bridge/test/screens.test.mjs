@@ -502,8 +502,8 @@ async function ownScreen(run) {
   try {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
     const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView(pc.env ?? {}, makeBuilder(pc.env ?? {}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
-    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: (app, lang, left) => { pc.left = left; }, stop: () => {}, back: () => { pc.backs = (pc.backs ?? 0) + 1; }, show: (id) => own.show(id),
-      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') pc.atOnce?.(); if (name === 'own-apps-undo') pc.undone?.(); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage: async (text) => { (pc.pages ??= []).push(text); return true; }, tryIt() {}, typedEnter: () => false, go: () => {}, play: (app, lang, left) => { pc.left = left; }, stop: () => {}, back: () => { pc.backs = (pc.backs ?? 0) + 1; }, show: (id) => own.show(id),
+      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') pc.atOnce?.(); if (name === 'own-apps-undo') pc.undone?.(); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build' && pc.big && !body.where) return { computer: true }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
   } finally { globalThis.document = was; globalThis.Option = option; }
 }
@@ -635,6 +635,18 @@ test('a change that hides what an app had saved says so beside Undo, and under D
   }
   act('app-part', 'undo').onclick(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push', all: true }, 'back past every change that hides it');
 }));
+
+test('a wish that may need a bigger screen: the person says where it goes, and nothing is built before', async () => {
+  for (const where of ['computer', 'glasses']) await ownScreen(async ({ own, pc, $, words, act }) => {
+    const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); };
+    pc.big = true; await own.refresh(); $('app-want').value = 'a map of my garden'; $('app-build-glasses').onclick(); await settle();
+    assert.match(words($('app-note')), /may need a bigger screen than the glasses\. Where do you want to use it\?[\s\S]*On this computer[\s\S]*On my glasses/); assert.equal($('app-note').hidden, false);
+    assert.deepEqual([pc.pages ?? [], pc.jobs], [[], []], 'nothing is built yet'); assert.equal($('app-want').value, 'a map of my garden', 'the words are still there');
+    act('app-note', where).onclick(); await settle();
+    assert.deepEqual([pc.pages ?? [], pc.jobs.map((j) => j.request)], where === 'computer' ? [['a map of my garden'], []] : [[], ['a map of my garden']]);
+    if (where === 'glasses') { pc.jobs = [{ ...pc.jobs[0], state: 'failed', kind: 'noModel', why: 'No answer.' }]; await own.refresh(); act('app-now', 'again').onclick(); await settle(); assert.equal(pc.bodies.at(-1).where, 'glasses', '"Try again" does not ask it once more'); }
+  });
+});
 
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
   pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];

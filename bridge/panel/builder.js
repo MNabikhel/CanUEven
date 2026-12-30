@@ -103,7 +103,13 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
-      if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim() || none()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
+      if (r.computer) {                                         // the person says where it goes: a page for the computer does not open on the glasses
+        if (given) putWish(text, here);
+        await known(); if (none()) { await page(); return; }
+        const ask = t('This may need a bigger screen than the glasses. Where do you want to use it?'), to = (where, label) => button(t(label), 'btn', '', where, () => build(where));
+        note(ask); say(ask); $('app-note').append(make('span', { className: 'buttons', style: 'margin-top:12px' }, to('computer', 'On this computer'), to('glasses', 'On my glasses')));
+        find('app-note', '', 'computer')?.focus(); return;
+      }
       watching = r.id; seen = { id: r.id, request: text, stays: here }; turn++; fresh = '';
       if (!given) putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
     } catch (e) { note(t(e.message), 'bad'); return; } finally { $('app-build-glasses').disabled = false; }
@@ -243,7 +249,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
           if (undecided()) { note(undecided(), 'bad'); say(undecided()); return; }      // before the wish is taken away
           const text = j.request, mark = j.stays === true, at = j.change ? one || changed(j)?.id : '';
           if (!await drop(j)) return;
-          if (!j.change) return build('', { text, mark });
+          if (!j.change) return build('glasses', { text, mark });
           if (!at) return;
           if (one !== at) open(at);
           draftStays = mark; await change(text);
