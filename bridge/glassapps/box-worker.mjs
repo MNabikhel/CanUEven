@@ -183,8 +183,9 @@ function turn(budget, fn) {
   } catch (e) { tell({ t: 'broken', message: String(e?.message ?? e).slice(0, 200) }); process.exit(1); }   // the engine itself gave up: nothing in it can be trusted to go on
   turnMs = clock() - t;
   if (closing) { asked = asked.filter((m) => m.t === 'remind' || m.t === 'home' || m.t === 'log'); }
-  if (screen !== undefined) { tell({ t: 'show', screen }); screen = undefined; }
+  // what is kept goes first: whoever sees the new screen and closes the app at once does not lose what it stands for
   if (changed) { tell({ t: 'save', changed }); changed = null; }
+  if (screen !== undefined) { tell({ t: 'show', screen }); screen = undefined; }
   for (const m of asked) tell(m);
   asked = [];
   if (late) tell({ t: 'late' });

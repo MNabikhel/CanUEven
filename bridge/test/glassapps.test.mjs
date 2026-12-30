@@ -1198,15 +1198,21 @@ test('g.parts: what each number counts, and the price among them', async () => {
   ]) { const p = parts(said, Date.now()); assert.deepEqual([p.numbers, p.units, p.money], [numbers, units, money], said); }
 });
 
+test('what an app keeps is on its way before the screen that shows it: closed as soon as it is seen, nothing is lost', async () => {
+  const came = [], box = openBox({ code: "app({ start(g) { g.show('one'); g.save('n', 1); }, tap(g) { g.save('n', 2); g.show('two'); } });", on: { show: (s) => came.push(`shows ${s.body}`), save: (changed) => came.push(...[...changed].map(([k, v]) => `keeps ${k} ${v}`)) } });
+  try { await box.ready; await box.event('start'); await box.event('tap'); } finally { box.end(); }
+  assert.deepEqual(came, ['keeps n 1', 'shows one', 'keeps n 2', 'shows two']);
+});
+
 // An app's yes can be taken back under Apps: what it kept still goes with the connection.
 test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;
   const connectors = { list: () => list, find: () => list, tools: async () => [{ name: 'events', reads: true, on: true }], call: async () => ({ data: 'Kranichfeld' }), onRemoved(f) { removed = f; } };
-  const runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000 } }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000 }, log: (line) => lines.push(line) }), lines = [], ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
   const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ async start(g) { g.show('wait'); g.save('k', await g.use('calendar', 'events')); g.show('read'); } });");
   await runner.watchSources(); let { view } = await runner.open(id, { ctx });
   const till = async (re) => { for (const end = Date.now() + 15000; !re.test(view.lines.join('\n')); view = await runner.look(view.id, -1, ctx)) { assert.ok(Date.now() < end, view.lines.join('\n')); await new Promise((r) => { setTimeout(r, 20); }); } };
-  await till(/wants to look/); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till(/read/); runner.close(view.id); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' });
+  await till(/wants to look/); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till(/read/); runner.close(view.id); assert.deepEqual([store.kept(id), lines], [{ k: 'Kranichfeld' }, []]);
   store.allow(id, { ...store.allowed(id), yes: [] });                              // what "Stop it using Mine" does
   list.length = 0; removed({ id: 'mine', made: 1 }); assert.deepEqual(store.kept(id), {});
 });
