@@ -473,7 +473,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     },
     /** The apps for the screen, newest first. */
     list: () => store.list().map(({ id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, broken, stays, recipe, hides }) => ({ modelName: nameOf(model),
-      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), ...(hides && done.get(id)?.forgets ? { forgets: true } : {}), broken, atOnce: Boolean(recipe) && !model, stays: !broken && !included && stays !== false, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.mayUse(id) })),
+      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), ...(hides && hasKept(id) ? { forgets: true } : {}), broken, atOnce: Boolean(recipe) && !model, stays: !broken && !included && stays !== false, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.mayUse(id) })),
     /** It stopped with a mistake while it was really used. The model hears where and what kind, never the
      *  message: that can quote what a connector sent. */
     repair(id, lang = store.get(id).lang ?? 'en', looks = () => false) {

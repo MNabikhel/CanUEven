@@ -26,7 +26,7 @@ function workshop({ cloud = false } = {}) {
   const provider = { cloud, ask: async (q) => { asked.push(q); return { model: 'made-up', usage: { in: 1, out: 1 }, message: { content: left.shift() } }; } };
   const runner = { open: async () => {}, close() {}, openNow: () => [], drop() {}, fault: () => null };
   let queue = Promise.resolve();
-  const maker = makeMaker({ store, runner, builder: () => ({ provider, service: cloud ? 'openai' : 'lmstudio' }), inTurn: (fn) => (queue = queue.then(fn)) });
+  const start = () => makeMaker({ store, runner, builder: () => ({ provider, service: cloud ? 'openai' : 'lmstudio' }), inTurn: (fn) => (queue = queue.then(fn)) }), maker = start();
   /** replies: what the model answers, in turn. id: '' for a new app. */
   const change = async (id, wish, ...replies) => {
     left.splice(0, left.length, ...replies);
@@ -35,7 +35,7 @@ function workshop({ cloud = false } = {}) {
   };
   /** The first number on its first screen, with what it has kept. */
   const shows = async (id) => (await tryApp({ code: store.code(id), about: store.get(id), steps: [], kept: structuredClone(store.kept(id)) })).screens[0].shapes.map((s) => s.text).join(' ');
-  return { store, maker, asked, change, shows };
+  return { store, maker, asked, change, shows, start };
 }
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -97,6 +97,14 @@ test('once what it kept is deleted, nothing says any more that Undo brings it ba
   w.store.keep(id, { total: 3 }); assert.equal(listed().forgets, undefined);
   const hidden = w.store.code(id); assert.equal((await w.change(id, 'say Done instead', reply(counter('total', 'Done')))).forgets, undefined); assert.equal(listed().forgets, undefined);
   w.maker.putBack(id); assert.equal(w.store.code(id), hidden); assert.match(await w.shows(id), /3/);
+});
+
+test('CanUEven is started again: the computer still says that they are hidden, and its Undo still goes all the way back', async () => {
+  const w = workshop(), id = await counted(w, 'count my push-ups'), first = w.store.code(id);
+  await hide(w, id); await w.change(id, 'say Done instead', reply(counter('total', 'Done')));
+  const maker = w.start(), listed = () => maker.list().find((a) => a.id === id); assert.equal(listed().forgets, true);
+  feature.pc['POST own-apps-undo']({ maker }, { body: { id, ...(listed().forgets ? { all: true } : {}) } });      // as the page sends it
+  assert.equal(w.store.code(id), first); assert.match(await w.shows(id), /7/); assert.equal(listed().forgets, undefined);
 });
 
 test('the version that showed them outlives many further changes', async () => {
