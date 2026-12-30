@@ -13,6 +13,7 @@
 //           the computer, and without a button: a picture is taken on the phone page, which has one of its own
 //   ai      what an AI has to be chosen for: true for all of its sentences, or the places of those in say. They are left out
 //           while no AI is chosen; test/no-ai-sayings.test.mjs asks every sentence without one, and holds this to the truth
+//   until   the hour from which the first sentence is left out: "at three" is not offered once three has passed, when it is asked which three
 
 /** The groups, the best first: [title, one line about it] in each language, and the sign the glasses draw (paint.js). */
 export const GROUPS = [
@@ -147,7 +148,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'timer', group: 'time', by: 'basics',
+    id: 'timer', group: 'time', by: 'basics', until: 15,
     words: {
       en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Remind me at three to call home', 'Set a timer for ten minutes', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
       zh: { title: '计时', about: '问别的问题时照常计时，时间到会提示。', say: ['三点提醒我打电话回家', '十分钟计时', '一小时后提醒我打电话回家', '计时还剩多久'] },
@@ -291,8 +292,10 @@ const withoutAi = (s) => {
   const words = s.ai === true ? {} : Object.fromEntries(Object.entries(s.words).map(([lang, w]) => [lang, { ...w, say: w.say.filter((_, i) => !s.ai.includes(i)) }]));
   return Object.keys(words).length && Object.values(words).every((w) => w.say.length) ? { ...s, words } : null;
 };
-/** The examples these settings allow, and only for what is switched on and connected. health: what the computer said about itself. */
-export const sayingsFor = (health) => { const all = SAYINGS.filter((s) => fits(s, health) && !isOff(s, health)); return health?.llm?.none ? all.map(withoutAi).filter(Boolean) : all; };
+const stillToday = (s, hour) => (s.until > hour || !s.until ? s : { ...s, words: Object.fromEntries(Object.entries(s.words).map(([lang, w]) => [lang, { ...w, say: w.say.slice(1) }])) });
+/** The examples these settings allow, and only for what is switched on and connected. health: what the computer said about itself.
+ *  hour: the hour it is, where they are shown. */
+export const sayingsFor = (health, hour = 0) => { const all = SAYINGS.filter((s) => fits(s, health) && !isOff(s, health)).map((s) => stillToday(s, hour)); return health?.llm?.none ? all.map(withoutAi).filter(Boolean) : all; };
 /** Those that would work once something is connected or switched on. */
 export const sayingsOff = (health) => SAYINGS.filter((s) => fits(s, health) && isOff(s, health));
 /** The lines Try it begins with, of those sayingsFor allows. Without an AI a focus session stands where the steps do. */

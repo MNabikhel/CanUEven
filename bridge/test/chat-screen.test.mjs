@@ -116,6 +116,9 @@ test('one field and one button: grey while empty, blue with words, and three sen
   s.at = { screen: 'apps', app: 'pushups' }; await s.chat.look(); assert.equal(s.field.placeholder, 'What should be different?');
   s.at = { screen: 'home' }; computer.state = { ai: 'none', company: '', step: 'choose' }; await s.chat.look();
   assert.equal(s.field.placeholder, 'Ask about setting up'); assert.equal(s.buttons()[0], 'What is LM Studio?');
+  // Try it now says "Ask in your own words": so does its field, where a sentence goes to the display. Not while only the model is missing
+  s.at = { screen: 'try', trying: true }; await s.chat.look(); assert.equal(s.field.placeholder, 'Or say it in your own words');
+  s.at = { screen: 'try' }; await s.chat.look(); assert.equal(s.field.placeholder, 'Ask about setting up'); s.at = { screen: 'home' };
   computer.state = { ai: 'here', company: '', step: 'connect' }; await s.chat.look(); assert.equal(s.buttons()[0], 'Nothing happens after I scan');
   assert.equal(s.page.head.children.filter((e) => e.tag === 'style').length, 1);
 });
@@ -397,6 +400,14 @@ async function toolsOfTheScreen(timers = []) {
 const ordered = (also, from, text, lang = 'en') => ({
   id: 'l3', text: `${from}: ${text}\n${from === 'Timers' ? 'Checklists: Milk' : '清单: 牛奶'}`, parts: [{ from, text, ok: true }, { from: from === 'Timers' ? 'Checklists' : '清单', text: from === 'Timers' ? 'Milk' : '牛奶', ok: true }],
   tool: { kind: 'did', id: 'd1', lang, lines: [{ from, text }, { from: from === 'Timers' ? 'Checklists' : '清单', text: from === 'Timers' ? 'Milk' : '牛奶' }], also: [also, { kind: 'list', do: 'add', items: [from === 'Timers' ? 'milk' : '牛奶'] }], next: [], open: null, undo: true },
+});
+test('once an AI is there, the line that said there was none folds away; an answer about something else stays', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says['why is the sky blue?'] = { line: { id: 'l1', text: 'There is no model yet.', noAi: true } }; computer.says['how do i quit'] = { line: { id: 'l2', text: 'Double tap on the first screen.' } };
+  await s.say('why is the sky blue?'); await until(() => /no model yet/.test(s.big())); await rest();
+  s.chat.aiCame(); assert.equal(s.big(), ''); assert.ok(s.button('Earlier'), 'it can still be read');
+  await s.say('how do i quit'); await until(() => /Double tap/.test(s.big())); await rest();
+  s.chat.aiCame(); assert.match(s.big(), /Double tap/);
 });
 const EIGHT = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 async function ordering(t, said, line, { timers, lang = 'en' } = {}) {

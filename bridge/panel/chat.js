@@ -550,7 +550,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   }
   function hint() {
     const now = at() ?? {};
-    if (trying()) return t('own');
+    if (trying() || (now.screen === 'try' && now.trying)) return t('own');        // Try it now, while no AI is chosen: what is typed goes to the display, as on Home
     if (chat?.state?.ai === 'none') return t('setup');
     if (now.app) return t('different');
     return t(now.screen === 'settings' ? 'change' : 'need');        // a wish for an app has its own field, on Apps
@@ -653,6 +653,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     look,
     /** A sentence was pressed on the page: the answer to the one before no longer stands here. */
     rest() { if (busy || whole || !find(current)) return; current = null; draw(); },
+    /** An AI is there now: a line that said that none was no longer stands over the code for the phone. It is under "Earlier". */
+    aiCame() { if (find(current)?.noAi) this.rest(); },
     settled(id) { settle(id); draw(); },
     /** One line for what rings or came. The page has it read out itself, but not from behind the open conversation. */
     news(now) {

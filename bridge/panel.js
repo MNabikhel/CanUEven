@@ -197,6 +197,7 @@ function speechGoes(h) {
   return mode === 'command' ? 'Speech is turned into text by your own speech program.' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
     : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
+let aiMissing = false;                                         // what the chat said about that is over once one is there
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, codeWaits = false;       // codeWaits: the code was opened before the glasses came
 // Home while no AI is chosen: the choice of one is a press away, or open where LM Studio waits to be opened. needsAi: something asked for one.
@@ -243,6 +244,7 @@ function drawStatus() {
     const { top, bottom } = $('qr').getBoundingClientRect();
     if (bottom > 0 && top < innerHeight && !document.activeElement?.matches('input, select, textarea')) setTimeout(() => $('headline').scrollIntoView({ block: 'nearest' }), 60);
   }
+  if (h) { if (aiMissing && h.llm.ok) chat?.aiCame(); aiMissing = !h.llm.ok; }
   scanAgain = now.scan; $('scan-again').hidden = !scanAgain;
   const above = $(scanAgain ? 'scan-again' : 'works'); if ($('connect').previousElementSibling !== above) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
@@ -453,12 +455,13 @@ function forgetHomeKey() {
 addEventListener('pagehide', forgetHomeKey);
 for (const p of ['anthropic', 'openai']) $(`keys-${p}`).href = KEYS_AT[p];
 $('home-key').oninput = () => {
-  const key = homeKey();
+  const key = homeKey(), quiet = $('home-key-note').hidden;
   const stray = /[^\x00-\x7e]/.test(key);                     // a curly quote from a chat, say: before the key it hides whose it is
   note('home-key-note', stray ? 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.'
     : /^github_pat_/.test(key) ? 'This is a key for GitHub Copilot. Open Settings and choose GitHub Copilot there.'
     : whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
   drawHomeKey();
+  if (quiet && !$('home-key-note').hidden) $('home-key-note').scrollIntoView?.({ block: 'nearest' });    // it may come below the window. Once, not at every letter
 };
 $('home-key').onkeydown = (e) => { if (typedEnter(e) && whoseKey(homeKey())) $('home-key-use').click(); };   // else what is wrong stands under the field
 $('home-key-use').onclick = async () => {
@@ -492,7 +495,7 @@ $('use-cloud').onclick = async () => {
 /** The screen before the AI goes to a company (panel/leaving.js). more: local, from, builds, info, check. */
 async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
-  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
+  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); }, workIq: Boolean(health?.workIq?.on),
     local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more });
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */

@@ -13,6 +13,7 @@ const WORDS = {
     goes: (p, c) => `LM Studio keeps your questions on this computer. ${p} does not: what you ask or say to it goes to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
     builds: (p, c) => `LM Studio builds your apps on this computer. ${p} does not: what you say an app should do, and its code, go to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
     other: (p, c) => `What you ask or say now goes to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
+    workIq: (c) => `Work IQ will be switched off. Questions about your work then go to ${c} too.`,
     // only the model that builds apps goes from one company to another: the questions stay where they are
     moves: (p, c) => `What you say an app should do, and its code, now go to ${c} over the internet, and ${c}'s terms decide what it keeps. Your questions go where they went before.`,
     never: 'Papers and pictures are never sent. What an app saved can go along when that app asks the AI, or when you tap Send.', unsent: 'Papers and pictures are never sent.',
@@ -44,6 +45,7 @@ const WORDS = {
     goes: (p, c) => `LM Studio 把你的问题留在这台电脑上。${p} 不是这样：你问的、说的内容会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
     builds: (p, c) => `LM Studio 在这台电脑上制作应用。${p} 不是这样：你对应用的要求和应用的代码会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
     other: (p, c) => `今后你问的、说的内容会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
+    workIq: (c) => `Work IQ 会被关闭。之后关于工作的问题也会发送给 ${c}。`,
     moves: (p, c) => `今后你对应用的要求和应用的代码会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。你的提问去哪里不变。`,
     never: '文件和图片绝不会发送。应用向 AI 提问时，或你点“发送”时，应用里保存的内容可能一起发送。', unsent: '文件和图片绝不会发送。',
     copilot: {
@@ -90,7 +92,7 @@ export function holdings({ get, post }) {
 
 /** to: 'openai' | 'anthropic' | 'copilot'. local: the AI is LM Studio now (else: from one company to another, the warning only).
  *  from: the one in use now, 'lmstudio' or a company as in to; the button that changes nothing names it.
- *  builds: only the model that builds apps changes. info: it is already so (chosen in the settings file).
+ *  builds: only the model that builds apps changes. workIq: Work IQ is on, and goes off with this choice (settings.mjs). info: it is already so (chosen in the settings file).
  *  check(): tried before anything is deleted, such as the key. Answers true, false (stay), or in info mode 'back' | 'keep'. */
 const showing = new WeakSet();               // the page on which the screen is being made or is open
 /** null: it is there already, and the one who asked first gets the answer. */
@@ -100,7 +102,7 @@ export function leaving(asked) {
   showing.add(page);
   return screen(asked).finally(() => showing.delete(page));
 }
-function screen({ to, local = true, from = local ? 'lmstudio' : '', builds = false, info = false, language = 'en', get, post, check, forgotten }) {
+function screen({ to, local = true, from = local ? 'lmstudio' : '', builds = false, workIq = false, info = false, language = 'en', get, post, check, forgotten }) {
   const zh = language !== 'en', W = WORDS[zh ? 'zh' : 'en'], text = (s) => (language === 'zh-Hant' ? traditional(s) : s);
   const [product, company] = PRODUCT[to], now = from === 'lmstudio' ? 'LM Studio' : PRODUCT[from]?.[0], staying = now ? W.stay(now) : W.same;
   return new Promise((done) => {
@@ -165,7 +167,7 @@ function screen({ to, local = true, from = local ? 'lmstudio' : '', builds = fal
     box.onclose = () => end(info ? null : false);
     const way = !local ? (builds ? 'moves' : 'other') : builds ? 'builds' : 'goes', more = to === 'copilot' ? W.copilot : null;
     const said = make('p', { textContent: text(more ? more[way] : W[way](product, company)) });
-    box.append(title, said, ...(more ? [make('p', { textContent: text(more.costs) }), make('p', { textContent: text(more.trains) })] : []), make('p', { className: 'small soft', textContent: text(builds ? W.unsent : (more ?? W).never) }), part, note, make('div', { className: 'buttons' }, stay, use, both));
+    box.append(title, said, ...(workIq && !builds && !info ? [make('p', { textContent: text(W.workIq(company)) })] : []), ...(more ? [make('p', { textContent: text(more.costs) }), make('p', { textContent: text(more.trains) })] : []), make('p', { className: 'small soft', textContent: text(builds ? W.unsent : (more ?? W).never) }), part, note, make('div', { className: 'buttons' }, stay, use, both));
     const open = () => { document.body.append(box); box.showModal(); stay.focus(); };
     if (local) draw().then(open); else open();
   });

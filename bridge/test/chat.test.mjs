@@ -765,6 +765,53 @@ test('no rule and no AI: the nearest controls are buttons, and a press only open
   assert.deepEqual([shown.show, s.did.saved], [{ place: 'answers.think' }, []]);
 });
 
+test('"how do I start": the other help it offers has short names, not the words somebody might type', async () => {
+  for (const [text, language, raw] of [['how do I start', 'en', /still not running|i closed the tab/], ['change the language', 'en', /can it do chinese/], ['安全吗', 'zh', /安全吗/]]) {
+    const line = await standIn({ ready: false, realHelp: true }).engine.say({ text, language }, {}), labels = (line.choose ?? []).map((c) => c.label);
+    assert.ok(labels.length, text); for (const label of labels) assert.doesNotMatch(label, raw, text);
+  }
+});
+
+test('LM Studio is there but its server is off, or it has no model: that is said, with the button Home has then', async () => {
+  const lm = { off: { server: false }, none: { server: true, code: 'no model', suggestion: { id: 'made-up' } }, coming: { server: true, code: 'no model', suggestion: { id: 'made-up' }, download: { state: 'downloading' } }, stopped: { server: true, code: 'no model', suggestion: { id: 'made-up' }, download: { state: 'failed' } }, missing: { missing: true } };
+  const say = async (view, text, language = 'en') => { const s = standIn({ ready: false, realHelp: true }); s.hands.lm.view = async () => ({ inUse: true, ...lm[view] }); return s.engine.say({ text, language }, {}); };
+  for (const text of ['why is the sky blue?', 'what is the capital of France', 'write me a short poem', '天空为什么是蓝色的？', '天空為什麼是藍色的？']) {
+    const language = /[a-z]/.test(text) ? 'en' : /為/.test(text) ? 'zh-Hant' : 'zh';
+    for (const [view, words, place] of [['off', /server is off|服务器没有开|伺服器沒有開/, 'home.start-lm'], ['none', /no model yet|还没有模型|還沒有模型/, 'home.get-model'], ['stopped', /no model yet|还没有模型|還沒有模型/, 'home.get-model'], ['coming', /still being downloaded|还在下载|還在下載/]]) {
+      const line = await say(view, text, language);
+      assert.match(line.text, words, `${view}: ${text}`); assert.doesNotMatch(line.text, /No AI is chosen|没有选 AI|Four steps|Is it one of|\n/, `${view}: ${text}`);
+      assert.deepEqual((line.choose ?? []).map((c) => c.do.values.id), place ? [place] : [], `${view}: ${text}`);
+    }
+  }
+  // nothing there at all: the choice of an AI, as ever. And what is about this program is still answered
+  assert.equal((await say('missing', 'why is the sky blue?')).choose[0].do.values.id, 'home.choose');
+  assert.match((await say('none', 'how do i get a model')).text, /4 to 8 GB/);
+  assert.match((await say('off', 'is it free?')).text, /cost nothing/);
+});
+
+test("while LM Studio's server is starting, or a model is on its way, the chat says that and names no button: Home has none then", async () => {
+  const lm = { starting: { server: false, starting: true }, coming: { server: true, code: 'no model', suggestion: { id: 'made-up' }, download: { state: 'downloading' } } };
+  const words = { starting: /^(?:LM Studio is starting\.|LM Studio 正在启动。|LM Studio 正在啟動。)/, coming: /^(?:The model is still being downloaded\.|模型还在下载。|模型還在下載。)/ };
+  for (const view of Object.keys(lm)) for (const [text, language] of [['why is the sky blue?', 'en'], ['天空为什么是蓝色的？', 'zh'], ['天空為什麼是藍色的？', 'zh-Hant'], ['what is wrong', 'en'], ['is it ready?', 'en'], ['哪里坏了', 'zh'], ['how do i start the server', 'en']]) {
+    const s = standIn({ ready: false, realHelp: true, rules: () => (text === 'is it ready?' ? { action: 'look.status', values: {} } : null) }); s.hands.lm.view = async () => ({ inUse: true, ...lm[view] });
+    const line = await s.engine.say({ text, language }, {});
+    assert.match(line.text, words[view], `${view}: ${text}`);
+    assert.doesNotMatch(line.text, /server is off|Start it on Home|I can start it|Press the button|服务器没有开|伺服器沒有開/, `${view}: ${text}`);
+    assert.equal(line.text.split(line.text.split('\n')[0]).length, 2, `said once, ${view}: ${text}`);
+    assert.deepEqual((line.choose ?? []).filter((c) => /^home\.|^lm\./.test(c.do.values.id) || c.do.action !== 'help.show'), [], `${view}: ${text}`);
+  }
+});
+
+test('a computer with too little memory for any model: the chat says so and opens Settings, and never sends to a download Home does not offer', async () => {
+  for (const [text, language, words] of [['why is the sky blue?', 'en', /^This computer has too little memory/], ['天空为什么是蓝色的？', 'zh', /^这台电脑的内存太小/], ['天空為什麼是藍色的？', 'zh-Hant', /^這台電腦的記憶體太小/], ['how do i get a model', 'en', /^This computer has too little memory/], ['what is wrong', 'en', /^This computer has too little memory/]]) {
+    const s = standIn({ ready: false, realHelp: true }); s.hands.lm.view = async () => ({ inUse: true, server: true, code: 'no model', suggestion: null });
+    const line = await s.engine.say({ text, language }, {});
+    assert.match(line.text, words, text);
+    assert.doesNotMatch(line.text, /Download one|Press the button|4 to 8 GB|下载|下載/, text);
+    if (/blue|蓝|藍/.test(text)) assert.deepEqual(line.choose.map((c) => c.do.values.id), ['answers.from'], text);
+  }
+});
+
 test('an AI on this computer is asked to pick nothing: one call, and its answer', async () => {
   const s = standIn({ reply: '{"place":"answers.think"}' });
   const line = await s.engine.say({ text: 'it takes ages to reply' }, {});

@@ -127,8 +127,8 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     stt = health?.stt ?? stt;                                   // CanUEven has stopped: as it was
     const lang = sayingsLanguage(stt.languages, [pageLanguage()], stt.chinese);
     known = health ?? known;
-    const some = sayingsFor(known), later = sayingsOff(known).filter((s) => SETUP[s.id]);
-    const noAi = Boolean(known?.llm?.none), key = `${lang} ${noAi} ${some.map((s) => s.id)} ${later.map((s) => s.id)}`;
+    const some = sayingsFor(known, new Date().getHours()), later = sayingsOff(known).filter((s) => SETUP[s.id]);
+    const noAi = Boolean(known?.llm?.none), key = `${lang} ${noAi} ${some.map((s) => s.id + s.words[lang].say.length)} ${later.map((s) => s.id)}`;
     if (key === shown) return;                                  // the same examples: the keyboard stays where it is
     shown = key;
     const quote = (text) => (lang === 'zh-Hant' ? `「${text}」` : `“${text}”`);
