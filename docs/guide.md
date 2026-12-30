@@ -94,7 +94,7 @@ fetches what is still missing, and nothing half-done is used.
 | LM Studio's server | Asks it | Opens LM Studio, with its window, and starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
 | A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
 
-![Home on the computer: three steps and the code the phone scans, blurred here](readme/computer-light.png)
+![Home on the computer, headed Try it now: the glasses' display shows a push-up counter at 12, with buttons for the touches and three sentences to press](readme/front-home.png)
 
 While no AI is chosen yet, Home says **Try it now**: the black picture is what the glasses
 show, and the three sentences under it work without glasses and without an AI. Press
@@ -344,7 +344,9 @@ Then ask the glasses **"What can you do?"**, or go on with [everything the glass
 
 ### Every day after that
 
-Start CanUEven as you did the first time, wait for its page, and scan the code with the Even app. If you see no
+Open the start file again as in [Step 2](#step-2-start-canueven), wait for CanUEven's page, and scan the code with the Even app. If you started the
+first time with the one line from the [front page](../README.md#start), the start file is in the folder
+`CanUEven-main` in your own user folder; do not paste the line every day, because it downloads everything again. If you see no
 code, press **Show the code for the phone**. LM Studio does not have to be opened
 first: CanUEven opens it, starts its server and loads the model. Leave the start window open
 while the glasses are in use; closing it stops the answers.
