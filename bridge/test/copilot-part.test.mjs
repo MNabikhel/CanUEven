@@ -7,10 +7,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fetchPart, loadPart, nodeFits, NODE_OLD, partReason, partView, programIn, removePart, stopFetch } from '../copilot-part.mjs';
+import { cleared } from './helpers.mjs';
 
 const windows = process.platform === 'win32';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'copilot-part-'));
-after(() => { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+after(() => cleared(tmp));
 const fixture = new URL('./fixtures/copilot-part.mjs', import.meta.url).href;
 let n = 0;
 /** An npm that writes down how it was called and does what is asked: 'whole', or a code to fail with, or 'slow'. */

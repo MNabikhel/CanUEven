@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withoutSecrets } from '../settings.mjs';
-import { cleanEnv, stopped } from './helpers.mjs';
+import { cleanEnv, cleared, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 const bridge = fileURLToPath(new URL('..', import.meta.url));
@@ -34,7 +34,7 @@ test('the bridge has set the switch when it loads the speech library, and a spee
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'win-reports-'));
   const port = await freePort(), key = 'a-made-up-key-0123456789abcdefg';
   let out = '', child;
-  t.after(async () => { if (child) await stopped(child); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  t.after(async () => { if (child) await stopped(child); await cleared(dir); });
   // In the library's place: it says what it was told, and does not load.
   const standIn = `data:text/javascript,${encodeURIComponent(`import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent("export async function resolve(s, c, next) { return s === 'onnxruntime-node' ? { url: \\"data:text/javascript,console.log('library loaded with ' + process.env.ORT_RUNNING_UNIT_TESTS); throw new Error('stand-in')\\", shortCircuit: true } : next(s, c); }"));`)}`;

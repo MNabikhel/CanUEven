@@ -13,12 +13,12 @@ import { MARK, POWERSHELL, MAC_ABOUT, possible, readLink, menuEntry, macScript, 
 import { shortcutBox } from '../panel/shortcut.js';
 import * as screens from '../panel/screens.js';
 import { wordsIn } from '../glasses/language.js';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, cleared } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 const windows = process.platform === 'win32', bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'canueven-shortcut-'));
-test.after(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+test.after(() => cleared(base));
 const ODD = `Can U Even (1) & it's $HOME 100% %f \`x\`${windows ? '' : ' "q" \\n'} 眼镜`;   // Windows allows no " and no \ in a name
 const SYSTEMS = ['linux', 'darwin', 'win32'];
 const START = { linux: 'linux-start.sh', darwin: 'mac-start.command', win32: 'windows-start.bat' };

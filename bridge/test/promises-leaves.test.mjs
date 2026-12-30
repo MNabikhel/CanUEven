@@ -7,6 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { watched, fakeModel } from './fixtures/watch.mjs';
+import { cleared } from './helpers.mjs';
 
 const KEY = 'sk-made-up-Schluesselbart';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -31,7 +32,7 @@ const choose = async (w, more) => { const r = await w.post('settings', { model: 
 test('from LM Studio to a cloud service and through a new start: what stays, stays', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leaves-')); const running = [];
   // Windows does not remove a folder that a running app still uses: first the app, then the folder
-  t.after(async () => { for (const b of running) await b.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  t.after(async () => { for (const b of running) await b.stop(); await cleared(dir); });
   const MINE = { paper: 'Quittenbart', note: 'Hagelzucker', card: 'Mondfalter', talk: 'Birkenrinde', word: 'Zwetschgenbaum' }, EARLIER = 'Quastelhof', marks = [...Object.values(MINE), EARLIER, 'Schluesselbart'];
   const far = await service(t), start = async () => { const b = await watched(t, { dir, marks, env: { OPENAI_BASE_URL: far.url }, heard: 'what comes after three' }); running.push(b); return b; };
   const w = await start(), put = async (route, body) => { const r = await w.post(`pc/${route}`, body, onPc); assert.equal(r.status, 200, `${route}: ${r.text}`); };

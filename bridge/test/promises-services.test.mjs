@@ -10,6 +10,7 @@ import { watched, fakeModel } from './fixtures/watch.mjs';
 import { marksIn } from './fixtures/marks.mjs';
 import { fakeService, fakeCalendar } from './fixtures/connect-servers.mjs';
 import { makeConnectors } from '../connectors/index.mjs';
+import { cleared } from './helpers.mjs';
 
 const AWAY = 'glasses.tail1234.ts.net', away = { headers: { Host: AWAY, 'X-Forwarded-For': '100.101.102.103' } };       // the encrypted address, served on this computer
 const json = (more = {}) => ({ from: 'computer', ...more, headers: { 'Content-Type': 'application/json', ...more.headers } });
@@ -33,7 +34,7 @@ test('Work IQ: what is asked and found is printed nowhere, written nowhere, and 
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'promises-iq-'))), file = path.join(dir, 'iq.mjs'), log = path.join(dir, 'iq.log');
   fs.writeFileSync(file, PROGRAM);
   let w = null; // Windows does not remove a folder that a running app still uses: first the app, then the folder
-  t.after(async () => { await w?.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  t.after(async () => { await w?.stop(); await cleared(dir); });
   const notes = await fakeService({ tools: [{ name: 'search_notes', description: 'Search the notes', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string' } } } }] });
   t.after(() => notes.close());
   const ASKED = 'Quittenbart', FOUND = 'Bernsteinzimmer', LATE = 'Wolkenspecht', marks = [ASKED, FOUND, LATE];

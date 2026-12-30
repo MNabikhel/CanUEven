@@ -11,7 +11,7 @@ import path from 'node:path';
 import { makeProvider } from '../providers.mjs';
 import { asOne, cleanSurroundings, copilot, stopCopilot } from '../copilot.mjs';
 import { keyProblem } from '../copilot-models.mjs';
-import { stillRunning } from './helpers.mjs';
+import { cleared, stillRunning } from './helpers.mjs';
 import { copilotService, failsInside, json, KEY, model, MODELS, stream, wantsTool } from './fixtures/copilot-service.mjs';
 import { putPart, starts } from './fixtures/copilot-part.mjs';
 
@@ -26,7 +26,7 @@ async function set(t, ways = {}, env = {}) {
   if (REAL) fs.symlinkSync(REAL, path.join(local, 'copilot'), 'junction'); else putPart(local);
   const provider = makeProvider({ PROVIDER: 'copilot', COPILOT_REQUESTS_KEY: KEY, COPILOT_TEST_URL: hub.url, DATA_DIR: dir, LLM_MODEL: 'gpt-6.2-sol', ...env });
   const open = [provider], also = (p) => { open.push(p); return p; };      // every one of them ends before the folder goes: Windows deletes none that a program stands in
-  t.after(async () => { for (const p of open) p.close(); await hub.close(); await until(() => !fs.readdirSync(local).some((n) => n.startsWith('copilot-run'))); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
+  t.after(async () => { for (const p of open) p.close(); await hub.close(); await until(() => !fs.readdirSync(local).some((n) => n.startsWith('copilot-run'))); await cleared(dir); });
   const runs = () => fs.readdirSync(local).filter((n) => n.startsWith('copilot-run'));
   return { dir, local, hub, provider, also, runs, ask: (text = 'A made-up question?', more = {}) => provider.ask({ system: 'OUR OWN WORDS', history: [{ role: 'user', content: text }], ...more }) };
 }

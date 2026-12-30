@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { standIns, ran } from './fixtures/stand-ins.mjs';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, cleared } from './helpers.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const windows = process.platform === 'win32', linux = process.platform === 'linux';
@@ -19,7 +19,7 @@ const skip = windows || (['darwin', 'linux'].includes(process.platform) && fs.ex
 const again = linux ? 'start this file again' : 'double-click this file again';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-runs-'));
-after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+after(() => cleared(tmp));
 const stubs = path.join(tmp, 'stubs'), home = path.join(tmp, 'home');
 standIns(stubs);
 fs.mkdirSync(home);
