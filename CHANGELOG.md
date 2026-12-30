@@ -6,8 +6,8 @@ see [Updating CanUEven](README.md#updating-canueven).
 ## 0.7.4
 
 The first three points are about two things that were confusing. When a vision model (one for pictures) was in use in LM Studio,
-CanUEven could seem broken. And the QR code disappeared after the scan, without a word on how to get it back. It is still a beta,
-and not confirmed on real glasses.
+CanUEven could seem broken. And the QR code disappeared after the scan without a word on why, and the button that brings it back
+was easy to miss. It is still a beta, and not confirmed on real glasses.
 
 To install a downloaded update, close CanUEven, its small start window too, not only the page, and start it again. Then scan the
 code on Home: a page that is still open on your phone stays the old one until you do. If timers or lists are on it, wait two

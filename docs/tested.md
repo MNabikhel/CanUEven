@@ -406,7 +406,7 @@ seconds; after two answers that came too late, timers start at once for half an 
   ran, its server was on after 9 to 14 seconds, and it stayed when CanUEven was ended. Closing its window
   there ended LM Studio and its server. That fault was seen there only for a moment: opened within
   about a second of a hidden start, no window came, and opening it once more showed it. On
-  December 29 a test version of 0.7.1 was tried on the computer that had shown the fault: the window opened.
+  December 29 a test version of 0.7.1 was tried on Windows: the window opened.
 
 ### First days
 
