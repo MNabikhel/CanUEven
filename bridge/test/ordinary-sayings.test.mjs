@@ -153,13 +153,14 @@ test('"forget what I said" forgets it: the next question goes to the model witho
   const next = 'and how old was he then', sent = () => JSON.stringify(g.sent.at(-1).raw);
   for (const say of ['forget what I said', 'forget what I just asked', 'please forget my last question', 'delete my questions', 'forget I asked that', '忘掉刚才的问题', '删除我的问题',
     'no, forget what I said', 'Sorry, forget what I said.', 'you can forget what I said', 'oh, forget what I said', 'actually, forget what I said', 'just forget what I said', 'oh no, forget what I asked', 'forget what I said, never mind',
-    'forget about what I said', 'forget about what I just told you', 'forget about my last question', '算了，忘掉刚才的问题', '忘掉剛才的問題', '刪除我的問題']) {
+    'forget about what I said', 'forget about what I just told you', 'forget about my last question',
+    'forget what I said earlier', 'forget what I asked before', 'forget that question', 'forget the question', 'erase that question', '忘掉那个问题', '刪掉這個問題', '算了，忘掉刚才的问题', '忘掉剛才的問題', '刪除我的問題']) {
     const { reply } = await said('who wrote Hamlet?', say); assert.match(reply, /^(?:Earlier questions are forgotten|之前的问题都忘掉了)/, say);
     await g.say(next); assert.match(sent(), /how old was he/); assert.doesNotMatch(sent(), /Hamlet/, say);
   }
   await said('set a pasta timer for nine minutes', 'forget what I said'); assert.deepEqual(names(), ['pasta']);
   // these are no order to forget the conversation, and it goes on
-  for (const say of ['never mind', 'forget it', 'forget that', '没事，忘掉吧', 'forget what I said about Priya', 'forget about what I said about Priya', "don't forget what I said", "don't forget about what I said", 'I forgot what I asked', 'no, forget it', 'sorry, forget what I said about Priya', "oh no, don't forget what I said", 'no, I forgot what I asked', '算了，忘掉吧']) {
+  for (const say of ['never mind', 'forget it', 'forget that', '没事，忘掉吧', 'forget what I said about Priya', 'forget about what I said about Priya', "don't forget what I said", "don't forget about what I said", 'forget what I said before lunch', 'forget the question about cheese', 'do not forget the question', '别忘了那个问题', 'I forgot what I asked', 'no, forget it', 'sorry, forget what I said about Priya', "oh no, don't forget what I said", 'no, I forgot what I asked', '算了，忘掉吧']) {
     assert.doesNotMatch((await said('who wrote Hamlet?', say)).reply, /are forgotten|忘掉了/, say);
     await g.say(next); assert.match(sent(), /Hamlet/, say);
   }
