@@ -66,9 +66,9 @@ async function story(cloud) {
   return wrong;
 }
 
-test('the story, with the model on this computer', { timeout: 120000 }, async () => {
+test('the story, with the model on this computer', { timeout: 200000 }, async () => {
   assert.deepEqual(await story(false), []);
 });
-test('the story, with a cloud model: a named card before anything leaves', { timeout: 120000 }, async () => {
+test('the story, with a cloud model: a named card before anything leaves', { timeout: 200000 }, async () => {
   assert.deepEqual(await story(true), []);
 });

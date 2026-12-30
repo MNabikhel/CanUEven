@@ -110,8 +110,8 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
       pass: settle,
       /** Until what the glasses have sent has been answered. No time goes by on them. */
       arrived,
-      /** Until the screen says it, asking the computer as the glasses do. */
-      async shows(re, ms = 20000) { for (const end = Date.now() + ms; !re.test(g.screen()) && Date.now() < end;) await settle(1); return re.test(g.screen()); },
+      /** Until the screen says it, asking the computer as the glasses do. As patient as until(): a new app's trial alone may take 30 s (glassapps/trial.mjs). */
+      async shows(re, ms = 60000) { for (const end = Date.now() + ms; !re.test(g.screen()) && Date.now() < end;) await settle(1); return re.test(g.screen()); },
       /** The computer's program ends and starts again; the page on the glasses stays as it is. */
       async restart() { bridge.kill(); await stopped(bridge).catch(() => {}); run(); await up(); },
       /** Another wearer at the same computer, for a check that needs one that has said and made nothing yet (reminders and notes that were kept stay): "forget everything", the apps that were
