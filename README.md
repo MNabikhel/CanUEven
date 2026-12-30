@@ -51,6 +51,12 @@ Already have CanUEven? Do not download it again: open **Settings**, **Updates** 
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip), then **Extract All** into your own user folder (not Documents or Desktop, which are often copied to the internet).
 2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. On a computer from work: stop here and ask IT first. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
 3. Your web browser opens. Choose who answers and connect the phone.
+
+Or with one line: open **Terminal** (or PowerShell) from the Start menu, paste it and press **Enter**. It downloads CanUEven into your user folder and starts it. If CanUEven is still open, close it first. On a computer from work, ask IT before you paste it.
+
+```
+cmd /c "cd /d %USERPROFILE% && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && tar -xf CanUEven.zip && CanUEven-main\windows-start.bat"
+```
 </details>
 <details open>
 <summary><b>Mac</b> (Apple silicon, macOS 14 or newer)</summary>

@@ -52,6 +52,12 @@
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)，然后“全部解压缩”到你自己的用户文件夹（不要放在“文档”或“桌面”，它们常常会同步到网上）。
 2. 双击 `windows-start.bat`。如果 Windows 提示已保护你的电脑：点“更多信息”，再点“仍要运行”。如果是工作单位的电脑：请到此为止，先问 IT 部门。没有这个按钮？看[指南（英文）](docs/guide.md#step-2-start-canueven)。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
+
+也可以只用一行命令：从“开始”菜单打开**终端**（或 PowerShell），粘贴后按**回车**。它会把 CanUEven 下载到你的用户文件夹并启动。如果 CanUEven 还开着，请先关闭。公司的电脑，请先问 IT 再粘贴。
+
+```
+cmd /c "cd /d %USERPROFILE% && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && tar -xf CanUEven.zip && CanUEven-main\windows-start.bat"
+```
 </details>
 <details open>
 <summary><b>Mac</b>（Apple 芯片，macOS 14 或更新）</summary>
