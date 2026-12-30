@@ -360,6 +360,8 @@ function cameInWith(req) {
 // Other settings are heard of at once by an open page, with the question it keeps open here: it looks what they are.
 // Also when it missed the change, and still names another AI than the company that answers.
 bringBesides((ctx) => () => (ctx.cfg === cfg && !ctx.unseen ? null : { settings: true }));
+// The same when everything was forgotten on the computer's screen: the last answer goes from the glasses at that moment.
+bringBesides(() => { const before = wiped; return () => (wiped === before ? null : { wiped }); });
 
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
@@ -2284,7 +2286,7 @@ async function pcOnly(req, res, route, query, version) {
   }
   if (upd) { const found = await update(upd[1]); return json(res, 200, { ok: true, ...found, ...updateView() }); }
   if (route === 'settings/models') return json(res, 200, { ok: true, ...(await cloudChoices(await readJson(req))) });
-  if (route === 'holding/forget') { forgetAll('everything'); listening.clear(); return json(res, 200, { ok: true }); }
+  if (route === 'holding/forget') { forgetAll('everything'); listening.clear(); wakeWaiting(); return json(res, 200, { ok: true }); }
   if (route === 'holding/told') { tell(String((await readJson(req))?.to)); return json(res, 200, { ok: true }); }
   if (route === 'settings') {
     const asked = await readJson(req);
@@ -2405,7 +2407,7 @@ async function api(req, res, route, query) {
     let body = route === 'ask-audio'
       ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
       : await readBody(req);
-    const cameIn = forgotten;
+    const cameIn = forgotten, wipedThen = wiped;
     const gone = new AbortController();                                  // the phone left: stop the model
     res.on('close', () => { if (!res.writableEnded) gone.abort(); });    // before anything that waits: a close is told once
     if (route === 'ask-audio' && query.has('id')) {                       // the computer listened along: this is only the last piece
@@ -2437,7 +2439,8 @@ async function api(req, res, route, query) {
     const live = stream === '1' || page || (stream === 'auto' && cfg.showThinking) ? liveResponse(res) : null;
     const about = (t) => (page ? { ...(cfg.forgetAfterMs > 0 ? { turn } : {}), lang: isChinese(t) ? (cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en' } : {});
     // with Work IQ on, whether an answer was looked up is only known at its end: the page says so until then
-    const open = () => (page && cfg.workIq ? { source: 'open' } : {});
+    // wiped: the mark this question came in under. The page tells by it whether "forget everything" was before the question or after it
+    const open = () => (page ? { ...(cfg.workIq ? { source: 'open' } : {}), ...(wipedThen ? { wiped: wipedThen } : {}) } : {});
     const progress = live && ((p) => { if (!page || p.answer || cfg.showThinking) live.progress(p); });
     const finish = (obj) => (live ? live.end({ done: true, ...obj }) : json(res, 200, obj));
     if (refused) {
