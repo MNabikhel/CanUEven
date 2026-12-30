@@ -24,7 +24,7 @@ function setUp({ slow = false, before, answers = {} } = {}) {
     confirms: true, now: () => it.t, say: (s) => it.said.push(s), current: () => it.shown, ...(before ? { before: () => before(it) } : {}),
     draw: (text, full, picture) => { it.shown = text; it.picture = picture ?? null; if (!slow) queueMicrotask(it.see); },
     home: (under) => { it.shown = under || 'HOME'; it.picture = null; },
-    get: (name) => (name === 'app-reminders' ? Promise.resolve({ reminders: [] }) : new Promise((r) => { if (name.startsWith('app-look')) it.looks.push(r); })),
+    get: (name) => (name === 'app-reminders' ? Promise.resolve(it.there?.() ?? { reminders: [] }) : new Promise((r) => { if (name.startsWith('app-look')) it.looks.push(r); })),
     post: async (name, body) => { it.posts.push([name, body]); if (it.waits[name]) await it.waits[name]; return reply[name] ? reply[name](body) : {}; },
   });
   it.see = () => it.tools.shown(it.shown, it.picture ?? undefined);
@@ -198,6 +198,24 @@ test('"forget everything": the visit goes, and an answer that comes later brings
   const p = setUp({ answers: { 'app-undo': () => ({ ok: true, view: { ...BACK.view, home: { app: 'last-time', name: 'Last Time', text: 'old', lang: 'en', until: 9e9 }, reminders: [{ id: 'x', at: 1e6 }] } }) } }), go = p.hold('app-undo');
   await p.ask(visit()); await p.pass(1); p.tools.up(); await settle(); p.tools.away(); p.tools.take({ kind: 'touch', do: 'forget', lang: 'en', lines: ['All gone.'] }); go(); await p.pass(3);
   assert.equal(p.tools.note, ''); assert.deepEqual(p.sent('app-due'), []); assert.doesNotMatch(p.shown, /Plants/); assert.equal(p.tools.waiting, false);
+});
+
+// ---- the line on the first screen ------------------------------------------------------------------------------------------
+const DOOR = { app: 'door-run', name: 'Door Run', text: 'Leave at 20:05', lang: 'en', until: 9e12 }, CLIMB = { app: 'last-time', name: 'Last Time', text: '30 essays', lang: 'en', until: 9e12 };
+const lined = (home) => visit({ view: { ...seen('Plants: now', 'Tap: open'), home, reminders: [] } });
+test('an app takes its line back: the newest line that still holds is there again, asked for once', async () => {
+  const p = setUp(); let asked = 0, home = DOOR; p.there = () => { asked++; return { reminders: [], home }; };
+  await p.pass(1); assert.equal(p.tools.note, 'Door Run: Leave at 20:05');
+  home = CLIMB; await p.ask(lined(CLIMB)); await p.pass(5); assert.equal(p.tools.note, 'Last Time: 30 essays'); assert.equal(asked, 1);
+  home = DOOR; await p.ask(lined(null)); await p.pass(5); assert.equal(p.tools.note, 'Door Run: Leave at 20:05'); assert.equal(asked, 2, 'one more question to the computer');
+  // no other line: it stays empty, also after "forget everything"
+  home = CLIMB; await p.ask(lined(CLIMB)); home = null; await p.ask(lined(null)); await p.pass(65); assert.equal(p.tools.note, '');
+  await p.ask(lined(CLIMB)); home = DOOR; await p.ask(lined(null)); p.tools.take({ kind: 'touch', do: 'forget', lang: 'en', lines: ['All gone.'] }); await p.pass(65); assert.equal(p.tools.note, '', 'what was forgotten does not come back');
+});
+test('an app takes its line back while the computer is being asked: the older answer does not bring it back', async () => {
+  const p = setUp(); let home = CLIMB, hold = null; p.there = () => (hold ? new Promise((r) => { const was = home; hold.push(() => r({ reminders: [], home: was })); }) : { reminders: [], home });
+  await p.pass(1); assert.equal(p.tools.note, 'Last Time: 30 essays'); hold = []; await p.pass(60); assert.equal(hold.length, 1, 'the question of each minute is on its way');
+  const older = hold; hold = null; home = null; await p.ask(lined(null)); older[0](); await p.pass(70); assert.equal(p.tools.note, '');
 });
 
 // ---- "Which one?" ------------------------------------------------------------------------------------------------------------
