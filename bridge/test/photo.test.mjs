@@ -512,6 +512,8 @@ test('bridge: interpreting for someone does not keep the earlier conversation in
   assert.match((await said()).reply, /No questions are remembered/, 'a minute without a question');
   // the time runs out while a turn is being translated
   await short.ask('I have a migraine. What helps?'); await pass(45); await during(20, turn); assert.match((await said()).reply, /No questions are remembered/);
+  // and with nothing in between: an ordinary question is forgotten a minute later
+  await short.call('POST', 'reset'); await short.ask('I have a migraine. What helps?'); await pass(61); assert.match((await said()).reply, /No questions are remembered/, 'after an ordinary question');
   // one sentence to translate is a question of the wearer's: it starts the time again, also when that ran out meanwhile
   await short.ask('I have a migraine. What helps?'); await pass(45); await during(50, () => short.ask('How do I say in Spanish: good morning'));
   assert.match((await said()).reply, /last 2 questions/); await pass(20); assert.match((await said()).reply, /last 2 questions/);

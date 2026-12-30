@@ -41,7 +41,7 @@ function clockOf(t, times = 1) {
   t.mock.method(Date, 'now', () => from + Math.round((real() - from) * times) + skew);
   if (times > 1) {
     t.mock.method(performance, 'now', () => ranFrom + (ran() - ranFrom) * times);
-    t.mock.method(globalThis, 'setTimeout', (f, ms, ...rest) => wait(f, ms <= 1000 ? ms / times : ms, ...rest));
+    t.mock.method(globalThis, 'setTimeout', (f, ms, ...rest) => wait(f, ms < 1000 ? ms / times : ms, ...rest));
   }
   return { set(ms) { skew = ms; }, real };
 }

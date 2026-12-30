@@ -56,7 +56,8 @@ test('the first look at Settings does not wait for a silent LM Studio, and the l
   assert.equal(quick.models, null, 'answered before the list was there');
   assert.equal(quick.provider, 'lmstudio');
   // Home: what the settings say is told at once, and the model is said to be unknown, not missing
-  assert.ok(lm.seen.length, 'LM Studio was asked');
+  // two questions are open there: one from the start, one from the settings. The second can come late on a busy computer
+  for (let i = 0; lm.seen.length < 2; i++) { assert.ok(i < 1500, 'LM Studio was asked twice'); await sleep(20); }
   // the questions above end, sooner than after their five seconds, and none comes after them
   for (let still = 0; still < 5; still = lm.open.size ? 0 : still + 1) { for (const res of lm.open) res.destroy(); await sleep(40); }
   lm.seen.length = 0;
