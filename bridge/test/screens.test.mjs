@@ -502,8 +502,8 @@ async function ownScreen(run) {
   try {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
     const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView(pc.env ?? {}, makeBuilder(pc.env ?? {}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
-    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {}, show: (id) => own.show(id),
-      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: (app, lang, left) => { pc.left = left; }, stop: () => {}, back: () => { pc.backs = (pc.backs ?? 0) + 1; }, show: (id) => own.show(id),
+      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') pc.atOnce?.(); if (name === 'own-apps-undo') pc.undone?.(); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
   } finally { globalThis.document = was; globalThis.Option = option; }
 }
@@ -608,6 +608,21 @@ test('a change that took a while is called Changed on the app\'s screen, with Un
   pc.jobs = []; pc.apps = [app, { ...app, id: 'push-2', included: false, updated: 2 }]; await own.refresh();
   assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
 }));
+
+for (const [how, atOnce] of [['the AI', false], ['no AI, at once', true]]) {
+  test(`a change made by ${how} closes the open app before its news comes: its screen stays, with Changed and Undo`, () => ownScreen(async ({ own, pc, $, words, act }) => {
+    const app = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], updated: 1 }, settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); };
+    pc.apps = [app]; await own.refresh(); own.show('push'); act('app-end', 'change').onclick();
+    const box = act('app-part', 'change-text'), done = () => { pc.jobs = []; pc.apps = [{ ...app, updated: 2 }]; pc.left(true); }; box.value = 'bigger'; box.oninput();      // the display says of every closing that it was one by hand
+    if (atOnce) pc.atOnce = done; else pc.jobs = [{ id: 'push', name: app.name, request: 'bigger', state: 'building', change: true, began: Date.now() }];
+    act('app-part', 'change-go').onclick(); await settle();
+    if (!atOnce) { await own.refresh(); done(); }
+    await own.refresh(); await settle();
+    assert.equal(pc.backs ?? 0, 0, 'nobody left the app'); assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/); assert.doesNotMatch(words($('app-one-note')), /stopped/);
+    pc.undone = () => pc.left(true); act('app-part', 'undo').onclick(); await settle(); assert.equal(pc.sent.at(-1), 'own-apps-undo'); assert.equal(pc.backs ?? 0, 0, 'Undo closes it too');
+    pc.left(true); assert.equal(pc.backs, 1, 'a double tap afterwards leaves it');
+  }));
+}
 
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
   pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];

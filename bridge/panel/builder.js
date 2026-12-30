@@ -55,7 +55,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
-  let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', draftStays = false, wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
+  let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', draftStays = false, wish = '', from = '', changing = false;      // changing: the computer closes the open app right now, to put another version in its place. one: the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
   let out = false;                                             // the computer did not answer the last time it was asked
   // While a choice of who builds stands there unsaved, nothing that the AI builds from is sent: it would go to the one from before,
   // and the screen would show another ("Never mind" to a question sends nothing to the AI)
@@ -82,7 +82,8 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
   const note = (text, kind = '') => { noteIn('app-note', one ? '' : text, kind); noteIn('app-one-note', one ? text : '', kind); };
   /** One thing the person asked for: the answer, or null. */
   async function act(name, body, done = '') {
-    try { const r = await post(name, body); note(done); if (done) say(done); return r ?? {}; } catch (e) { note(t(e.message), 'bad'); say(t(e.message)); return null; } finally { turn++; await refresh(); }
+    changing = /^(?:own-apps-(?:change|undo|redo)|glassapp-forget)$/.test(name);
+    try { const r = await post(name, body); note(done); if (done) say(done); return r ?? {}; } catch (e) { note(t(e.message), 'bad'); say(t(e.message)); return null; } finally { turn++; await refresh(); changing = false; }
   }
 
   // ---- the field ----
@@ -319,8 +320,12 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     draw();
     if (!a.broken) play({ id: a.id, name: a.name }, a.included ? lang : a.lang ?? 'en', left);
   }
-  /** It was closed on the display: by a double tap, or because another version takes its place. */
-  function left(byHand) { if (byHand) back(); else if (here()) begin(); }
+  /** It was closed on the display: by a double tap, or because another version takes its place. The display cannot tell the two
+   *  apart, so while this app is changed or put back its screen stays, and the new version runs there. */
+  function left(byHand) {
+    if (byHand && (changing || (watching && seen?.change && (one === watching || one === from)))) return;
+    if (byHand) back(); else if (here()) begin();
+  }
   $('app-back').onclick = () => back();
   $('app-one').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.isComposing) return;           // it only shuts an input method's list of characters
@@ -328,10 +333,11 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     else if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
-    const id = one, r = await act('own-apps-change', { id, request: text, stays: draftStays });
+    const id = one, { updated } = here() ?? {};                // before it: one that needs no AI is changed when the answer comes
+    const r = await act('own-apps-change', { id, request: text, stays: draftStays });
     if (!r) return;
     if (r.same) { part = draft = ''; draw(); note(t('It is already like that.')); say(t('It is already like that.')); find('app-end', one, 'change')?.focus(); return; }
-    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated: here()?.updated }; wish = text; part = draft = '';
+    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated }; wish = text; part = draft = '';
     await refresh(); find('app-part', r.id, 'drop')?.focus();
   }
   /** Back to what it was before the change: the version before it, or for a version of one's own the app it was made of. */
