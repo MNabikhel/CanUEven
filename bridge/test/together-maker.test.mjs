@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readReply } from '../builder/prompt.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
+import { makeTogether } from '../builder/together.mjs';
 const { makeMaker } = await import('../builder/maker.mjs');        // with each app really tried once: fixtures/trials-once.mjs
 
 const COUNTER = `app({
@@ -46,6 +47,14 @@ test('the next idea: once only, and never a long one or one that needs the inter
   const w = workshop([reply('NEXT: add a goal\n'), reply('', '\nNEXT: add a goal'), reply('NEXT: show the weather for tomorrow\n'), reply('NEXT: add a very long row of everything you drank each day\n'), reply()], false);
   const made = await w.make('count my water'); assert.equal(made.idea, 'add a goal');
   for (const wish of ['bigger numbers', 'smaller numbers', 'bigger again', 'as before']) { const n = await w.make(wish, { id: made.id }); assert.equal(n.state, 'ready'); assert.equal('idea' in n, false, `${wish}: ${n.idea}`); assert.equal('say' in n, false); }
+});
+
+test('while one app is shaped: an idea that was shown is known as shown, and after two that were not taken no more are', () => {
+  const s = makeTogether(); s.start('a');
+  s.showed('a', 'add a goal'); assert.deepEqual(s.ideasFor('a'), ['add a goal']);
+  s.showed('a', 'add a goal'); assert.deepEqual(s.ideasFor('a'), ['add a goal'], 'the same again is not another one left');
+  s.showed('a', 'call it My Day'); assert.deepEqual(s.ideasFor('a'), ['add a goal', 'call it My Day']);
+  s.showed('a', 'set rest to 30 seconds'); assert.equal(s.ideasFor('a'), null); assert.equal(s.ideasFor('b'), null, 'nor for an app that is not the subject');
 });
 
 test('earlier sentences about the app go along: all of them to a model here, to a cloud service never a private one; its ideas not at all', async () => {
@@ -102,6 +111,14 @@ test('a new version that reads only some of what was kept, and shows 0 for the r
   const changed = await w.make('show today and the total', { id: made.id });
   assert.deepEqual([changed.state, changed.first], ['ready', null]);
   assert.deepEqual(w.store.kept(made.id), { n: 4711 });
+});
+
+test('a new version that looks the same with what was kept and without it gets no picture, also when the one before was like that', async () => {
+  const blind = "this.n = g.load('m') || 1;", w = workshop([appWith(blind), appWith(`${blind} g.save('seen', 1);`)], false);      // no 0 on it, and nothing it showed before is hidden now
+  const made = await w.make('count my water');
+  w.store.keep(made.id, { n: 4711 });
+  const changed = await w.make('rewrite it', { id: made.id });
+  assert.deepEqual([changed.state, changed.forgets, changed.first], ['ready', undefined, null]);
 });
 
 test('a change goes to a cloud builder once, and at most once more to correct it; a model here may try longer', async () => {
