@@ -615,7 +615,7 @@ function read(heard, now) {
   // "thanks, that's all" right after a timer or a reminder was set, made longer or paused, or another was stopped: it stays
   if (ALL_SAID.test(told.replace(/[’‘]/g, "'")) && (now.about?.last?.did || now.last?.timers?.length) && now.about?.last?.did !== 'rang' && (!now.about?.kind || now.about.kind === 'timer') && (now.about?.timers ?? now.timers ?? []).some((t) => !(t.left <= 0))) return { sure: true, leave: true, reply: 'OK.' };
   // "no, keep them" right after a cancel is that cancel taken back
-  if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
+  if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually|never ?mind)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
   // "make that two instead" may mean the second one: a bare number that would cut a timer to under a third is not done
   const bare = /^(?:(?:no|oh|actually)[, ]+)?make (?:it|that) (\d{1,3}|[a-z]+)(?: instead)?[.!]*$/i.exec(told);
   const less = bare ? (/^\d+$/.test(bare[1]) ? Number(bare[1]) : number(bare[1].toLowerCase())) : 0;

@@ -187,6 +187,12 @@ test('"forget what I told you" right after a note was kept asks about that note'
   await g.call('pc/kept-switch', { on: false });
 });
 
+test('"never mind, keep it" right after a timer was cancelled brings it back, as "no, keep it" does', async () => {
+  for (const back of ['never mind, keep it', 'never mind keep it', 'no, keep it']) { await said('set a tea timer for five minutes', 'cancel it', back); assert.deepEqual(names(), ['tea'], back); }
+  await said('set a tea timer for five minutes', 'set a rice timer for ten minutes', 'cancel all timers', 'never mind, keep them'); assert.deepEqual(names().sort(), ['rice', 'tea']);
+  await said('set a tea timer for five minutes', 'cancel it', 'never mind'); assert.deepEqual(names(), []);
+});
+
 test('a clear question about privacy gets the written answer, also in the middle of a conversation', async () => {
   for (const say of ['is this conversation private', 'is my data private?', 'does anything leave this computer?', 'where does my voice go?', 'are you sending this to OpenAI?', 'who gets my questions?', '我说的话会传出去吗？', '我的資料會傳到網上嗎？', '有東西會離開這台電腦嗎？']) {
     const { reply, tool } = await said('who wrote Hamlet?', say);
