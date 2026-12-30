@@ -53,3 +53,30 @@ test('... and one order with a question, or a question that holds "and", goes wh
     const r = await said(text); assert.deepEqual(did(r), want, text); assert.match(`${r.reply}${r.under ?? ''}`, /An ordinary answer/, text);
   }
 });
+
+test('the same thing at two times: both reminders say what it is, and none is called not done', async () => {
+  const words = () => names().sort().join('|');
+  for (const [say, what, n] of [['remind me to take my tablets in one hour and again in five hours', 'take my tablets', 2], ['remind me in ten minutes to check the oven and again in twenty minutes', 'check the oven', 2]]) {
+    const r = await said(say);
+    assert.equal(words(), Array(n).fill(what).join('|'), say);
+    assert.doesNotMatch(r.reply, /Not done|Nothing/, say);
+  }
+  // times of day: whether they are still to come today depends on the clock, so here the sentence is only read
+  const { timerRequest } = await import('../features/timers.mjs'), { notUsed } = await import('../assistant/nothing.mjs');
+  for (const [say, times] of [['remind me to take my tablets at 1 pm and again at 9 pm', '1 9'], ['remind me at 3 pm to take my pills and again at 9 pm', '3 9'], ['remind me at 1 pm and 9 pm to take my tablets', '1 9'], ['remind me at 1 pm and at 9 pm to take my tablets', '1 9'], ['remind me to take my tablets at 1 pm, 5 pm and 9 pm', '1 5 9']]) {
+    const items = timerRequest(say)?.items ?? [];
+    assert.equal(items.map((i) => i.asked.h).join(' '), times, say);
+    assert.equal(new Set(items.map((i) => i.asked.label)).size, 1, say);
+    assert.match(items[0].asked.label, /^take my (?:tablets|pills)$/, say);
+    const timers = items.map((i) => ({ label: i.asked.label, clock: (i.asked.h + 12) * 60, seconds: 60 }));
+    assert.deepEqual(notUsed(say, { reply: '', tool: { kind: 'timer', do: 'start', timers } }), [], say);
+  }
+});
+
+test('... and what has two times in it stays one reminder', async () => {
+  const { timerRequest } = await import('../features/timers.mjs'), { notUsed } = await import('../assistant/nothing.mjs');
+  for (const say of ['remind me the shop opens at nine and again at two', 'remind me that the bus goes at 2 pm and again at 4 pm', 'remind me to check if the shop opens at nine and again at two', 'remind me to call Sam again at 9 pm']) assert.notEqual(timerRequest(say)?.do, 'several', say);
+  assert.equal(timerRequest('remind me between 1 pm and 3 pm to call')?.do === 'several', false);
+  // a reminder that is not there is still named
+  assert.deepEqual(notUsed('remind me at 1 pm and set a timer for ten minutes', { reply: '', tool: { kind: 'timer', do: 'start', seconds: 600 } }), ['remind me at 1 pm']);
+});

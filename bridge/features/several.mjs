@@ -34,6 +34,9 @@ const HEAD = /^(?:remind me|(?:set|make|add|create)(?: me)?(?: up)?(?: (?:two|th
 const rx = (s) => new RegExp(s, 'i');
 // "... the shop opens at nine and closes at five" is one thing to be told
 const GOES_ON = /^(?:(?:it |he |she |they )?(?:opens|closes|ends|finishes|starts|leaves|is|are|was|runs)\b|(?:again|back)\b)/i;
+// "to take my tablets at 1 pm and again at 9 pm" is to be told twice; "the shop opens at nine and again at two" once
+const TWICE = rx(`^again,? (?=${WHEN}$)`), OF_ITSELF = /\b(?:opens|closes|ends|finishes|starts|leaves|is|are|was|runs|goes|comes|rings|if|whether|that|when)\b/i;
+const PM_TOO = /(?<!\bbetween (?:at )?\d{1,2}(?:[:.]\d\d)? ?[ap]\.?m\b\.?)(?<=\d ?[ap]\.?m\b\.?)(?: and|,(?: and)?) (?=\d{1,2}(?:[:.]\d\d)? ?[ap]\.?m\b)/gi;
 const named = (s) => tidy(s).replace(/^(?:that )?(?:(?:i've|i have|we've|we have)(?: got)?|there's|there is) /i, '').replace(/^(?:to|about) /i, '');
 
 /** "in twenty", after "in ten minutes": minutes as well. */
@@ -48,7 +51,8 @@ function reminders(s, one) {
   const front = s.match(rx(`^(${AT}|${IN}),? (?:please )?remind me\\b[\\s,]*`));
   const head = front ? null : s.match(HEAD);
   if (!front && !head) return null;
-  const rest = front ? `${front[1]} ${s.slice(front[0].length)}` : s.slice(head[0].length);
+  // "at 1 pm and 9 pm": the second is a time as well
+  const rest = (front ? `${front[1]} ${s.slice(front[0].length)}` : s.slice(head[0].length)).replace(PM_TOO, ' and at ');
   if (/^(?:what|why|how|who|where|which|if|whether)\b/i.test(rest)) return null;
   return rx(`^(?:(?:today|tonight|tomorrow)[ ,]+)?${WHEN}`).test(rest) ? timeFirst(rest, one) : timeLast(rest, one);
 }
@@ -65,11 +69,14 @@ function timeFirst(rest, one) {
   });
   // "at two and at four to take the tablets": the words are for both
   for (let i = read.length - 2; i >= 0; i--) read[i].what ||= read[i + 1].what;
+  // "at three to take my pills and again at nine": the same once more
+  for (let i = 1; i < read.length; i++) read[i].what ||= read[i - 1].what;
   return all(read.map((r) => ({ part: r.part, as: /^(?:or|and)\b/i.test(r.what) ? '' : sentence(`${r.day}${r.when}`, r.what) })), one);
 }
 /** "I've got Henderson at nine fifteen, Kapoor at eleven and the Blue Anchor at half one" */
 function timeLast(rest, one) {
-  const pieces = rest.split(rx(`(?<=\\b${WHEN})${BETWEEN}`));
+  const twice = /^to /i.test(rest) && !OF_ITSELF.test(rest);
+  const pieces = rest.split(rx(`(?<=\\b${WHEN})${BETWEEN}`)).map((p) => (twice ? p.replace(TWICE, '') : p));
   if (pieces.length < 2 || pieces.slice(1).some((p) => GOES_ON.test(p))) return null;
   let unit = '', what = '';
   const read = pieces.map((piece) => {
