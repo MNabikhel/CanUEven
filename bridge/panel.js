@@ -543,6 +543,8 @@ async function refreshHealth() {
     } else health = await call('health', { signal: patience });
     if (health.llm && globalThis.document?.documentElement?.dataset) document.documentElement.dataset.shownAi = health.llm.cloud ? health.llm.provider : 'here';
     if (health.workIqAt && !health.workIq?.on && health.workIqAt > cleanSince) emptyFields(true);
+    if (seenForgotten !== null && health.forgotten !== seenForgotten) chat?.look?.();    // said on the glasses: it goes from this screen too
+    seenForgotten = health.forgotten ?? null;
   } catch {
     // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
     if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
@@ -560,6 +562,7 @@ async function refreshHealth() {
     await refreshLm();
   } else drawStatus();
 }
+let seenForgotten = null;                                      // health.forgotten, as it was at the last look
 
 /** CanUEven was away and is back: what was written about that is no longer so, and the open screen is read again. */
 function backAgain() {

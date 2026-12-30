@@ -2398,6 +2398,7 @@ async function api(req, res, route, query) {
       h.llm.starting = true;
     }
     if (wiped) h.wiped = wiped;
+    if (local) h.forgotten = forgotten;                                    // the computer's page looks at its conversation again when this changes
     if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
     else if (!local && !req.sealed) h[encrypted ? 'oldCode' : 'open'] = true;      // a code from before, from anywhere or on the same Wi-Fi: the phone says so
