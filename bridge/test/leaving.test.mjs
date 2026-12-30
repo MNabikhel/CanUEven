@@ -56,6 +56,16 @@ test('it says what changes, counts only what is there, ticks nothing, and does n
   assert.equal(s.doc.box().open, true);
 });
 
+test('with Work IQ on it says that this goes off and where questions about work go then; not otherwise, nor for the model that builds apps', async () => {
+  for (const [to, company] of [['openai', 'OpenAI'], ['anthropic', 'Anthropic'], ['copilot', 'GitHub']]) {
+    assert.ok((await open({ to, workIq: true })).doc.words().includes(`Work IQ will be switched off. Questions about your work then go to ${company} too.`), to);
+    assert.ok((await open({ to, workIq: true, language: 'zh' })).doc.words().includes(`Work IQ 会被关闭。之后关于工作的问题也会发送给 ${company}。`), to);
+    assert.ok((await open({ to, workIq: true, language: 'zh-Hant' })).doc.words().includes(`Work IQ 會被關閉。之後關於工作的問題也會`), to);
+    for (const more of [{}, { workIq: true, builds: true }]) assert.doesNotMatch((await open({ to, ...more })).doc.words(), /Work IQ/, to);
+  }
+  assert.match(read('panel.js'), /workIq: Boolean\(health\?\.workIq\?\.on\)/);
+});
+
 test('the keyboard is on "Stay with LM Studio", and Esc stays', async () => {
   const s = await open();
   assert.equal(s.doc.focused.textContent, 'Stay with LM Studio'); assert.equal(s.doc.focused.autofocus, true);

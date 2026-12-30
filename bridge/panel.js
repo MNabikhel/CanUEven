@@ -481,7 +481,7 @@ $('use-cloud').onclick = async () => {
 /** The screen before the AI goes to a company (panel/leaving.js). more: local, from, builds, info, check. */
 async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
-  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
+  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); }, workIq: Boolean(health?.workIq?.on),
     local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more });
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
