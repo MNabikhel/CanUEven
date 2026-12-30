@@ -92,3 +92,11 @@ test('"no, I said fifty" after the answer to "How long for the timer?" puts that
     assert.ok(g.tools.timers.some((t) => t.seconds === 900), after);
   }
 });
+
+test('"how long is left" while only a focus session counts shows the session; a timer comes first', async () => {
+  for (const [start, asks] of [['start a focus session', ['how long is left', 'how much time do I have left', 'time left']], ['开始专注', ['还剩多久', '还有多久']]]) {
+    for (const ask of asks) { const r = await said(start, ask); assert.equal(r.tool?.kind, 'focus', ask); assert.match(g.screen(), /25 min left|还剩 25 分钟/, ask); }
+  }
+  for (const all of [['start a focus session', 'set a pasta timer for nine minutes', 'how long is left'], ['start a focus session', 'how long is left on the timer'], ['how long is left']]) assert.equal((await said(...all)).tool?.kind, 'timer', all.join(' / '));
+  for (const other of ['how long is a marathon', 'how much milk is left', "what's left on my list"]) assert.notEqual((await said('start a focus session', other)).tool?.kind, 'focus', other);
+});

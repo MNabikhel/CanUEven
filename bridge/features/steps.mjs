@@ -287,6 +287,10 @@ function writeSteps(ctx, first) {
 /** The steps as text, for a screen without the tools. */
 const stepsText = (title, need, steps, zh) => `${title}\n${need.length ? `${zh ? '需要：' : 'You need: '}${need.join(zh ? '、' : ', ')}\n` : ''}${steps.map((s, i) => `${i + 1}. ${s.text}`).join('\n')}`;
 const onGlasses = (zh) => (zh ? '（在眼镜上打开）' : '(Opens on the glasses.)');
+// "how long is left" with no timer, while a focus session counts: that is the time that is meant
+const TIME_LEFT = /^(?:how (?:long|much time|many minutes)(?: is| are)?(?: there| still)? (?:left|to go)|how (?:long|much time|many minutes) (?:do (?:i|we) (?:still )?have|have (?:i|we) (?:still )?got) (?:left|to go)|time left)$/i;
+const ZH_TIME_LEFT = /^(?:现在)?还(?:剩|有|剩下)?(?:多久|多少时间|多长时间|几分钟)了?$/u;
+const leftOfFocus = (text, ctx) => (ctx.has?.includes('focus') && !ctx.timers?.length && (isChinese(text) ? ZH_TIME_LEFT.test(bareZh(text).s) : TIME_LEFT.test(bare(text))) ? { kind: 'focus', do: 'show' } : null);
 
 export default {
   name: 'steps',
@@ -296,7 +300,7 @@ export default {
     { group: 'time', en: 'Start a breathing exercise', zh: '开始呼吸练习', command: true, about: { en: 'Breathe with a hill that rises and sinks, for about two minutes.', zh: '跟着起伏的小山呼吸，大约两分钟。' } },
   ],
   async match(text, ctx) {
-    const asked = stepsRequest(text);
+    const asked = stepsRequest(text) ?? leftOfFocus(ctx.unplain ?? text, ctx);
     // "according to my papers, step by step": what stands there is shown (papers.mjs), not steps the model makes up
     return asked?.do === 'make' && (asWork(text, ctx) || await papersWant(text, ctx)) ? null : asked;
   },
