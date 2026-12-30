@@ -39,9 +39,10 @@ export function failure({ kind = 'broken', change = false, stays = false, to = '
   if (kind === 'small') return { title: change ? 'This change is too much for the model on this computer.' : 'This one is too much for the model on this computer.', why: stays ? 'It was made or changed while Work IQ was on, so it is not sent to a cloud service.' : '', ways: [model, 'simpler'] };
   if (kind === 'noModel') return { title: 'No model answered, so nothing was built.', why, ways: ['again'] };
   if (kind === 'cannot') return { title: 'This app cannot be built.', why, ways: ['differently'] };
+  if (kind === 'today') return { title: change ? 'The change did not work.' : 'This app could not be built.', why: 'Work IQ was on today, so nothing was sent.', ways: ['look', 'differently'] };
   return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: here ? ['simpler', model] : ['simpler'] };
 }
-const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
+const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again', look: 'Look at the words and send them' };
 
 /** get, post: the addresses for this computer ("pc/name"). call: any other. say: read out. buildPage(text): build a
  *  page for this computer. typedEnter(e): an Enter that sends. go(name): open that screen. show(id): open an app's own
@@ -55,7 +56,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
-  let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', draftStays = false, wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
+  let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', draftStays = false, wish = '', from = '', changing = false;      // changing: the computer closes the open app right now, to put another version in its place. one: the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
   let out = false;                                             // the computer did not answer the last time it was asked
   // While a choice of who builds stands there unsaved, nothing that the AI builds from is sent: it would go to the one from before,
   // and the screen would show another ("Never mind" to a question sends nothing to the AI)
@@ -82,7 +83,8 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
   const note = (text, kind = '') => { noteIn('app-note', one ? '' : text, kind); noteIn('app-one-note', one ? text : '', kind); };
   /** One thing the person asked for: the answer, or null. */
   async function act(name, body, done = '') {
-    try { const r = await post(name, body); note(done); if (done) say(done); return r ?? {}; } catch (e) { note(t(e.message), 'bad'); say(t(e.message)); return null; } finally { turn++; await refresh(); }
+    changing = /^(?:own-apps-(?:change|undo|redo)|glassapp-forget)$/.test(name);
+    try { const r = await post(name, body); note(done); if (done) say(done); return r ?? {}; } catch (e) { note(t(e.message), 'bad'); say(t(e.message)); return null; } finally { turn++; await refresh(); changing = false; }
   }
 
   // ---- the field ----
@@ -102,7 +104,13 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
-      if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim() || none()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
+      if (r.computer) {                                         // the person says where it goes: a page for the computer does not open on the glasses
+        if (given) putWish(text, here);
+        await known(); if (none()) { await page(); return; }
+        const ask = t('This may need a bigger screen than the glasses. Where do you want to use it?'), to = (where, label) => button(t(label), 'btn', '', where, () => build(where));
+        note(ask); say(ask); $('app-note').append(make('span', { className: 'buttons', style: 'margin-top:12px' }, to('computer', 'On this computer'), to('glasses', 'On my glasses')));
+        find('app-note', '', 'computer')?.focus(); return;
+      }
       watching = r.id; seen = { id: r.id, request: text, stays: here }; turn++; fresh = '';
       if (!given) putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
     } catch (e) { note(t(e.message), 'bad'); return; } finally { $('app-build-glasses').disabled = false; }
@@ -237,12 +245,14 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
           if (at) unsent = { id: at, text: j.request, stays: j.stays === true };
           if (one) { go('apps'); putWish(''); } choose('cloud');
         },
+        // the same as "Say it differently" and then "Build it": the computer shows the words and asks before it sends them
+        look: async () => { if (j.change) return ways.again(); if (await drop(j)) await build('glasses'); },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
         again: async () => {                                  // the words go with their own mark, whatever the fields hold
           if (undecided()) { note(undecided(), 'bad'); say(undecided()); return; }      // before the wish is taken away
           const text = j.request, mark = j.stays === true, at = j.change ? one || changed(j)?.id : '';
           if (!await drop(j)) return;
-          if (!j.change) return build('', { text, mark });
+          if (!j.change) return build('glasses', { text, mark });
           if (!at) return;
           if (one !== at) open(at);
           draftStays = mark; await change(text);
@@ -277,7 +287,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     const now = [...jobs].reverse();
     if (changedSince('now', [lang, Boolean(model().none), first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
       details_.clear();
-      renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local', 'ai']);
+      renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local', 'ai', 'look']);
     }
     // the field is there when nothing stands in its place; a change belongs to an app that is there already
     const taken = Boolean(first) || jobs.some((j) => !j.change), was = $('wish').hidden;
@@ -319,8 +329,12 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     draw();
     if (!a.broken) play({ id: a.id, name: a.name }, a.included ? lang : a.lang ?? 'en', left);
   }
-  /** It was closed on the display: by a double tap, or because another version takes its place. */
-  function left(byHand) { if (byHand) back(); else if (here()) begin(); }
+  /** It was closed on the display: by a double tap, or because another version takes its place. The display cannot tell the two
+   *  apart, so while this app is changed or put back its screen stays, and the new version runs there. */
+  function left(byHand) {
+    if (byHand && (changing || (watching && seen?.change && (one === watching || one === from)))) return;
+    if (byHand) back(); else if (here()) begin();
+  }
   $('app-back').onclick = () => back();
   $('app-one').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.isComposing) return;           // it only shuts an input method's list of characters
@@ -328,25 +342,27 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     else if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
-    const id = one, r = await act('own-apps-change', { id, request: text, stays: draftStays });
+    const id = one, { updated } = here() ?? {};                // before it: one that needs no AI is changed when the answer comes
+    const r = await act('own-apps-change', { id, request: text, stays: draftStays });
     if (!r) return;
     if (r.same) { part = draft = ''; draw(); note(t('It is already like that.')); say(t('It is already like that.')); find('app-end', one, 'change')?.focus(); return; }
-    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated: here()?.updated }; wish = text; part = draft = '';
+    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated }; wish = text; part = draft = '';
     await refresh(); find('app-part', r.id, 'drop')?.focus();
   }
+  const HIDDEN = 'What it had saved is not shown. Undo brings it back.';
   /** Back to what it was before the change: the version before it, or for a version of one's own the app it was made of. */
   async function undo() {
     const id = one;
-    if (!from) { if (await act('own-apps-undo', { id }, t('{n} is as it was before the last change.', { n: nameOf(here()) }))) { part = ''; draw(); begin(); find('app-end', id, 'change')?.focus(); } return; }
+    if (!from) { if (await act('own-apps-undo', { id, ...(here()?.forgets ? { all: true } : {}) }, t('{n} is as it was before the last change.', { n: nameOf(here()) }))) { part = ''; draw(); begin(); find('app-end', id, 'change')?.focus(); } return; }
     const was = from; stop(); if (await act('own-apps-delete', { id })) { open(was, true); find('app-end', was, 'change')?.focus(); }
   }
   function drawPart(a, j) {
-    if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included])) return;
+    if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included, a.forgets])) return;
     details_.clear();
     const id = j ? j.id : a.id, later = [], kids = j ? [making(j, later)]
       : part === 'ask' ? [field(id, 'change', { label: t('What should be different?'), hint: t('Make the text larger'), go: t('Change it'), send: change, under: [make('span', { textContent: `${a.included ? t('You get your own version. The original stays.') : t('You can undo it.')}${builder?.cloud && builder.company && !draftStays && !a.stays ? t(' The wish is sent to {c}.', { c: builder.company }) : ''}` }), button(t('Cancel'), 'text', id, 'cancel', () => { part = draft = ''; draw(); find('app-end', id, 'change')?.focus(); })] })]
-        : part === 'done' ? [make('div', { className: 'job arrive' }, make('div', {}, make('h3', { textContent: t('Changed: {n}', { n: wish }) })), button(t('Undo'), 'btn', id, 'undo', undo), button(t('Change it again'), 'btn', id, 'change-again', () => { part = 'ask'; draw(); find('app-part', id, 'change-text')?.focus(); }))] : [];
-    renew('app-part', kids, ['answer-text', 'undo', 'stronger', 'simpler', 'again', 'differently', 'local', 'drop']);
+        : part === 'done' ? [make('div', { className: 'job arrive' }, make('div', {}, make('h3', { textContent: t('Changed: {n}', { n: wish }) }), ...(a.forgets ? [make('p', { textContent: t(HIDDEN) })] : [])), button(t('Undo'), 'btn', id, 'undo', undo), button(t('Change it again'), 'btn', id, 'change-again', () => { part = 'ask'; draw(); find('app-part', id, 'change-text')?.focus(); }))] : [];
+    renew('app-part', kids, ['answer-text', 'undo', 'stronger', 'simpler', 'again', 'differently', 'local', 'look', 'drop']);
     for (const paint of later) paint();
   }
   /** What there is to know and to take back about one app; nothing for one that was never used. */
@@ -355,7 +371,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     if (a.atOnce) facts.push(t('Made at once, without AI.'));
     else if (!a.included && a.model) facts.push(t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }));
     if (a.stays) facts.push(t('Only a model on this computer changes it, because it may hold company words from Work IQ.'));
-    if (a.kept) facts.push(kept(a.kept));
+    if (a.forgets && a.canUndo) facts.push(t(HIDDEN)); else if (a.kept) facts.push(kept(a.kept));
     for (const u of a.uses ?? []) { const n = connectors.find((c) => c.id === u.connector)?.name ?? u.connector; facts.push((Object.hasOwn(USES, u.connector) ? t(USES[u.connector]) : t('Uses {n}', { n })) + dot()); }
     if (a.canUndo && !a.broken) ways.push(button(t('Undo the last change'), 'text', id, 'undo-last', undoLast)); if (a.canRedo) ways.push(button(t('Put the undone change back'), 'text', id, 'redo', async () => { if (await act('own-apps-redo', { id }, t('"{n}" has the change again.', { n: nameOf(a) }))) begin(); }));
     for (const x of a.allowed ?? []) ways.push(button(t('Stop it using {x}', { x: x.name || x.connector }), 'text', id, `deny ${x.connector}`, () => act('glassapp-deny', { id, connector: x.connector }, t('"{n}" has to ask again before it uses {x}.', { n: nameOf(a), x: x.name || x.connector }))));
@@ -439,7 +455,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
       watching = ''; wish = seen.request; seen = null; part = 'done'; const was = from;
       if (one !== a.id) { stop(); open(a.id, true); part = 'done'; from = was; }
       draw(); if (one === a.id && !was) begin();
-      note(''); say(t('Changed: {n}', { n: wish })); return;
+      note(''); say([t('Changed: {n}', { n: wish }), ...(a.forgets ? [t(HIDDEN)] : [])].join('. ')); return;
     }
     draw();
     if (!watching || j?.state === 'building') return;

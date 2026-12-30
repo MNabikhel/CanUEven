@@ -221,7 +221,11 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     keepNothing(id) { away(path.join(folder(id), 'data.json')); },
     /** Of everything it kept, also what was set aside as damaged: that is kept too. */
     keptSize(id) { return ['data.json', 'data.damaged.json', 'data.damaged.2.json'].reduce((n, f) => { try { return n + fs.statSync(path.join(folder(id), f)).size; } catch { return n; } }, 0); },
-    forgetKept(id) { setAside.delete(id); for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
+    forgetKept(id) {
+      setAside.delete(id); for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f));
+      // nothing is hidden any more that an undo could bring back (its "hides", maker.mjs). It is deleted even when this cannot be written
+      try { const file = path.join(folder(id), 'about.json'), a = isOwn(id) ? parsed(readKept(file)) : null; if (isObject(a) && a.hides) write(file, `${JSON.stringify({ ...a, hides: undefined }, null, 1)}\n`); } catch { /* only the line about it stays */ }
+    },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
       if (!isObject(a)) return { looked: text !== null, damaged: text !== null, yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays

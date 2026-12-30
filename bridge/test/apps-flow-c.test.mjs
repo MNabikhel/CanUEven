@@ -45,6 +45,20 @@ test('Ready Together: "the chicken is in" starts the dish as the tap does, and o
   for (const said of ['the light is on', 'the results are in', 'the fish is in', '衣服放进去了']) assert.ok(!(await hears('ready-together', said, { at, kept: dinner() }))?.mine, said);
   const planned = dinner(); planned.plan.going = false; assert.ok(!(await hears('ready-together', 'the chicken is in', { at, kept: planned }))?.mine, 'not started yet'); assert.ok(!(await hears('ready-together', 'the chicken is in', { at }))?.mine);
 });
+test('Ready Together: looking back at the list leaves the dinner running, and a change there moves its reminders', async () => {
+  const min = 60000, eat = +at + 90 * min, dinner = () => ({ plan: { eat, going: true, dishes: [{ name: 'Roast chicken', min: 75 }, { name: 'Potatoes', min: 40 }, { name: 'Beans', min: 8 }] } }), waits = (a) => a.reminders.map((x) => (x.when - +at) / min);
+  const a = open('ready-together', { at, kept: dinner(), says: ['potatoes 50'] }); await a.start(); assert.deepEqual(waits(a), [15, 50, 82]); assert.match(a.text, /Down: back$/);
+  await a.down(); assert.match(a.text, /> Go: /, 'one tap goes back to the plan'); assert.deepEqual(waits(a), [15, 50, 82], 'nothing is called off'); assert.equal(a.home?.text, 'eat at 18:30'); assert.equal(a.kept.plan.going, true);
+  const again = open('ready-together', { at, kept: structuredClone(a.kept) }); await again.start(); assert.match(again.text, /Next: roast chicken in 15 min/, 'closed there, it still runs');
+  await a.tap(); assert.match(a.text, /Next: roast chicken in 15 min/); assert.equal(a.kept.plan.eat, eat);
+  // a change in the list counts at once
+  await a.down(); await a.many('up', 3); assert.match(a.text, /> Potatoes/); await a.tap(); assert.deepEqual(waits(a), [15, 40, 82], 'the potatoes take longer');
+  await a.up(); await a.tap(); await a.up(); assert.equal(a.home?.text, 'eat at 18:30', 'not while the time is being chosen'); await a.tap(); assert.equal(a.home?.text, 'eat at 18:35'); assert.deepEqual(waits(a), [20, 45, 87], 'dinner five minutes later');
+  // "New dinner" is what ends it
+  await a.many('down', 2); assert.match(a.text, /> Start again/); await a.tap(); assert.deepEqual(waits(a), []); assert.equal(a.home, null); assert.equal(a.kept.plan.going, false);
+  // the start has come while the list was looked at: Go shows it, and does not move the dinner by itself
+  const late = open('ready-together', { at, kept: dinner() }); await late.start(); await late.down(); await late.wait(20); await late.tap(); assert.match(late.text, /NOW: start roast chicken/); assert.equal(late.kept.plan.eat, eat);
+});
 
 // ---- found when the whole change was read once more
 test('Last Time: a question about somebody notes no dose, also without a question mark', async () => {

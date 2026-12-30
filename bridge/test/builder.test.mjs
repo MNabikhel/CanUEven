@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { needsInternet, wishFor, changeFor } from '../builder/wish.mjs';
+import { needsInternet, wishFor, whereFor, changeFor } from '../builder/wish.mjs';
 import { IDEAS, ideasFor } from '../builder/ideas.mjs';
 import { instructions, firstMessage, readReply } from '../builder/prompt.mjs';
 import { readProblems, checkApp } from '../builder/check.mjs';
@@ -48,6 +48,9 @@ test('a wish for an app is one, for the glasses or for the computer; a question 
   for (const [said, where] of [['Make me an app that shows my next two meetings', 'glasses'], ['Can you build an app that counts my push-ups?', 'glasses'], ['create a ping pong game', 'computer'], ['给我做一个记俯卧撑的应用', 'glasses'], ['Make a ping pong game on my glasses', 'glasses'], ['build a drawing app', 'computer']]) assert.equal(wishFor(said)?.where, where, said);
   for (const said of ['How do I make an app?', 'make a cake', 'What is the best app for running?', 'Make a packing list for a weekend at the beach', 'Set a timer for ten minutes', '怎么做应用？']) assert.equal(wishFor(said), null, said);
   assert.equal(wishFor('make me an app')?.unclear, true);
+  // one's own numbers and habits are for the glasses, whatever they are about; what is drawn, played or typed is for the computer
+  for (const s of ['Log my blood pressure and show a graph', 'Track my weight and show a graph', 'app that logs my blood pressure and shows a graph', 'Help me practice piano every day', 'app to help me practise the piano every day', 'Remind me to take a picture every day', 'app that reminds me to take a photo every day', 'Count my typing breaks', '记录钢琴练习', '应用，记录我的钢琴练习', '記錄鋼琴練習的應用']) assert.equal(whereFor(s), 'glasses', s);
+  for (const s of ['a piano', 'an app to play the piano', 'a piano I can practise on', 'a typing tutor that counts my mistakes', 'a drawing app', 'an app that tracks my run on a map', 'a photo editor', 'help me draw a picture', 'a typing game that counts my words', '弹钢琴的应用', '画画', 'a page with charts from a spreadsheet']) assert.equal(whereFor(s), 'computer', s);
   for (const said of ['Make me an app that\'s a tea timer', 'make an app that’s for counting laps', 'I want an app that\'s a tea timer']) assert.equal(wishFor(said)?.where, 'glasses', said);
   for (const i of IDEAS) for (const lang of ['en', 'zh', 'zh-Hant']) assert.ok(i[lang], 'every idea in three scripts');
   assert.equal(IDEAS.length, 4);
@@ -196,6 +199,7 @@ test('the day after Work IQ, a repair shows its words first, sends them once for
   try {
     await assert.rejects(repair(), /look/); assert.equal(w.asked.length, 1, 'nothing sent'); assert.match(shown[0], /Correct the mistake/);
     await repair({ look: 'yes' }); assert.equal(w.asked.length, 2, 'sent once');
+    const wish = w.maker.begin('draw my levels', { tapped: true }).id, no = await w.settled(wish); assert.deepEqual([no.state, no.kind, w.asked.length], ['failed', 'today', 2], 'refused, and the screen Apps knows why'); w.maker.stop(wish);
     await assert.rejects(repair(), /look/); assert.equal(w.asked.length, 2);
   } finally { holdsBack(() => false); looksWith(() => false); }
 });

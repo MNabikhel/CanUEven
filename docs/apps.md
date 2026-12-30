@@ -288,7 +288,8 @@ More about this is in [security.md](security.md). For developers,
 ## Pages on the computer
 
 Games that move, drawing, and anything that needs a keyboard are built as a page instead. Open
-**For this computer instead** under the field on the screen Apps, or say "create a ping pong game". It opens on the screen Apps, not on
+**For this computer instead** under the field on the screen Apps, or say "create a ping pong game". When a
+wish on that screen may need one, it asks first where you want to use the app. The page opens on the screen Apps, not on
 the glasses.
 
 - **Change it** changes one thing at a time, **Undo the last change** takes it back, and **Ask the AI

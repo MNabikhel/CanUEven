@@ -11,6 +11,7 @@ import { changeFor } from '../builder/wish.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
 import { together, reply as said } from './fixtures/together.mjs';
 const { makeMaker } = await import('../builder/maker.mjs');        // with each app really tried once: fixtures/trials-once.mjs
+const feature = (await import('../features/builder.mjs')).default;
 
 const counter = (key, label = 'Count') => `app({
   start(g) { this.n = g.load('${key}', 0); this.draw(g); },
@@ -50,7 +51,7 @@ const hide = (w, id, key = 'total') => w.change(id, 'make it green', ...Array(4)
 for (const wish of ['count my push-ups', 'count my glasses of water', 'count my laps']) {
   test(`${wish}: hidden numbers are said after every further change, and put back from any distance`, async () => {
     const w = workshop(), id = await counted(w, wish), first = w.store.code(id);
-    assert.equal((await hide(w, id)).forgets, true);
+    assert.equal((await hide(w, id)).forgets, true); assert.equal(w.maker.list().find((a) => a.id === id).forgets, true, 'the computer is told too');
     for (const label of ['Done', 'Total']) {
       const before = w.asked.length, got = await w.change(id, `say ${label} instead`, reply(counter('total', label)));
       assert.equal(got.forgets, true, `after "say ${label} instead"`);
@@ -65,6 +66,9 @@ for (const wish of ['count my push-ups', 'count my glasses of water', 'count my 
     w.maker.redo(id);
     assert.match(w.store.code(id), /'Total: '/);
     w.maker.putBack(id);
+    assert.equal(w.store.code(id), first);
+    // the button on the computer goes back as far
+    w.maker.redo(id); feature.pc['POST own-apps-undo']({ maker: w.maker }, { body: { id, all: true } });
     assert.equal(w.store.code(id), first);
   });
 }
@@ -83,6 +87,16 @@ test('a change that shows them again is not warned about, and then "undo" is one
   assert.equal(w.store.get(id).hides, undefined);
   w.maker.putBack(id);
   assert.match(w.store.code(id), /'total'/);
+});
+
+test('once what it kept is deleted, nothing says any more that Undo brings it back', async () => {
+  const w = workshop(), id = await counted(w, 'count my push-ups'), listed = () => w.maker.list().find((a) => a.id === id);
+  await hide(w, id); assert.equal(listed().forgets, true);
+  w.store.forgetKept(id); assert.equal(listed().kept, 0); assert.equal(listed().forgets, undefined);
+  // used again and changed again: what is counted now is shown, and "undo that" is one step, not back past it
+  w.store.keep(id, { total: 3 }); assert.equal(listed().forgets, undefined);
+  const hidden = w.store.code(id); assert.equal((await w.change(id, 'say Done instead', reply(counter('total', 'Done')))).forgets, undefined); assert.equal(listed().forgets, undefined);
+  w.maker.putBack(id); assert.equal(w.store.code(id), hidden); assert.match(await w.shows(id), /3/);
 });
 
 test('the version that showed them outlives many further changes', async () => {

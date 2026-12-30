@@ -427,7 +427,7 @@ export default {
     },
     'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id), undefined, (words) => lookFirst(body, words)).id }),
     'POST own-apps-redo': (ctx, { body }) => { ctx.maker.redo(String(body?.id)); },
-    'POST own-apps-undo': (ctx, { body }) => { ctx.maker.undo(String(body?.id)); },
+    'POST own-apps-undo': (ctx, { body }) => { ctx.maker[body?.all === true ? 'putBack' : 'undo'](String(body?.id)); },      // all: past every change that hides what was saved
     'POST own-apps-drop': (ctx, { body }) => ctx.maker.stop(String(body?.id)),
     'POST own-apps-delete': (ctx, { body }) => { ctx.maker.remove(String(body?.id)); },
   },

@@ -173,7 +173,7 @@ const headline = (big, small, more = {}) => [T(big, 16, 26, 24, { bold: true, ro
 /** While a dinner is on, the first screen of the glasses says when it is eaten. */
 function leave(g, now) {
   const line = plan.going && !plan.example && plan.eat > now ? say(w.home, { t: time(plan.eat) }) : '';
-  if (line !== left) { left = line; g.home?.(line || null, plan.eat); }
+  if (line !== left && view !== 'time') { left = line; g.home?.(line || null, plan.eat); }
 }
 function draw(g) {
   const now = ms(g), top = (s) => `${plan.example ? `${w.example}   ` : ''}${s}   ${say(w.nowIs, { t: time(now) })}`;
@@ -208,7 +208,7 @@ function take(g, dishes, eat, example = plan.example && !dishes.length) {
   if (eat) plan.eat = eat;
   if (!plan.eat || (!eat && plan.eat < ms(g) + longest())) plan.eat = round(ms(g) + longest() + 2 * MIN);
   view = 'check'; at = rows().findIndex((r) => r.kind === (plan.eat < ms(g) + longest() ? 'eat' : 'go'));
-  keep(g);
+  keep(g); remind(g);
 }
 async function listen(g, hint) {
   if (busy) return '';
@@ -237,7 +237,7 @@ async function sayAgain(g, dish) {
   else if (n >= 0 && found) plan.dishes[n] = found;
   else if (n >= 0 && numbers) set(numbers.at(-1));
   else if (n >= 0 && /\bno\b/i.test(text)) plan.dishes.splice(n, 1);
-  if (!plan.dishes.length) { plan = blank(); view = 'hello'; keep(g); } else take(g, [], 0);
+  if (!plan.dishes.length) { plan = blank(); view = 'hello'; keep(g); remind(g); } else take(g, [], 0);
   return draw(g);
 }
 /** The plan that was kept. One that is damaged, or dinner days ahead by a clock that was wrong, is none. */
@@ -288,14 +288,14 @@ app({
     const now = ms(g);
     if (view === 'none') return (again ?? speak)(g);
     if (view === 'hello') return speak(g);
-    if (view === 'time') { if (plan.eat >= now + longest()) { view = 'check'; at = rows().findIndex((r) => r.kind === 'go'); } else plan.eat = round(now + longest()); keep(g); return draw(g); }
+    if (view === 'time') { if (plan.eat >= now + longest()) { view = 'check'; at = rows().findIndex((r) => r.kind === 'go'); } else plan.eat = round(now + longest()); keep(g); remind(g); return draw(g); }
     if (view === 'check') {
       const row = rows()[at];
       if (row.kind === 'dish') return sayAgain(g, row.d);
       if (row.kind === 'add') return speak(g);
       if (row.kind === 'eat') view = 'time';
-      if (row.kind === 'fresh') { plan = blank(); view = 'hello'; keep(g); }
-      if (row.kind === 'go') { plan.eat = Math.max(plan.eat, now + longest()); plan.going = true; view = 'run'; keep(g); remind(g); }
+      if (row.kind === 'fresh') { plan = blank(); view = 'hello'; keep(g); remind(g); }
+      if (row.kind === 'go') { if (!plan.going) plan.eat = Math.max(plan.eat, now + longest()); plan.going = true; view = 'run'; keep(g); remind(g); }
       return draw(g);
     }
     const next = waiting()[0];
@@ -320,9 +320,9 @@ app({
     else if (view === 'check') at = Math.min(rows().length - 1, at + 1);
     else if (view === 'sure') view = 'run';
     else if (waiting().length || plan.eat > ms(g)) {
-      // take back what was started last; with nothing started, back to the list
+      // take back what was started last; with nothing started, a look at the list
       const last = plan.dishes.filter((d) => d.on).sort((a, b) => b.on - a.on)[0];
-      if (last) { last.on = 0; plan.eat = last.was ?? plan.eat; } else { plan.going = false; view = 'check'; at = 0; }
+      if (last) { last.on = 0; plan.eat = last.was ?? plan.eat; } else { view = 'check'; at = rows().findIndex((r) => r.kind === 'go'); }      // only a look: the dinner goes on, with its reminders
       keep(g); remind(g);
     }
     draw(g);

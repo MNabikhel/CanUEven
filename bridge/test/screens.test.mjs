@@ -510,8 +510,8 @@ async function ownScreen(run) {
   try {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
     const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView(pc.env ?? {}, makeBuilder(pc.env ?? {}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
-    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {}, show: (id) => own.show(id),
-      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage: async (text) => { (pc.pages ??= []).push(text); return true; }, tryIt() {}, typedEnter: () => false, go: () => {}, play: (app, lang, left) => { pc.left = left; }, stop: () => {}, back: () => { pc.backs = (pc.backs ?? 0) + 1; }, show: (id) => own.show(id),
+      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (pc.asks && /-(?:build|change)$/.test(name)) throw new Error('Nothing was sent.'); if (name === 'own-apps-change') pc.atOnce?.(); if (name === 'own-apps-undo') pc.undone?.(); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build' && pc.big && !body.where) return { computer: true }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
   } finally { globalThis.document = was; globalThis.Option = option; }
 }
@@ -615,6 +615,63 @@ test('a change that took a while is called Changed on the app\'s screen, with Un
   await own.refresh();                                  // the screen has seen the job at work
   pc.jobs = []; pc.apps = [app, { ...app, id: 'push-2', included: false, updated: 2 }]; await own.refresh();
   assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
+}));
+
+for (const [how, atOnce] of [['the AI', false], ['no AI, at once', true]]) {
+  test(`a change made by ${how} closes the open app before its news comes: its screen stays, with Changed and Undo`, () => ownScreen(async ({ own, pc, $, words, act }) => {
+    const app = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], updated: 1 }, settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); };
+    pc.apps = [app]; await own.refresh(); own.show('push'); act('app-end', 'change').onclick();
+    const box = act('app-part', 'change-text'), done = () => { pc.jobs = []; pc.apps = [{ ...app, updated: 2 }]; pc.left(true); }; box.value = 'bigger'; box.oninput();      // the display says of every closing that it was one by hand
+    if (atOnce) pc.atOnce = done; else pc.jobs = [{ id: 'push', name: app.name, request: 'bigger', state: 'building', change: true, began: Date.now() }];
+    act('app-part', 'change-go').onclick(); await settle();
+    if (!atOnce) { await own.refresh(); done(); }
+    await own.refresh(); await settle();
+    assert.equal(pc.backs ?? 0, 0, 'nobody left the app'); assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/); assert.doesNotMatch(words($('app-one-note')), /stopped/);
+    pc.undone = () => pc.left(true); act('app-part', 'undo').onclick(); await settle(); assert.equal(pc.sent.at(-1), 'own-apps-undo'); assert.equal(pc.backs ?? 0, 0, 'Undo closes it too');
+    pc.left(true); assert.equal(pc.backs, 1, 'a double tap afterwards leaves it');
+  }));
+}
+
+test('a change that hides what an app had saved says so beside Undo, and under Details, as the glasses do', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const app = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], kept: 40, updated: 1 }, settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); }, said = /What it had saved is not shown\. Undo brings it back\./;
+  pc.apps = [app]; await own.refresh(); own.show('push');
+  for (const forgets of [false, true]) {
+    act('app-end', 'change').onclick(); const box = act('app-part', 'change-text'); box.value = 'prettier'; box.oninput();
+    pc.atOnce = () => { pc.apps = [{ ...app, updated: pc.apps[0].updated + 1, canUndo: true, ...(forgets ? { forgets } : {}) }]; }; act('app-part', 'change-go').onclick(); await settle();
+    assert.match(words($('app-part')), /Changed: prettier/); assert.equal(said.test(words($('app-part'))), forgets);
+    act('app-end', 'details').onclick(); assert.equal(said.test(words($('app-end'))), forgets); act('app-end', 'details').onclick();
+  }
+  act('app-part', 'undo').onclick(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push', all: true }, 'back past every change that hides it');
+  // deleted for good: the line goes in both places, and Undo is one step
+  pc.apps = [{ ...app, updated: 9, canUndo: true, forgets: true }]; await own.refresh(); act('app-end', 'details').onclick(); assert.match(words($('app-end')), said);
+  act('app-end', 'forget').onclick(); pc.apps = [{ ...app, updated: 9, canUndo: true, kept: 0 }]; act('app-end', 'forget').onclick(); await settle(); assert.equal(pc.sent.at(-1), 'glassapp-forget');
+  assert.doesNotMatch(`${words($('app-part'))} ${words($('app-end'))}`, said); act('app-end', 'undo-last').onclick(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push' });
+}));
+
+test('a wish that may need a bigger screen: the person says where it goes, and nothing is built before', async () => {
+  for (const where of ['computer', 'glasses']) await ownScreen(async ({ own, pc, $, words, act }) => {
+    const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); };
+    pc.big = true; await own.refresh(); $('app-want').value = 'a map of my garden'; $('app-build-glasses').onclick(); await settle();
+    assert.match(words($('app-note')), /may need a bigger screen than the glasses\. Where do you want to use it\?[\s\S]*On this computer[\s\S]*On my glasses/); assert.equal($('app-note').hidden, false);
+    assert.deepEqual([pc.pages ?? [], pc.jobs], [[], []], 'nothing is built yet'); assert.equal($('app-want').value, 'a map of my garden', 'the words are still there');
+    act('app-note', where).onclick(); await settle();
+    assert.deepEqual([pc.pages ?? [], pc.jobs.map((j) => j.request)], where === 'computer' ? [['a map of my garden'], []] : [[], ['a map of my garden']]);
+    if (where === 'glasses') { pc.jobs = [{ ...pc.jobs[0], state: 'failed', kind: 'noModel', why: 'No answer.' }]; await own.refresh(); act('app-now', 'again').onclick(); await settle(); assert.equal(pc.bodies.at(-1).where, 'glasses', '"Try again" does not ask it once more'); }
+  });
+});
+
+test('the day after Work IQ, a wish that was not sent has a button to look at the words and send them', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); }, why = 'Work IQ was on today, so nothing was sent. You can send it on the computer, on the screen Apps, or wait a day.';
+  const failed = { id: 'x', name: 'x', request: 'draw my levels', state: 'failed', kind: 'today', why, to: 'Anthropic', stays: false };
+  pc.jobs = [failed]; await own.refresh(); assert.match(words($('app-now')), /Work IQ was on today, so nothing was sent\./); assert.doesNotMatch(words($('app-now')), /on the screen Apps/, 'this is that screen');
+  const press = act('app-now', 'look'); assert.equal(press.textContent, 'Look at the words and send them'); assert.match(press.className, /next/);
+  // it goes the way of the field: there the computer shows the words and asks. "Keep here" sends nothing, and the words stay
+  pc.jobs = []; pc.asks = true; press.onclick(); await settle();
+  assert.deepEqual([pc.sent, pc.bodies.at(-1)], [['own-apps-drop', 'own-apps-build'], { request: 'draw my levels', where: 'glasses', stays: false }]);
+  assert.equal($('app-want').value, 'draw my levels'); assert.match(words($('app-note')), /Nothing was sent\./);
+  // a change to an app: the same, for that app
+  pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [] }]; pc.jobs = [{ ...failed, id: 'push', name: 'Laps', request: 'bigger', change: true }]; await own.refresh(); own.show('push');
+  const again = act('app-part', 'look').onclick; pc.jobs = []; again(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger', stays: false }); assert.equal(act('app-part', 'change-text').value, 'bigger');
 }));
 
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
