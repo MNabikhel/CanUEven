@@ -1161,6 +1161,13 @@ test('what an app keeps is on its way before the screen that shows it: closed as
   assert.deepEqual(came, ['keeps n 1', 'shows one', 'keeps n 2', 'shows two']);
 });
 
+test('all that an app does in one turn arrives in one piece: closed as soon as the screen is seen, its reminder and its line on the first screen are not lost', async () => {
+  const came = [], note = (what) => () => { came.push(what); }, seen = () => { came.push('shows'); queueMicrotask(note('someone sees it')); };
+  const box = openBox({ code: "app({ start(g) { g.show('one'); }, tap(g) { g.show('two'); g.save('n', 2); g.remind(g.now() + 600000, 'Tea'); g.home('Tea at 4'); } });", on: { show: seen, save: note('keeps'), remind: note('reminds'), home: note('leaves a line') } });
+  try { await box.ready; await box.event('start'); came.length = 0; await box.event('tap'); } finally { box.end(); }
+  assert.deepEqual(came, ['keeps', 'shows', 'reminds', 'leaves a line', 'someone sees it']);
+});
+
 // An app's yes can be taken back under Apps: what it kept still goes with the connection.
 test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;

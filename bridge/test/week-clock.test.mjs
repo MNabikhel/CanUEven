@@ -106,7 +106,7 @@ test("a clock set back does not stop an app's own timers for as long as the jump
   });
   t.after(() => worker.terminate());
   let heard = () => {};
-  worker.on('message', (m) => { if (m.t === 'ready') worker.postMessage({ t: 'event', name: 'start', turn: 1, id: 1 }); if (m.t === 'log') { beats++; heard(); } });
+  worker.on('message', (m) => { if (m.t === 'ready') worker.postMessage({ t: 'event', name: 'start', turn: 1, id: 1 }); for (const x of m.all ?? []) if (x.t === 'log') { beats++; heard(); } });
   /** Waits for so many beats from now; a generous limit, so that a slow machine only takes longer. */
   const beat = (n) => new Promise((ok, no) => {
     const want = beats + n, slow = setTimeout(() => no(new Error('the timer stopped')), 15000);
@@ -159,7 +159,7 @@ test("a clock set back after a quiet while does not delay an app's own timer by 
   t.after(() => worker.terminate());
   const logs = [];
   let heard = () => {};
-  worker.on('message', (m) => { if (m.t === 'ready') worker.postMessage({ t: 'event', name: 'start', turn: 1, id: 1 }); if (m.t === 'log') { logs.push(m.line); heard(); } });
+  worker.on('message', (m) => { if (m.t === 'ready') worker.postMessage({ t: 'event', name: 'start', turn: 1, id: 1 }); for (const x of m.all ?? []) if (x.t === 'log') { logs.push(x.line); heard(); } });
   const after = (n) => new Promise((ok, no) => {
     const slow = setTimeout(() => no(new Error(`only ${logs}`)), 30000);
     heard = () => { if (logs.length >= n) { clearTimeout(slow); heard = () => {}; ok(); } };
