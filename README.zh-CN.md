@@ -2,28 +2,20 @@
 
 <h1 align="center">CanUEven</h1>
 <h3 align="center">在 Even Realities G2 眼镜上，看到下一件事，开口就能问。</h3>
-<p align="center">CanUEven 是在你自己电脑上运行的程序。由电脑上的 AI 回答（通过免费的 LM Studio），你也可以选择 ChatGPT 或 Claude 这样的服务。</p>
+<p align="center">在你自己电脑上运行的免费程序。由这台电脑上的 AI 回答你，通过免费的 LM Studio。<br>你也可以选择 ChatGPT 或 Claude 这样的服务。</p>
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="早上的眼镜画面：上午 9:12，下一件事是 10:30 给水管工打电话，还有 1 小时 18 分钟，今天的四个提醒排在一条线上（英文画面）"></p>
 
 <p align="center"><b>这是测试版（beta）。还没有人在真的眼镜上用过。</b> 图片来自程序本身（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
 
 - **一眼看到今天。** 说“今天下午五点提醒我买花”，眼镜就会显示下一件事和还剩多少时间。
-- **随身带上。** 在电脑上复制门禁码或一张短清单，在“主页”按 **Ctrl+V**（Mac 上按 **Cmd+V**）。它就出现在眼镜上，最晚保留到午夜。选好 AI 并连接眼镜后，“主页”就会提供这个功能。
+- **随身带上。** 在电脑上复制门禁码或一张短清单，在“主页”按 **Ctrl+V**（Mac 上按 **Cmd+V**）。它就出现在眼镜上，最晚保留到午夜。选好 AI 并连接眼镜后，“主页”就会提供这个功能。[详情（英文）](docs/glasses.md#take-it-along)
 - **用自己的话问。** “定一个十分钟的计时器”，“把牛奶加到清单”。也可以要一个自己的应用：“给我做一个数俯卧撑的应用”。
 
 **最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。**  
 最高等級的隱私只有 LM Studio。使用 ChatGPT、Claude 或任何其他網路服務時，請當作你說的話沒有任何隱私。
 
-<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip"><b>下载（ZIP）</b></a> · <a href="#开始使用">怎么开始</a> · <a href="docs/guide.md">使用指南（英文）</a></p>
-
-## 没有眼镜也能试
-
-1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)并解压到你自己的用户文件夹。如果是工作单位的电脑，请先问 IT 部门。
-2. 双击 `windows-start.bat`，Mac 上双击 `mac-start.command`。第一次启动要几分钟。如果系统不让打开，请看[开始使用](#开始使用)，Linux 也在那里。
-3. 浏览器会打开“主页”。点三句话中的一句，或输入你自己的话。这些不需要眼镜、账号，也不需要 AI。
-
-<p align="center"><img src="docs/readme/front-home.png" width="720" alt="电脑上的“主页”，标题是“现在就试试”：眼镜画面显示俯卧撑计数 12，下面是触碰按钮和三句可以点的话（英文画面）"></p>
+<p align="center"><a href="#开始使用"><b>没有眼镜也能试</b></a> · <a href="https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip">下载（ZIP）</a> · <a href="docs/guide.md">完整指南（英文）</a></p>
 
 ## 它能做什么
 
@@ -32,83 +24,128 @@
 <img src="docs/readme/front-along.png" width="410" alt="随身带着的一张卡片：B2.14 房间，门禁码 0917#，号码用大字显示（英文画面）">
 </p>
 
-- **轻点，说话，再轻点，** 可以用英语或普通话。问“你能做什么？”了解其余功能，或看[这一页](docs/glasses.md)。
+- **轻点，说话，再轻点，** 可以用英语或普通话。它常常听错词，房间吵的时候更多；在“设置”里打开“听得更准”会好一些（[测量结果（英文）](docs/tested.md#on-the-glasses)）。[可以说的所有话（英文）](docs/glasses.md)
 - **最后由你决定。** 说“撤销”可以撤回计时器或清单的改动。发送、花钱、删除应用或笔记，以及对已连接服务的任何改动，都要等你轻点确认。
-- **其他各种问题**需要 AI：你自己电脑上的，或 ChatGPT、Claude 这样的服务。AI 可能出错：看病、合同和紧急情况不要依赖它。
-- **自带 28 个应用。** **几点下班**（Home By）告诉你今天几点能真正下班。[全部应用](docs/apps.md)
-- **你自己的应用：** 像上面那样的计数应用马上就能做好。其他愿望大多要由 AI 来写，电脑上的小模型常常做不成（我们的测试里 8 个简单愿望做对了 3 个）；ChatGPT 和 Claude 还没有试过。
+- **其他各种问题**需要 AI。AI 可能出错：看病、合同和紧急情况不要依赖它。
+- **自带 28 个应用。** 例如**几点下班**（Home By）告诉你今天几点能真正下班。[全部应用（英文）](docs/apps.md)
+- **你自己的应用。** 简单的计数应用马上就能做好。其他愿望大多要由 AI 来写，电脑上的小模型常常做不成（我们的测试里 8 个简单愿望做对了 3 个）。ChatGPT 和 Claude 还没有试过。
 
 <p align="center"><a href="docs/apps.md"><picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="八个自带应用的示例画面：Next Meeting、Time Plan、Speaking Time、Day Board、Friend Sky、Focus Tree、Look Up 和 Spin It"></picture></a></p>
 
 ## 开始使用
 
-你需要 G2 眼镜、装了 Even 应用的手机、一台电脑，约 1.5 GB 可用空间，外加放 AI 模型的空间。**用公司电脑？[请先读这里](docs/guide.md#on-a-company-computer)。**
+> [!IMPORTANT]
+> **如果是工作单位的电脑，在下载或粘贴任何东西之前，请先问 IT 部门。** 指南里有[一份 IT 需要放行的清单（英文）](docs/guide.md#on-a-company-computer)。如果那里有什么被拒绝或拦截，请停下来问 IT。文件被拒绝时，不要改用一行命令绕过去；反过来也一样。
 
-已经有 CanUEven？不用重新下载：在 CanUEven 里打开“设置”，在“更新”里获取最新版本。
+已经有 CanUEven？不用重新下载：在 CanUEven 里打开“设置”，再到“更新”。
+
+### 1. 先运行起来
+
+需要约 1.5 GB 可用空间。粘贴适合你电脑的那一行，按回车。它会从 GitHub 把 CanUEven 下载到你的用户文件夹并启动。如果 CanUEven 还开着，请先关闭。
+
+已经下载了 ZIP，或者这一行在你自己的电脑上不管用？请打开下面的**手动启动**。
 
 <details open>
-<summary><b>Windows</b></summary>
+<summary><b>Windows</b>（10 或 11）</summary>
 
-1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)，然后“全部解压缩”到你自己的用户文件夹（不要放在“文档”或“桌面”，它们常常会同步到网上）。
-2. 双击 `windows-start.bat`。如果 Windows 提示已保护你的电脑：点“更多信息”，再点“仍要运行”。如果是工作单位的电脑：请到此为止，先问 IT 部门。没有这个按钮？看[指南](docs/guide.md#step-2-start-canueven)。
-3. 浏览器会打开。选择由谁回答，然后连接手机。
+按 Windows 键，输入**终端**（Windows 10 上输入 **PowerShell**），按回车，然后粘贴：
+
+```
+cmd /c "cd /d %USERPROFILE% && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && tar -xf CanUEven.zip && CanUEven-main\windows-start.bat"
+```
 </details>
 <details open>
 <summary><b>Mac</b>（Apple 芯片，macOS 14 或更新）</summary>
 
-1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)并解压到你自己的用户文件夹（不要放在“文稿”或“桌面”）。
-2. 双击 `mac-start.command`。如果 Mac 不让打开：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。如果是工作单位的电脑：请到此为止，先问 IT 部门。
-3. 浏览器会打开。选择由谁回答，然后连接手机。
+按 Command 和空格键，输入**终端**，按回车，然后粘贴：
+
+```
+cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/mac-start.command
+```
 </details>
 <details>
 <summary><b>Linux</b>：点击展开</summary>
 
-1. [下载](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)并解压到你自己的用户文件夹。
-2. 右键点 `linux-start.sh`，选“作为程序运行”（或输入 `bash linux-start.sh`）。
-3. 浏览器会打开。选择由谁回答，然后连接手机。
+打开终端并粘贴。这一行需要 `curl` 和 `unzip`；如果缺少其中一个，请手动启动。
+
+```
+cd ~ && curl -fL https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip -o CanUEven.zip && unzip -oq CanUEven.zip && bash CanUEven-main/linux-start.sh
+```
+</details>
+<details>
+<summary><b>手动启动</b>（用 ZIP）：点击展开</summary>
+
+1. [下载 ZIP](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)，解压到你自己的用户文件夹，不要放在“文档”（Mac 上叫“文稿”）或“桌面”：它们常常会同步到网上。在 Windows 上，右键点它，选“全部解压缩”。
+2. 打开新文件夹（如果里面还有一个文件夹，也打开它）。双击 `windows-start.bat`，Mac 上双击 `mac-start.command`。在 Linux 上，右键点 `linux-start.sh`，选“作为程序运行”（或输入 `bash linux-start.sh`）。
+3. 你自己的电脑第一次可能不让打开。如果是工作单位的电脑不让打开，请到此为止，先问 IT 部门。
+   - Windows：点“更多信息”，再点“仍要运行”。没有这个按钮？在[指南（英文）](docs/guide.md#step-2-start-canueven)里打开 **First start on Windows**。
+   - Mac：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。
 </details>
 
-第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。如果是工作单位的电脑：请到此为止，先问 IT 部门。
+第一次启动要几分钟。启动窗口请一直开着：关掉它，CanUEven 就停止了。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。电脑可能会问是否允许 **Node.js**（Mac 上叫 **node**）接受连接。手机需要它：在你自己的电脑上，请允许它在专用网络上接受连接。如果是工作单位的电脑，请先问 IT 部门。
 
-**谁来回答？** 安装 [LM Studio](https://lmstudio.ai)（免费，有它自己的条款），打开一次，再按下载推荐模型的按钮。也可以用你自己的 API 密钥使用 ChatGPT 或 Claude，按问题收费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。如果你有付费的 GitHub Copilot 订阅，也可以用它（[Copilot 密钥](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read)，[步骤](docs/guide.md#use-github-copilot-instead-cloud)）；还没有人用真实的密钥试过。
+**浏览器会打开“主页”。点三句话中的一句。** 这些不需要眼镜、账号，也不需要 AI。什么都没打开，或者窗口里显示错误？[怎么办（英文）](docs/guide.md#if-something-doesnt-work)
 
-**连接手机**（与电脑同一个 Wi-Fi）：
-1. 只需一次：用 Even 应用的账号登录 [hub.evenrealities.com](https://hub.evenrealities.com)，然后彻底关闭应用再打开。
-2. 在 Even 应用里：**Even Hub**、**Scan QR**，扫电脑上的二维码，并允许使用麦克风。
-3. 眼镜上显示“轻点提问”。轻点，提问，再轻点。双击返回。
+<p align="center"><img src="docs/readme/front-home.png" width="720" alt="电脑上的“主页”，标题是“现在就试试”：眼镜画面显示俯卧撑计数 12，下面是触碰按钮和三句可以点的话（英文画面）"></p>
 
-以后每天：双击启动文件，再扫码。电脑别睡眠，手机保持解锁并开着 Even 应用。
+### 2. 选择由谁回答
 
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/computer-dark.png">
-  <img src="docs/readme/computer-light.png" alt="电脑上的 Apps 页面，三个应用按眼镜上的样子显示" width="830">
-</picture></p>
+在“主页”上点“想问什么都行：选择一个 AI”。拿不准就选 LM Studio。
+
+- **LM Studio：免费，也最保护隐私。** 从 [lmstudio.ai](https://lmstudio.ai) 安装（它有自己的条款），打开一次，再到“主页”点按钮，下载它推荐的模型。只需下载一次，4 到 8 GB。
+- **ChatGPT 或 Claude：没有隐私。** 你需要 API 密钥，按问题付费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。
+- **GitHub Copilot：没有隐私。** 你需要付费订阅和一个 [Copilot 密钥](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read)。如果是你个人的订阅，GitHub 可能用你发送的内容训练它的 AI，除非你在 GitHub 那里关掉这一项。还没有人用真实的密钥试过。[请先读这里（英文）](docs/guide.md#use-github-copilot-instead-cloud)
+
+### 3. 连接眼镜
+
+你需要 G2 眼镜，以及装了 Even 应用的手机。手机和电脑要在同一个 Wi-Fi 上。
+
+1. 只需一次：用 Even 应用的账号登录 [hub.evenrealities.com](https://hub.evenrealities.com)。然后彻底关闭 Even 应用再打开。
+2. “主页”上还没有二维码？点那里的“我有眼镜：连接眼镜”。
+3. 在 Even 应用里：**Even Hub**、**Scan QR**，扫“主页”上的二维码。允许使用麦克风。在 iPhone 上，还要允许它查找本地网络上的设备。
+4. 眼镜上显示“轻点提问”。轻点，提问，再轻点。双击返回。
+
+连不上？[常见原因（英文）](docs/guide.md#if-something-doesnt-work)。
+
+**以后每天：** 双击 CanUEven 文件夹里的启动文件，再扫码。如果当时是粘贴一行命令启动的，这个文件夹就是你用户文件夹里的 `CanUEven-main`。在眼镜上问过第一个问题后，“主页”会提供一个快捷方式。电脑别睡眠，手机保持解锁并开着 Even 应用。
 
 ### 随处使用
-在同一个 Wi-Fi 上，只是监听的人看不到你说的话，但篡改网络的人仍然可以。所以请用你信任的网络（[详情](docs/security.md#the-same-wi-fi)）。要在任何网络上使用，就在电脑和手机上都装 [Tailscale](https://tailscale.com) 并打开，再扫标着“在任何地方，打开 VPN”的二维码。不要用公开隧道服务：那会把 CanUEven 暴露在公网上。公司的设备请先问 IT。[步骤](docs/guide.md#from-anywhere)。
+
+离开自己的 Wi-Fi 也想用眼镜，就在电脑和手机上都装 [Tailscale](https://tailscale.com) 并打开，再在二维码下面选“在任何地方，打开 VPN”（[步骤（英文）](docs/guide.md#from-anywhere)）。公司的设备请先问 IT。不要用公开隧道服务：那会把 CanUEven 暴露在公网上。
+
+在同一个 Wi-Fi 上，只是监听的人看不到你说的话，但篡改网络的人可以。所以请用你信任的网络（[详情（英文）](docs/security.md#the-same-wi-fi)）。
 
 ## 默认保护隐私
 
-- **默认情况：** 你的声音在你的电脑上变成文字，由电脑上的 AI 回答。CanUEven 不记录也不保存问题和回答。LM Studio 会在你的电脑上保留它自己的日志。语音部分本会向 Microsoft 发送使用情况报告；CanUEven 把它关掉了，Windows 上也一样。
-- **什么会离开电脑：** 用 ChatGPT 或 Claude 时，问题会发给那家公司。用 GitHub Copilot 时，问题会发给 GitHub 和制作你所选模型的公司。应用里保存的内容留在电脑上：相应的开关一开始是关着的。即使打开了，点名某个应用的问题在你点“发送”之前什么都不会发出，每次都要点，只发那一个应用（应用里没有保存任何东西时例外：这句话会像平常一样处理，应用里的任何内容都不会一起发出）；你的笔记、文件、演讲稿，以及 CanUEven 自己的计时器、提醒和清单绝不会一起发出（应用自己保存的内容里可能有这类字句）。能改动这台电脑上 CanUEven 文件的人（或程序）可以手动把开关打开。应用自己问 AI 时，问的话总会发出去，其中可能包含它保存的内容。你连接的服务或 Work IQ（工作邮件和日历），设置好之后会通过互联网查询。
-- **使用代理时：** 更新、语音模型和云端服务经由电脑上设置的代理；其他都不经过，除非电脑上设置了 `NODE_USE_ENV_PROXY`（这时 Node.js 会让 `NO_PROXY` 之外的一切都经过代理）。首次启动的下载（Node.js 和组件）由别的程序完成：它们按自己的规则使用 `HTTPS_PROXY`，但不会使用在 Windows 或 macOS 网络设置里手动填写的代理。只用替身代理试过，从未在公司网络上试过。[详情](docs/guide.md#on-a-company-computer)。
-- **我们无法保证的：** 声音和文字经过 Even 应用，而 Even 没有说明它会转发什么。公司信息经过眼镜之前请先问 IT。[完整说明](docs/security.md)。
+- **什么留在电脑上：** 你的声音在你的电脑上变成文字；用 LM Studio 时，也由电脑上的 AI 回答。CanUEven 不记录也不保存问题和回答。LM Studio 会在你的电脑上保留它自己的日志。
+- **什么会离开电脑：** 用 ChatGPT 或 Claude 时，问题会发给那家公司；用 GitHub Copilot 时，会发给 GitHub 和制作模型的公司。你连接的服务或 Work IQ（工作邮件和日历）通过互联网查询。
+- **应用里保存的内容**留在电脑上，除非你打开相应的开关，并且每次都点“发送”。即使这样，你的笔记、文件、演讲稿，以及 CanUEven 自己的计时器、提醒和清单绝不会一起发出（应用自己保存的内容里可能有这类字句）。应用自己问 AI 时，问的话总会发出去，其中可能包含它保存的内容。[具体规则（英文）](docs/security.md#the-apps-switch-an-app-after-a-tap)
+- **我们无法保证的：** 声音和文字经过 Even 应用，而 Even 没有说明它会转发什么。公司信息经过眼镜之前请先问 IT。[完整说明（英文）](docs/security.md)
 
 ## 测试过什么，没测过什么
 
-**对着眼镜说话做应用**只用替身 AI、Even 的模拟器和虚构的句子检查过。没有人在真的眼镜上试过，也没有人用真的 ChatGPT、Claude 或 GitHub Copilot 密钥试过。应用还在制作时说的话只用替身检查过，没有在模拟器里试过。
+**还没有人试过：**
 
-**同一个 Wi-Fi 上防监听**的功能只在 Linux 上检查过：一个程序记下浏览器和 CanUEven 之间的全部内容，里面读不出问题、回答、声音或密钥。没有人在真手机或真的 Even 应用里试过，也没有项目以外的人审查过。它挡不住篡改网络的人。
+- 真的 G2 眼镜，或真手机上的 Even 应用
+- 在 Mac 上从启动到得到语音提问的回答的全过程
+- ChatGPT 或 Claude 的付费密钥，或 GitHub Copilot 的真实密钥
+- 真实的日历或其他账号，或真实的微软登录
+- “随处使用”所需的真实 VPN
+- 有自己的代理或证书的真实公司网络
+- 在自己的 Windows 电脑上粘贴“开始使用”里的那一行
+- 故意攻破应用所在的隔离环境
 
-**电脑上显示的眼镜画面**和发给眼镜的图片位置相同、文字相同，有一项检查会比较两者。只在 Linux 上的 Chromium 里试过；没有人和真的眼镜比较过，也没有人在 Safari、Windows 或 Mac 上试过。
+中文文字没有母语者读过。
 
-**有一个人在 Windows 电脑上用真的 LM Studio 用过 0.7.0 版，**时间是 2026 年 12 月 29 日。问题得到了回答；LM Studio 自己的窗口没有打开。那是平常使用，不是逐项测试。用 0.7.1 的测试版时，窗口在那台电脑上打开了。0.7.1 的其他新内容只用替身检查过，LM Studio 的窗口还在 Linux 上用真的 LM Studio 试过。
+**试过的：** 有一个人于 2026 年 12 月 29 日在 Windows 电脑上用真的 LM Studio 用过 0.7.0 版。问题得到了回答。一天后，在那台电脑上通过**设置**里的**更新**装上了 0.7.3 版。那是平常使用，不是逐项测试。其余部分很多由自动检查覆盖，大多在 Linux 上进行，用替身代替 AI、手机和眼镜。GitHub 设置为在 Windows 和 Mac 机器上也运行这些检查，结果见本页底部的徽章。眼镜画面的一部分在 Even 的模拟器里试过。
 
-用模拟程序做的自动检查在 Linux 上运行过。GitHub 设置为在它自己的 Linux、Windows 和 Mac 机器上也运行这些检查，结果见本页底部的徽章。眼镜画面的一部分在 Linux 上用 Even 的模拟器试过，最新版本没有整体试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 上亲手使用 CanUEven、在 Mac 上和 CanUEven 一起使用 LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。用一个真实的小模型（Qwen3 4B）试过：更早的版本，随意说出的指令（有些一句里有几个要求）大约三句里做对一句，大约四句里做错一句。现在更多时候会给出一行可以轻点的指令：60 句新的单个指令（计时、提醒、清单）里，43 句做对了或给对了，1 句做错了，5 句只给出了错的一行。评判的是一个 AI 助手，不是人，也没有用 LM Studio 本身测过。像本页这样简单的指令不需要模型。[详情](docs/tested.md) · [已知问题（英文）](docs/known-faults.md)。
+**可以期待什么：** 像本页这样简单的指令不需要 AI。如果说得很随意，小模型常常会弄错，或者什么都不做。[详情（英文）](docs/tested.md) · [已知问题（英文）](docs/known-faults.md)
 
 ## 更新 CanUEven
 
-打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven 再启动。你的东西都保留。从 0.6.0 或更早的版本更新后，请在出门前用每部手机重新扫描主页上的二维码；手机上的计时器和清单会随之结束（[先做什么（英文）](docs/guide.md#new-after-an-update-from-060-or-earlier)）。[更多](docs/guide.md#updating-canueven)。
+打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven 再启动。你的东西都保留。[更多（英文）](docs/guide.md#updating-canueven)
+
+从 0.6.0 或更早的版本更新？出门前，每部手机都要重新扫描二维码；手机上的计时器和清单会随之结束。[先做什么（英文）](docs/guide.md#new-after-an-update-from-060-or-earlier)
 
 ## 帮助与更多（英文）
 

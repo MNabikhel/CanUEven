@@ -6,9 +6,10 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { spawnSync, execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
@@ -520,9 +521,48 @@ test('README and the guide: the ZIP of the main branch, the Mac way as open as t
   for (const name of ['README.md', 'README.zh-CN.md']) {
     for (const system of ['Windows', 'Mac']) assert.match(read(name), new RegExp(`<details open>\\r?\\n<summary><b>${system}</b>`), `${name}: ${system}`);
   }
+  // the one line for Terminal: also over an older copy (-o: unzip would stop with a question), and it starts a file that is there
+  for (const name of ['README.md', 'README.zh-CN.md']) {
+    const lines = [...read(name).matchAll(/^cd ~ && curl -fL (\S+) -o CanUEven\.zip && unzip -oq CanUEven\.zip && bash CanUEven-(\S+?)\/(\S+)\r?$/gm)].map((m) => m.slice(1));
+    assert.deepEqual(lines.map(([, folder, file]) => [folder, file]), [[branch, 'mac-start.command'], [branch, 'linux-start.sh']], name);
+    for (const [, , file] of lines) assert.ok(fs.existsSync(path.join(root, file)), file);
+  }
   for (const [name, words] of [['README.md', 'Already have CanUEven?'], ['README.zh-CN.md', '已经有 CanUEven？'], ['docs/guide.md', 'Already have CanUEven?']]) assert.ok(read(name).includes(words), name);
   // three places in the guide send people who have it to Step 1
   assert.match(read('docs/guide.md'), /Do not download it again, unless another part of this guide sent you here:/);
+});
+
+/** A ZIP as GitHub makes it (one folder in it), not packed smaller. */
+function zipWith(files) {
+  const parts = [], list = []; let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const n = Buffer.from(name), data = Buffer.from(text), sizes = Buffer.alloc(12);
+    sizes.writeUInt32LE(zlib.crc32(data), 0); sizes.writeUInt32LE(data.length, 4); sizes.writeUInt32LE(data.length, 8);
+    const head = Buffer.alloc(30); head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(0x21, 12); sizes.copy(head, 14); head.writeUInt16LE(n.length, 26);
+    const entry = Buffer.alloc(46); entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt16LE(20, 4); entry.writeUInt16LE(20, 6); entry.writeUInt16LE(0x21, 14); sizes.copy(entry, 16); entry.writeUInt16LE(n.length, 28); entry.writeUInt32LE(at, 42);
+    parts.push(head, n, data); list.push(entry, n); at += 30 + n.length + data.length;
+  }
+  const dir = Buffer.concat(list), end = Buffer.alloc(22), count = Object.keys(files).length;
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(count, 8); end.writeUInt16LE(count, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, dir, end]);
+}
+
+test('the one line of README for this computer: pasted as it stands it fetches, unpacks also over an older copy, and starts', () => {
+  const win = process.platform === 'win32', file = win ? 'windows-start.bat' : process.platform === 'darwin' ? 'mac-start.command' : 'linux-start.sh';
+  const all = ['README.md', 'README.zh-CN.md'].map((name) => read(name).split(/\r?\n/).filter((l) => l.includes('CanUEven.zip') && l.includes(file)));
+  assert.equal(all[0].length, 1, file); assert.deepEqual(all[1], all[0], 'the same in both languages');
+  const [address] = all[0][0].match(/https:\S+\.zip/), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-line-')), zip = path.join(dir, 'main.zip'), home = path.join(dir, 'Kim Lee');
+  fs.mkdirSync(home);
+  const line = all[0][0].replace(address, pathToFileURL(zip).href), env = { ...process.env, HOME: home, USERPROFILE: home };
+  const windows = win ? [['powershell.exe', ['-NoProfile', '-Command', '-']], ['cmd.exe', ['/d', '/q']]] : [[bash, []]];
+  try {
+    for (const [i, [shell, args]] of windows.entries()) for (const version of [`old ${i}`, `new ${i}`]) {
+      fs.writeFileSync(zip, zipWith({ [`CanUEven-main/${file}`]: win ? `@echo off\r\necho started ${version}\r\n` : `echo "started ${version}"\n`, 'CanUEven-main/bridge/a file.txt': version }));
+      const r = spawnSync(shell, args, { input: `${line}${os.EOL}`, env, cwd: dir, encoding: 'utf8', timeout: 60000 });
+      assert.match(r.stdout, new RegExp(`started ${version}`), `${shell}: ${r.stdout}${r.stderr}`);
+      assert.equal(fs.readFileSync(path.join(home, 'CanUEven-main', 'bridge', 'a file.txt'), 'utf8'), version, shell);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }
 });
 
 // docs/apps.md counts the included apps and names the ones that listen while closed. An app added later changes both.
