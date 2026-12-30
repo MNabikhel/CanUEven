@@ -116,6 +116,11 @@ test('"no, I said fifty" after the answer to "How long for the timer?" puts that
     await said(first, 'fifteen minutes', 'no I said fifty');
     assert.deepEqual(g.tools.timers.map((t) => [t.label, t.seconds]), [[name, 3000]], first);
   }
+  // a bare number is minutes there, and can be put right in the same words
+  for (const [first, length, fix, want] of [['start a timer', 'fifteen', 'no I said fifty', ['', 3000]], ['start a timer', 'fifteen', 'no, fifty', ['', 3000]], ['set a tea timer', 'four', 'no, five', ['tea', 300]], ['set a timer', '15', 'no, 50', ['', 3000]]]) {
+    await said(first, length, fix); assert.deepEqual(g.tools.timers.map((t) => [t.label, t.seconds]), [want], `${first}, ${length}, ${fix}`);
+  }
+  await said('start a timer', 'fifteen', 'who wrote Hamlet?'); assert.deepEqual(g.tools.timers.map((t) => t.seconds), [900]);
   // what does not put it right leaves it alone
   for (const after of ['another ten minute timer', 'how long is left', 'thanks', 'what time is it']) {
     await said('set a timer', 'fifteen minutes', after);
