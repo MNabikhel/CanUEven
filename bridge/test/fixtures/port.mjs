@@ -2,6 +2,7 @@
 // 32768 up on Linux) also go to every connection that opens meanwhile, in the other checks too: a port given back for
 // a moment could be gone when the program came. These stand below them, and each test file
 // has a stretch of its own: it keeps the first port of the stretch for as long as it runs, so no two files share one.
+import './stays-open.mjs';
 import net from 'node:net';
 const FROM = 20000, STRETCHES = 240, SIZE = 50;
 const listen = (port, host) => new Promise((r) => { const s = net.createServer(); s.once('error', () => r(null)); s.listen(port, host, () => r(s)); });

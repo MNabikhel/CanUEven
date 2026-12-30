@@ -7,6 +7,7 @@
 // do not depend on each other can be started together, and a long wait belongs only in the
 // one check that is about it.
 import './fixtures/no-proxy.mjs';
+import './fixtures/stays-open.mjs';
 import fs from 'node:fs';
 
 /** True while the program with this process id still runs. One that has ended but has not been

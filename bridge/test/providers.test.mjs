@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import './fixtures/stays-open.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { serverAnswers } from '../lmstudio.mjs';
 

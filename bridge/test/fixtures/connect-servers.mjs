@@ -1,5 +1,6 @@
 // Stand-ins for a service on the web and its sign-in server, for the checks of connectors/. What
 // they answer can be bent one thing at a time ("twist"), to play a service that lies.
+import './stays-open.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 
