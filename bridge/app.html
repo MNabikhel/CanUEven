@@ -950,7 +950,8 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   questionWiped = (work = false) => {
     if (card === before) card = null;
     before = null; workLeft ||= work;
-    if (!again && !(workLeft && withWork) && !(cameUnder !== null && Number(cameUnder) < Number(wipedSeen))) return;
+    const unheard = problem && cameUnder === null && !work;                // it was stopped before the computer said what it had heard
+    if (!again && !unheard && !(workLeft && withWork) && !(cameUnder !== null && Number(cameUnder) < Number(wipedSeen))) return;
     ended = true; liveNew = null; asking?.abort();
   };
   const begin = (q, more) => { card = newCard(q, { lang: waitingLang(q, menuLang, health?.stt?.chinese), ...more }); };   // until the computer says
@@ -988,6 +989,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     };
     r = await callAsk(route, init, onEvent);
     if (r.resend) r = await callAsk(whole.route, { ...whole.init, headers: init.headers }, onEvent);
+    if (r.tool?.wiped) saidHere(r.tool.wiped);                             // known before the next check says it: this page clears itself, and shows that it did
   } catch (e) { problem = Object.assign(e, { asks }); }
   await endLive();                         // the glasses can take a moment here: what is forgotten meanwhile still ends this question
   questionWiped = null;
@@ -1013,7 +1015,6 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (r.workIq && card) card.workIq = true;
   if (r.lang ?? r.tool?.lang) spokenIn(r.lang ?? r.tool.lang);
   if (r.forget || (r.tool?.kind === 'touch' && ['new', 'forget'].includes(r.tool.do))) { card = null; lastAsked = { q: '', turn: '' }; }
-  if (r.tool?.wiped) wipedSeen = r.tool.wiped;   // said here: this page clears itself
   if (r.gone && before) { card = { ...before, turn: '' }; return r; }
   if (r.tool || r.forget || r.refused || !(r.heard || question) || (r.nothing && !before)) { if (card !== null) card = before; return r; }
   if (r.nothing) {                                                         // nothing to add, or no shorter way to say it
@@ -1654,15 +1655,17 @@ let goesTo = '';                           // the sentences about where question
 // than the last one heard from counts.
 let healthAsked = 0, healthSeen = 0;
 // The computer's mark of the last "forget everything", as this page last heard it. null: not heard from yet.
-let wipedSeen = null, cleared = false;     // cleared: the display still shows what was forgotten, or offers it. The first screen takes its place as soon as nothing is in the way
+let wipedSeen = null, wipedAt = 0, cleared = false;     // cleared: the display still shows what was forgotten, or offers it. The first screen takes its place as soon as nothing is in the way
 /** What was asked and answered goes, also what a question under way would bring back. Then the first screen, after this check has drawn the rest. */
 function letGo(work) {
   if (questionWiped) questionWiped(work); else { card = null; lastAsked = { q: '', turn: '' }; mayBeWrong = false; cleared = true; }
   setTimeout(upToDate, 0);
 }
+/** The mark is a new one. A check that was asked before now can still bring the old one: it does not count (wipedAt). */
+function saidHere(wiped) { wipedSeen = wiped; wipedAt = healthAsked; }
 function heardWiped(wiped = '') {
   const clear = wipedSeen !== null && wiped !== wipedSeen;       // also a mark that is gone: then nobody can tell
-  wipedSeen = wiped;
+  if (clear) saidHere(wiped); else wipedSeen = wiped;
   if (!clear) return;
   letGo(false); tools.forgetAll(); toolButtons(); known = NO_DAY; askDay();
 }
@@ -1687,7 +1690,7 @@ async function checkHealth() {
     const workIqLeft = (health.workIqAt ?? 0) > seenWorkIqAt && !health.workIq?.on;
     if (workIqLeft) $('q').value = '';
     if (!health.workIq?.on) seenWorkIqAt = health.workIqAt ?? 0;
-    heardWiped(health.wiped);
+    if (mine > wipedAt) heardWiped(health.wiped);
     if (workIqLeft) leaveWorkIq();
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
