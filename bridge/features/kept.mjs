@@ -261,7 +261,7 @@ function enRequest(said) {
   if (/^(?:(?:make|take|write|add|create|start)(?: me)?(?: down)? (?:a|an?other)(?: new| quick| little)? note|(?:a )?new note|take note|note to self)(?: for me)?(?: please)?$/i.test(s)) return { do: 'empty' };
   if (/^(?:make|take|keep|write)(?: down)? a note of (?:that|this|it)$/i.test(s)) return { do: 'keepLast' };
   if (new RegExp(`^(?:keep|save|store|remember|note|write(?: down)?|memori[sz]e) (?:${THAT_ANSWER}|(?:that|this) one|what you (?:just )?said)(?: down| in mind| (?:to|in|with) my (?:notes|things))?(?: for (?:me|later))?(?:,? please)?$`, 'i').test(s)) return { do: 'keepLast' };
-  if (/^(?:forget|delete|remove|erase|scrap)(?: about)? (?:that|this|it|(?:that|this|the last) (?:one|note)|what i (?:just )?said)(?:,? please)?$/i.test(s)
+  if (/^(?:forget|delete|remove|erase|scrap)(?: about)? (?:that|this|it|(?:that|this|the last) (?:one|note)|what i (?:just )?(?:said|told you)|i (?:just )?said (?:that|it))(?:,? please)?$/i.test(s)
     || /^(?:don't|do not) (?:keep|remember|save) (?:that|this|it)$/i.test(s)) return { do: 'forgetLast' };
 
   if (/^(?:delete|erase|remove|clear|wipe)(?: all)?(?: of)? (?:my|the) notes$/i.test(s)) return { do: 'deleteAll' };
@@ -348,7 +348,7 @@ function zhRequest(said) {
   if (new RegExp(`^(?:忘掉|忘了|忘记|删掉|删除|去掉)${ZH_THIS}$|^把${ZH_THIS}(?:忘掉|忘了|忘记|删掉|删除|去掉)$|^(?:别|不要)(?:记|记住|保存)${ZH_THIS}$`, 'u').test(s)) return { do: 'forgetLast' };
   // "忘记刚刚记的事" is "forget the last note", and "忘掉我的车停在哪里" is "forget where my car is parked": forgetting is asked
   // with a tap, so the question word in it does not make it a question (order). 忘了 and 忘记 there say what was forgotten.
-  if (/^(?:(?:忘掉|忘记|忘了|删掉|删除)(?:我)?(?:刚刚|刚才|最后|上一次)(?:让你)?(?:记|说)(?:下|住|过|了)?的(?:那)?(?:(?:一)?[件条个])?(?:事情?|东西|笔记|记事|话)?|把(?:刚刚|刚才)(?:记|说)(?:下|住|过|了)?的(?:那)?(?:(?:一)?[件条个])?(?:事情?|东西|笔记|记事|话)?(?:忘掉|删掉|删除))$/u.test(s)) return { do: 'forgetLast' };
+  if (/^(?:(?:忘掉|忘记|忘了|删掉|删除)(?:我)?(?:刚刚|刚才|最后|上一次)(?:让你)?(?:记|说)(?:下|住|过|了)?的(?:那)?(?:(?:一)?[件条个])?(?:事情?|东西|笔记|记事|话)?|把(?:刚刚|刚才)(?:记|说)(?:下|住|过|了)?的(?:那)?(?:(?:一)?[件条个])?(?:事情?|东西|笔记|记事|话)?(?:忘掉|删掉|删除)|(?:忘掉|忘记|忘了)我说过?的(?:话)?|把我(?:刚刚|刚才)?说过?的(?:话)?(?:忘掉|忘记|忘了|删掉|删除))$/u.test(s)) return { do: 'forgetLast' };
   if (/^(?:忘掉|删掉|删除)(?:我的?)?车(?:停(?:在)?(?:哪里|哪儿|哪|什么地方)|停的(?:地方|位置))$|^(?:(?:忘掉|忘记|删掉|删除)(?:我的?)?停车的?(?:位置|地方)|把(?:我的?)?停车的?(?:位置|地方)(?:忘掉|删掉|删除))$/u.test(s)) return { do: 'forget', about: '我的车停在哪里', parking: true, sure: true, order: true };
   if (/^(?:我的?)?(?:笔记|记事)(?:本)?(?:里面?|中)?(?:都)?(?:有|记了|写了)(?:些)?(?:什么|哪些(?:东西|事情?)?)$/u.test(s)) return { do: 'all', day: '' };
   const after = s.match(/^(.{4,}?)[，,。 ]\s*(?:请|你|麻烦|帮我|给我)*(?:记住|记一下|记下来?|别忘了|不要忘了)(?:这个|它)?$/u);

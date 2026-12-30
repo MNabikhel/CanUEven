@@ -12,6 +12,7 @@ export const ZH = {
   'Needs your own key from OpenAI.': '需要你自己在 OpenAI 的密钥。', 'Needs your own key from Anthropic.': '需要你自己在 Anthropic 的密钥。', 'The model': '模型',
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',
   'Choose the model that builds apps': '选择制作应用的模型', 'Whichever is loaded': '已加载的模型',
+  'Your models appear here after you save.': '保存后，这里会列出你的模型。',
   "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.": '列表是空的：LM Studio 的服务器没有回应，或者还没有下载聊天模型。',
   'No window, though LM Studio is running? On Windows press Ctrl+Shift+Esc, choose LM Studio, press "End task". On a Mac or Linux quit it. Then press "Start LM Studio\'s server" on Home.': 'LM Studio 在运行，却没有窗口？在 Windows 上按 Ctrl+Shift+Esc，选择 LM Studio，按“结束任务”。在 Mac 或 Linux 上请退出它。然后在主页按“启动 LM Studio 的服务器”。',
   "Open LM Studio's window": '打开 LM Studio 的窗口', 'When CanUEven starts LM Studio. Minimise the window rather than close it: closing it can stop the answers.': '由 CanUEven 启动 LM Studio 时。请把窗口最小化，不要关闭：关闭后可能就没有回答了。',
@@ -127,7 +128,7 @@ export const FORMS = {
   'Not saved. The card "{n}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.': '没有保存。卡片“{n}”太长，眼镜上放不下：词最多 80 个字符，意思最多 120 个。请改短后再保存。',
   'The usual one ({m})': '常用的那个（{m}）', 'Settings file ({l})': '设置文件（{l}）',
   'A key is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个密钥，结尾是 ...{n}。留空就继续用它。', 'A key is saved. Leave empty to keep it.': '已保存一个密钥。留空就继续用它。', 'A token is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个令牌，结尾是 ...{n}。留空就继续用它。', 'A token is saved. Leave empty to keep it.': '已保存一个令牌。留空就继续用它。',
-  'As set in the settings file ({l})': '按设置文件里的设定（{l}）', '{m} (loaded now)': '{m}（已载入）',
+  'As set in the settings file ({l})': '按设置文件里的设定（{l}）',
   'These are the models {s} offers this key. The usual one is a good choice if you are unsure.': '这些是 {s} 为这个密钥提供的模型。不确定的话，选常用的那个就好。', 'Asking {s} which models this key can use...': '正在询问 {s} 这个密钥能用哪些模型……', 'The key works, but {s} listed no models for it.': '密钥可以用，但 {s} 没有列出它能用的模型。',
   'The key is gone from this computer. It still works elsewhere: to end it, delete it at {a}.': '密钥已从这台电脑上移除。它在别处仍然有效：要停用它，请在 {a} 删除。', 'Your key from {c}': '你在 {c} 的密钥', 'Paste your {c} API key first.': '请先粘贴你的 {c} API 密钥。',
   'This key was not saved here: it is set on this computer as {k}, outside CanUEven, and is removed there.': '这个密钥不是在这里保存的：它在 CanUEven 之外设定在这台电脑上，名称是 {k}，要在那里移除。',
@@ -145,7 +146,7 @@ export const FORMS = {
   'The Work IQ program has no tool called "{t}". It offers: {l}.': 'Work IQ 程序里没有名为“{t}”的工具。它提供的是：{l}。', 'Could not start the Work IQ program: "{p}" was not found on this computer. It needs Node.js (nodejs.org).': '无法启动 Work IQ 程序：在这台电脑上找不到“{p}”。它需要 Node.js (nodejs.org)。', 'Could not start the Work IQ program ({c}): {w}': '无法启动 Work IQ 程序（{c}）：{w}',
   'The Work IQ program stopped (code {n}). It said: {w}': 'Work IQ 程序停止了（代码 {n}）。它说：{w}', 'The Work IQ program stopped (code {n}).': 'Work IQ 程序停止了（代码 {n}）。', 'The Work IQ program stopped. It said: {w}': 'Work IQ 程序停止了。它说：{w}', 'The Work IQ program stopped.': 'Work IQ 程序停止了。', 'The Work IQ program took too long to answer.': 'Work IQ 程序太久没有回应。',
   'Downloading version {v} and checking it. This can take a minute...': '正在下载并核对版本 {v}。可能要一分钟……', 'Version {v} is available. {r}': '有新版本 {v}。{r}', 'Version {v} is available.': '有新版本 {v}。', 'Download version {v}': '下载版本 {v}',
-  'Version {v} is downloaded and checked. Close CanUEven and start it again to install it.': '版本 {v} 已下载并核对。关闭 CanUEven 再重新启动即可安装。',
+  'Version {v} is downloaded and checked. To install it, close CanUEven, its small start window too, not only this page. Then start it again.': '版本 {v} 已下载并核对。要安装它，请关闭 CanUEven：不只是这个页面，小的启动窗口也要关闭。然后重新启动。',
   'Version {v} was not installed at the last start: {w}. Nothing was changed. You can download it again.': '上次启动时没有安装版本 {v}：{w}。什么都没有改动。可以再下载一次。', 'a file could not be replaced because another program had it open or this folder may not be changed (close other CanUEven windows first) [{c}]': '有一个文件不能替换，因为别的程序正在使用它，或者这个文件夹不允许更改（请先关闭其他 CanUEven 窗口）[{c}]', 'a file could not be replaced ({c})': '有一个文件不能替换（{c}）',
   'GitHub answered {n}. Try again later.': 'GitHub 回应了 {n}。请稍后再试。', 'There is nothing newer than version {v}.': '没有比 {v} 更新的版本。', "The new version could not be kept in CanUEven's folder ({c}). Nothing was changed. Download it again.": '新版本不能保存在 CanUEven 的文件夹里（{c}）。什么都没有改动。请再下载一次。',
   'The new version holds a file name that is not safe to use ({p}), so it was not used.': '新版本里有不安全的文件名（{p}），所以没有使用。', 'The new version wants to replace "{p}", which belongs to this computer, so it was not used.': '新版本要替换“{p}”，而它属于这台电脑，所以没有使用。',
@@ -453,4 +454,4 @@ Object.assign(ZH, {
   'Lose what you typed?': '丢掉刚输入的内容？', 'Lose your other change?': '丢掉另一处的修改？',
 });
 // short ones, which would also fit the beginning or the end of a longer line: after all the others
-Object.assign(FORMS, { '{n} (loaded now)': '{n}（已加载）', 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });
+Object.assign(FORMS, { 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });

@@ -37,6 +37,12 @@ const ZH_ORDERS = /^(?:帮我|请|给我)?(?:设|定|开|打开|启动|关|停|�
 const ZH_ASKS = /为什么|为何|什么|怎么|怎样|哪|[谁]|多少|几[点个天岁]|是不是|能不能|有没有|要不要|会不会|多[久大高远长]|请问|[吗呢][?？]?$|[?？]$/u;
 // "bread and, what was the other thing, tomatoes" is remembering aloud
 const ASIDE = /^what (?:(?:was|is) (?:the other (?:thing|one)|it again)|else)\b/;
+// "remind me at six to ask Tom when he comes and what he wants": all of it is what the person wants to be reminded of
+const TO_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b.*\b(?:what|when|where|how|who|which|why|whether|if|about)\b|提醒我.*(?:[问問]|告[诉訴]|[确確][认認]|查|打[听聽]|[了瞭]解).*(?:哪|什[么麼]|几[点个天岁歲]|[谁誰]|怎[么麼样樣]|[为為]何|多[少久大高远遠长長]|是不是|有[没沒]有|能不能|要不要|[会會]不[会會]|[吗嗎]|的事)/iu;
+const REMINDS_ASK = /\bremind me\b.*\b(?:ask|tell|check|find out|look up|see)\b/i, OF_THEM = /^(?:what|when|where|how(?: (?:long|much|many|often|far|old|big))?|who|which|why|whether|if) (?:he|she|they|i|we|the|my|our|his|her|their)\b/i;
+// but "... check if the rice is done. Who wrote Hamlet?" and "... and what is the capital of Peru" ask something of their own;
+// behind "ask the doctor how long it takes" or "find out when the train leaves", "and what is the dose" belongs to the reminder
+const OWN = /^(?:what(?:'s| is| are| was| were) the|how \w+ (?:is|are|was|were|do|does|did)|why (?:is|are|was|were|do|does|did)|(?:what|when|where|who|how) (?:do|does|did)) (?!he\b|she\b|they\b)/i, CHECKS_IF = /\bremind me\b(?!.*\b(?:ask|tell)\b).*\b(?:check|see) (?:if|whether)\b/i;
 const asksModel = (part) => { const s = simplified(loosen(part).text).toLowerCase(); if (ASIDE.test(s)) return false; return ASKS.test(s) || (/[\u3400-\u9fff]/u.test(s) && ZH_ASKS.test(s) && !ZH_ORDERS.test(s)); };
 // "help", "forget everything", a coin, an app that is not there: no half of a sentence like this
 const fits = (it) => Boolean(it) && !it.leave && it.feature?.name !== 'touch' && !it.asked?.chance && !['none', 'unnamed', 'several', 'delete'].includes(it.asked?.do);
@@ -53,7 +59,10 @@ function pieces(text) {
   for (const m of simplified(text).matchAll(JOINT)) {
     const to = m.index, next = to + m[0].length, before = text.slice(from, to), rest = text.slice(next), it = clean(rest.slice(0, 80)), s = simplified(it).toLowerCase();
     if (!it || !clean(before) || INSTEAD.test(rest) || NOT_SO.test(before)) continue;
-    if (!OPENS.test(s) && !(/[\u3400-\u9fff]/u.test(s) && ZH_OPENS.test(s.split(/[,.;!?，。；！？]/u)[0]))) continue;
+    // "还有秘鲁的首都是哪里": this question asks at its end, and 还有 says that it is one more thing
+    // "顺便问她医生是谁" is what the person wants to be reminded of
+    const more = /还有|另外|顺便/u.test(m[0]) && /是(?:哪里|哪儿|谁)$/u.test(s) && !/^(?:再|也|去|要)*(?:问|告诉|跟|和|对|向|找|请|让|叫|打听|了解|确认|弄清|搞清|核对)/u.test(s);
+    if (!more && !OPENS.test(s) && !(/[\u3400-\u9fff]/u.test(s) && ZH_OPENS.test(s.split(/[,.;!?，。；！？]/u)[0]))) continue;
     // "Friday, no, Saturday, Saturday's plans": said once more, not something else
     const ends = simplified(before).toLowerCase().replace(/[\s,.!?，。！？、]+$/u, ''), word = s.match(/^[a-z']{3,}|^[\u3400-\u9fff]{2}/)?.[0];
     if (word && ends.endsWith(word)) continue;
@@ -65,8 +74,9 @@ function pieces(text) {
 }
 
 /** { order: { feature, asked, ctx, said }, question } when the sentence is one order and one ordinary question, or null.
- *  order(part): who does this part, or null. It asks the features, so it is asked as little as possible. */
-export async function orderAndQuestion(text, order, claimed) {
+ *  order(part): who does this part, or null. It asks the features, so it is asked as little as possible.
+ *  both(part): who does all of a half that holds two orders itself, or null. */
+export async function orderAndQuestion(text, order, claimed, both) {
   const said = String(text ?? '').trim();
   if (said.length > LONGEST || WHOLE.test(loosen(said).s)) return null;
   const cut = pieces(said);
@@ -77,6 +87,10 @@ export async function orderAndQuestion(text, order, claimed) {
     for (const [asked, done] of [[halves[1], halves[0]], [halves[0], halves[1]]]) {
       const question = part(asked.from, asked.to), wish = part(done.from, done.to);
       if (!question || !wish || !asksModel(question) || asksModel(wish)) continue;
+      // the last order before the question, and nothing before that one: "ask Tom when he comes, set a timer, and what is ..." is still cut
+      const last = asked.from > done.from && done.has.findLast((p) => !asksModel(part(p.from, p.to))), tail = last ? part(last.from, done.to) : '';
+      const apart = !OF_THEM.test(question) && (/[.!?。！？]/u.test(said.slice(done.to, asked.from)) || (OWN.test(question) && CHECKS_IF.test(tail)));
+      if (!apart && (TO_ASK.test(simplified(tail)) || (/\bremind me\b/i.test(tail) && OF_THEM.test(question)))) continue;
       // "a litre over eight hours, what's that per hour": the question is about the first half, which is then no order
       if (/^(?:so |and )?(?:what(?:'s| is| does) (?:that|it)|how (?:much|many) is (?:that|it))\b|\bper (?:hour|minute|day)\b/i.test(question)) continue;
       // nothing in the question's half may be an order itself: it would be lost
@@ -85,7 +99,9 @@ export async function orderAndQuestion(text, order, claimed) {
       const it = free && await order(wish);
       // "what did I promise Anna" is for the app that hears it, not the model: then the assistant does both
       if (fits(it) && await claimed?.(question)) return null;
-      if (fits(it)) return { order: { ...it, said: wish }, question };
+      // "set a timer and remind me at six and how many ...": whoever takes the first order would drop the other without a word
+      const all = free && (!it || fits(it)) ? await both?.(wish) : null;
+      if (all || fits(it)) return { order: { ...(all ?? it), said: wish }, question };
     }
   }
   return null;

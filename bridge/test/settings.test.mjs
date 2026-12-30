@@ -163,7 +163,7 @@ test('the Settings screen sees the choices and the models LM Studio has, and nev
   assert.equal(r.json.language, 'en,zh', 'English and Mandarin unless changed');
   assert.equal(r.json.chinese, 'simplified');
   assert.equal(r.json.showThinking, false);
-  assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
+  assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true, answers: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
   assert.deepEqual(r.json.keys, { openai: '', anthropic: '', copilot: '', lmstudio: '' });
   assert.deepEqual(r.json.workIq, { on: false, via: 'lmstudio', server: 'workiq' }, 'Work IQ is off unless switched on');
 });
@@ -666,7 +666,7 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
     'ANTHROPIC_AUTH_TOKEN',           // the Anthropic library reads it itself; looked at only to notice that it changed
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
     'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks
-    'COPILOT_LAST_MODEL',   // kept by Settings when something else is chosen
+    'COPILOT_LAST_MODEL', 'LMSTUDIO_LAST_MODEL',   // kept by Settings when something else is chosen
     'COPILOT_REST_MS', 'COPILOT_TEST_URL',   // the same, and a stand-in for GitHub on this computer
     'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
   ]);
@@ -794,6 +794,15 @@ test('the one choice about thinking writes the same two settings as before, and 
   assert.deepEqual(['workiq', 'thinking', 'remote', 'window'].map(said), ['On', 'On, and shown', 'Set up', 'Off']);
   assert.deepEqual(['workiq', 'thinking', 'remote', 'window'].map((id) => $(`line-${id}`).open), [true, true, true, false], 'one that is on is open the first time');
   $('line-workiq').open = false; s.run('drawLines()'); assert.equal($('line-workiq').open, false, 'and stays as the person left it');
+});
+
+test('going back to LM Studio from a cloud service: its models come after the save, and no fault of LM Studio is made up', async () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), code = /\nfunction drawModels\(\) \{[\s\S]*?\n\}/.exec(js)[0];
+  const says = (settings) => { const help = {}, pick = { add() {} }; new Function('settings', '$', 'suggestedIn', 'modelLabel', 'Option', `${code}; drawModels();`)(settings, (id) => (id === 'model-help' ? help : pick), () => '', (m) => m.name, class {}); return help.hidden ? '' : help.textContent; };
+  const { ZH } = await import('../panel/settings-words.js');
+  for (const provider of ['openai', 'anthropic', 'copilot']) assert.equal(says({ provider, models: [], localModel: 'x/good' }), 'Your models appear here after you save.');
+  assert.match(ZH['Your models appear here after you save.'], /保存后/);
+  assert.match(says({ provider: 'lmstudio', model: '', models: [] }), /^The list is empty because LM Studio's server/); assert.equal(says({ provider: 'lmstudio', model: 'a', models: [{ id: 'a', name: 'A' }] }), '');
 });
 
 test('Settings can be changed only once the saved settings are there, and a service chosen on Home does not end an open change', () => {

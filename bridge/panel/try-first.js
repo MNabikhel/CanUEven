@@ -30,7 +30,7 @@ export function makeTryFirst({ $, run, open }) {
     const next = now.ai || now.code ? -1 : sentences().findIndex((_, i) => !done.has(i));
     [...list.children].forEach((li, i) => { li.firstElementChild.className = i === next ? 'btn next' : 'btn'; });
     for (const what of ['ai', 'code']) {
-      const b = $(`home-${what}`), text = now[what] ? WORDS.hide[what === 'code' && now.noCode ? 'reason' : what] : WORDS[what][tried && !(what === 'code' && now.glasses) ? 1 : 0];      // glasses that are here need no connecting
+      const b = $(`home-${what}`), text = now[what] ? WORDS.hide[what === 'code' && now.noCode ? 'reason' : what] : WORDS[what][tried && !(what === 'code' && now.known) ? 1 : 0];      // a phone that was here needs no connecting, only the code
       if (b.dataset.says !== text) { b.dataset.says = text; b.textContent = text; }
       b.setAttribute('aria-expanded', String(now[what]));
       if (what === 'code') b.setAttribute('aria-controls', now.noCode ? 'home-no-code' : 'connect');

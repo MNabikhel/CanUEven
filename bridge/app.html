@@ -276,6 +276,9 @@ const TOO_SLOW = 'The computer took too long to answer. It may still be loading 
 const LOST = 'The connection to the computer was lost. Try again.';
 // what was asked arrived and the answer did not, or an app is in use: the computer may have set or counted something all the same
 const MAY_BE_DONE = "Can't reach the computer. It may have been done: look before you say it again.";
+// a question waits and nothing at all comes from the computer (look). It takes itself back: see fromComputer
+const ASLEEP = 'The computer does not answer. It may be asleep: wake it up. If an answer still comes, it is shown here.';
+let heardAt = -Infinity, lostAt = 0, noSign = false, looking = false, saidBefore = '';   // heardAt: when anything last came from the computer; lostAt: when the last check that failed (checkHealth) was asked; saidBefore: by the phone, before ASLEEP
 const STOPPED = 'Stopped.';                // the person stopped it with a tap
 let asking = null;                         // stops the question that is on its way: an AbortController
 
@@ -295,6 +298,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
     // compared before words go to a company (server.mjs), also when the last look at the computer failed
     const named = (init?.method === 'POST' && begunFor) || shownAi, headers = { ...init?.headers, 'X-Page': PAGE, ...(named ? { 'X-CanUEven-Shown': named } : {}) };
     try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch (e) { throw ctl.signal.aborted ? over() : new Error(e.arrived ? LOST : CANT_REACH); }
+    fromComputer();
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
@@ -348,6 +352,7 @@ function callAsk(route, init, onEvent, timeoutMs = 330000) {
         let part;
         try { part = await reader.read(); } catch { throw new Error(LOST); }
         if (part.done) break;
+        fromComputer();
         take(decoder.decode(part.value, { stream: true }));
         if (done) break;
       }
@@ -622,7 +627,7 @@ function showCard(options) {
   cardShown = true;
   const text = cardText(card), all = [...card.parts, card.fresh].filter(Boolean), whole = all.join('\n\n');
   $('lens').setAttribute('data-from', String(all.length > 1 ? text.indexOf(whole) + whole.length - all.at(-1).length : 0));   // where the newest part begins: the phone goes there
-  const screen = cardScreen(card.writing && cardPages(card).length ? { ...card, note: card.note || upNow() } : card, { back: !tools.open && tools.waiting, wait: waited(), up: Boolean(upNow()) }), word = voiceWords(card.lang).thinking;
+  const screen = cardScreen(card.writing && cardPages(card).length ? { ...card, note: card.note || upNow() || asleep() } : card, { back: !tools.open && tools.waiting, wait: waited(), up: Boolean(upNow()) }), word = voiceWords(card.lang).thinking;
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
   const drawn = letters.big && !card.writing && cardPages(card).length && paints() ? bigScreen(screen) : null;      // bigger letters
@@ -944,12 +949,12 @@ let questionWiped = null;                  // while a question is under way: eve
 /** Sends a question, or a change to an answer (again: 'more', 'shorter' ...), and shows what
  *  comes back as it comes. question: the words, when they are known already (typed). */
 async function ask(route, init, { question = '', again = '', whole = null } = {}) {
-  let before = card, cameUnder = null, ended = false, withWork = false, workLeft = false;     // cameUnder: the computer's mark when this question came in; withWork: Work IQ was on then. Not known until it says what it heard
+  let before = card, cameUnder = null, ended = false, wipedSince = false, withWork = false, workLeft = false;     // cameUnder: the computer's mark when this question came in; withWork: Work IQ was on then. Not known until it says what it heard
   cleared = false;
   // the answer from before goes. The question itself ends when it was asked before that too: the computer stops the model
   questionWiped = (work = false) => {
     if (card === before) card = null;
-    before = null; workLeft ||= work;
+    before = null; workLeft ||= work; wipedSince ||= !work;
     if (r?.tool?.wiped) return;                                             // its own answer is that everything is forgotten: that is carried out, and shown
     const unheard = problem && cameUnder === null && !work;                // it was stopped before the computer said what it had heard
     if (!again && !unheard && !(workLeft && withWork) && !(cameUnder !== null && Number(cameUnder) < Number(wipedSeen))) return;
@@ -968,7 +973,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     const onEvent = (ev) => {
       if (ended) return;
       if (ev.heard) {
-        replacing = ''; cameUnder = ev.wiped ?? wipedSeen ?? ''; withWork = ev.source === 'open';
+        replacing = ''; cameUnder = ev.wiped ?? ''; withWork = ev.source === 'open';
         if (wipedSeen !== null && Number(cameUnder) > Number(wipedSeen)) heardWiped(cameUnder); else if (Number(cameUnder) < Number(wipedSeen) || (workLeft && withWork)) questionWiped();
         if (ended) return;
         if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
@@ -994,6 +999,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   } catch (e) { problem = Object.assign(e, { asks }); }
   await endLive();                         // the glasses can take a moment here: what is forgotten meanwhile still ends this question
   questionWiped = null;
+  if (problem && cameUnder === null && wipedSince) ended = true;            // the same the other way round: forgotten first, then stopped or broken off, and still nothing said about it
   if (ended) { card = null; lastAsked = { q: '', turn: '' }; return { wiped: true }; }
   const wrote = card !== before && card?.fresh;
   if (problem) {
@@ -1074,6 +1080,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     }
     if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
+    if (noSign && e.message === TOO_SLOW) e.message = CANT_REACH;            // it was not the model that took so long
     if (inApp ? [CANT_REACH, LOST].includes(e.message) : e.message === LOST && !again && !e.shown && !e.asks) e.message = MAY_BE_DONE;   // LOST: it had arrived, and the answer broke off. "Shorter" does nothing twice, and where words had come it was a question
     next = ''; mayBeWrong = Boolean(card || lastAsked.turn);
     const stopped = e.message === STOPPED;
@@ -1132,14 +1139,32 @@ const seconds = () => (busy ? Math.floor((performance.now() - busySince) / 1000)
 // a timer that is up rings only after the answer: until then its name stands there, instead of how long the answer takes
 const UP_WIDTH = 26, upNow = () => (busy && tools.dueNow ? cut(tools.dueNow, UP_WIDTH) : '');
 const stopKey = () => voiceWords(menuLang)[upNow() ? 'stopAnswer' : 'stop'];   // beside "Pasta is up" a bare "Tap: stop" would be about the timer
-const waited = () => upNow() || (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
+// Does the computer answer at all? Asked once a question has waited LONG_S without a word from it, and again while it stays silent, with a
+// request that waits for no AI (the health check does). The question itself is left alone: it may be carried out when the computer wakes.
+const LOOK_MS = 5000;
+function setNoSign(on) {
+  if (noSign === on) return;
+  noSign = on;
+  if (on) { saidBefore = $('st').textContent; st(ASLEEP, 'the computer does not answer'); } else if ($('st').textContent === ASLEEP) st(saidBefore);
+}
+function fromComputer() { heardAt = performance.now(); if (noSign) { setNoSign(false); if (!health) checkHealth(); } }
+async function look() {
+  if (looking || closed || performance.now() - Math.max(heardAt, busySince) < LONG_S * 1000) return;
+  const from = performance.now(), mine = asking; looking = true;
+  await send('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got) }, LOOK_MS, () => null).catch(() => {});
+  looking = false;
+  if (busy && asking === mine && heardAt < from) setNoSign(true);
+}
+setInterval(() => { if (busy) look(); }, 1000);
+const asleep = () => (noSign ? voiceWords(menuLang).asleep[card?.mark ? 1 : 0] : '');        // the short one beside where an answer comes from
+const waited = () => upNow() || asleep() || (seconds() < LONG_S ? '' : health || heardAt > lostAt ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
 let thinkKey = '', thinkNow = null;        // thinkNow: "Thinking" before the computer has said what it heard
 setInterval(() => {
   if (!busy || closed || leaving || tools.open) { thinkKey = ''; return; }
   const early = thinkNow;
   if (!early && !(cardShown && card?.writing)) return;
   // once the words come in, only a timer that is up changes the line below them
-  const key = !early && cardPages(card).length ? `words ${upNow()}` : `${paints() ? beat() : ''} ${waited()}`;
+  const key = !early && cardPages(card).length ? `words ${upNow()} ${asleep()}` : `${paints() ? beat() : ''} ${waited()}`;
   if (key === thinkKey) return;
   const was = thinkKey; thinkKey = key;
   if (was || upNow()) cardChanged(early ?? undefined);
@@ -1214,6 +1239,7 @@ let touched = false;                       // the person has tapped or asked sin
 const askState = () => { $('s').disabled = busy || micWanted(); };
 const working = (on) => {
   begunFor = on ? begunFor || shownAi : '';
+  setNoSign(false);
   busy = on; busySince = performance.now(); thinkNow = null; asking = on ? new AbortController() : null;
   lensBusy(on); askState(); talkButton(listening); answerButtons();
   if (!on && cleared) setTimeout(upToDate, 0);
@@ -1677,7 +1703,7 @@ function leaveWorkIq() {
 async function checkHealth() {
   const mine = ++healthAsked;
   let now = null, failed = null;
-  const asked = Date.now();
+  const asked = Date.now(), from = performance.now();
   try { now = await call('health', {}, 60000); } catch (e) { failed = e; }
   if (mine < healthSeen) return health;
   healthSeen = mine;
@@ -1694,7 +1720,7 @@ async function checkHealth() {
     if (mine > wipedAt) heardWiped(health.wiped);
     if (workIqLeft) leaveWorkIq();
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
-    check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
+    check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.name || health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     const work = Boolean(health.workIq?.on);                               // answers can hold company information
     const goes = !far && work ? ['Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".'] : privacyOnPhone(health);
     if (health.open) goes.push('This connection is not encrypted: others on this Wi-Fi may be able to read along. In CanUEven on the computer, open Home and scan the code again.');      // an old code
@@ -1714,7 +1740,7 @@ async function checkHealth() {
     if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
     else $('c-clock').className = 'ok';       // not shown; "Everything works" asks every line of the list
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
-  } catch (e) { health = null; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : AWAY; check('c-llm', false, e.message); check('c-stt', true, ''); }
+  } catch (e) { health = null; lostAt = from; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : AWAY; check('c-llm', false, e.message); check('c-stt', true, ''); }
   wayOn();
   return health;
 }

@@ -8,7 +8,8 @@ import { PLACES } from '../panel/chat-places.js';
 import { MARKS } from '../panel/chat-page.js';
 
 // controls that need no entry, each with why
-const SKIP = { '#hearing-why': 'only leads down to the reason on the same screen; there is nothing to set or to press for' };
+const SKIP = { '#hearing-why': 'only leads down to the reason on the same screen; there is nothing to set or to press for',
+  '#for-it-copy': 'copies the words that stand above it, and is there only while the network stops the speech model' };
 
 const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
 const attr = (tag, name) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
@@ -28,8 +29,7 @@ function controls() {
       const details = [...html.slice(0, m.index).matchAll(/<details\b[^>]*>/g)].at(-1)[0];
       const words = /^\s*<span>([^<&]*)/.exec(html.slice(m.index + tag.length))?.[1];
       key = attr(details, 'id') ? `summary:#${attr(details, 'id')}` : `summary:${words.trim().replace(/ /g, '-')}`;
-    } else if (!key && /\bshow-code\b/.test(attr(tag, 'class') ?? '')) key = 'text:show-code';
-    else if (!key && html.slice(0, m.index).lastIndexOf('id="own-back"') > html.slice(0, m.index).lastIndexOf('</p>')) key = 'text:own-back';
+    } else if (!key && html.slice(0, m.index).lastIndexOf('id="own-back"') > html.slice(0, m.index).lastIndexOf('</p>')) key = 'text:own-back';
     found.push(key || tag);
   }
   return found;

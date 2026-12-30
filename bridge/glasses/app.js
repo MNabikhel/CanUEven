@@ -125,8 +125,9 @@ export default {
       run.fails++; run.why = why; run.retryAt = now() + RETRY_MS;
       if (it === run && isOpen()) redraw();
     }
-    /** What an answer about an app says of its line on the first screen, and of its reminders. */
-    function homeOf(app, view) { if (view.home !== undefined) { if (view.home) line = view.home; else if (line?.app === app) line = null; } }
+    /** What an answer about an app says of its line on the first screen, and of its reminders. Taken back: the next tick asks the
+     *  computer whether another app's line still holds. */
+    function homeOf(app, view) { if (view.home !== undefined) { if (view.home) line = view.home; else if (line?.app === app) { line = null; homed = false; asked = 0; } } }
     // "in": how long from now, so that a computer with a wrong date does not move a reminder by years
     function remindersOf(view) { for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r, at: Number.isFinite(r.in) ? now() + r.in : r.at }); }
     function arrived(run, view, asked) {
@@ -464,8 +465,8 @@ export default {
       swipes: () => Boolean(lineNow()),
       tick() {
         // what is still to come is asked for when the page is opened, and then once a minute: a reminder may be made
-        // somewhere else meanwhile, and the computer can be asleep just now. Lines for the first screen: once.
-        if (!asked || Math.abs(now() - asked) >= 60000) { asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { remindersOf(r); if (!homed && r.home && !line) line = r.home; homed = true; }).catch(() => {}); }
+        // somewhere else meanwhile, and the computer can be asleep just now. Lines for the first screen: once, and when one was taken back.
+        if (!asked || Math.abs(now() - asked) >= 60000) { const mine = asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { remindersOf(r); if (mine !== asked) return; if (!homed && r.home && !line) line = r.home; homed = true; }).catch(() => {}); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
         // after the wearer's words, the one idea for a moment
         if (it?.said && now() >= it.said.until) { const n = it.said.then; it.said = n ? { text: n.text, hint: n.hint, until: now() + n.ms } : null; if (isOpen()) redraw(); }
@@ -476,7 +477,7 @@ export default {
       },
       // "forget everything" only closes the app: it is still under Apps, so it is not said to be gone
       keeps: (forgetting) => (session() && !forgetting ? name(w().holds, session().app.name) : ''),
-      forget() { since++; passing = false; drop(session()); under = null; aside = null; it = null; reminders = []; line = null; quietly('app-forget', {}); },
+      forget() { since++; passing = false; drop(session()); under = null; aside = null; it = null; reminders = []; line = null; homed = true; quietly('app-forget', {}); },
     };
   },
 };

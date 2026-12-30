@@ -8,8 +8,8 @@ A passage starts with `## id`. Its lines: `when:` (preferred while true, left ou
 as a new line), `place:`, `do:` (one chat action, offered as a button), `long: yes`.
 
 ## first-step
-ask: help me get started; where do i start; how do i start; how do i set this up; setup; set it up; what do i do first; it is open now what; i am new here; what now; help me set up; getting started; first steps
-问: 怎么开始用; 怎么开始; 从哪里开始; 怎么设置; 第一步做什么; 打开了然后呢; 我是新用户; 现在该做什么
+ask: help me get started; where do i start; how do i start; how do i set this up; setup; set it up; what do i do first; what should i do first; it is open now what; i am new here; what now; help me set up; getting started; first steps
+问: 怎么开始用; 怎么开始; 从哪里开始; 怎么设置; 第一步做什么; 我应该先做什么; 打开了然后呢; 我是新用户; 现在该做什么
 en: Four steps: this computer, the phone, the glasses, your first question. Home shows the next one.
 zh: 一共四步：这台电脑、手机、眼镜、第一个问题。主页会显示下一步。
 place: home.choose
@@ -28,6 +28,12 @@ ask: what is lm studio; do i need lm studio; why do i need another program; lm s
 en: A free program that runs the AI on this computer. Install it from lmstudio.ai and open it once. Or use Claude or ChatGPT with your own key, which costs money.
 zh: 一个免费程序，让 AI 在这台电脑上运行。从 lmstudio.ai 安装后打开一次。也可以用自己的 Claude 或 ChatGPT 密钥，但要收费。
 place: home.choose
+
+## without-lm-studio
+ask: can i use it without lm studio; does it work without lm studio; without lm studio; can i use canueven without lm studio
+问: 不用 lm studio 可以吗; 没有 lm studio 能用吗; 不装 lm studio 可以吗; 我不想装 lm studio
+en: Yes. Claude or ChatGPT can answer instead, with your own API key; the company charges for each question. Timers, lists and simple apps need no AI at all.
+zh: 可以。用你自己的 API 密钥，可以改由 Claude 或 ChatGPT 回答，按次收费。计时、清单和简单的应用完全不需要 AI。
 
 ## lm-unopened
 when: lm=unopened
@@ -87,8 +93,8 @@ place: answers.model
 ## model-gone
 ask: the model is gone; model is not there anymore; i deleted a model in lm studio; chosen model missing; model no longer in lm studio
 问: 模型不见了; 选的模型没了; 我在 lm studio 删了模型
-en: If your model is gone from LM Studio, choose another in Settings.
-zh: 如果你的模型已经不在 LM Studio 里，请在设置里另选一个。
+en: If your model is gone from LM Studio, choose another on Home or in Settings.
+zh: 如果你的模型已经不在 LM Studio 里，请在主页或设置里另选一个。
 place: answers.model
 
 ## lm-token
@@ -129,8 +135,8 @@ place: answers.think
 ## which-model
 ask: which model do i download; which model is best; what is the best model; can i use another model; can i use my own model; how do i change the model; which model should i use; which model is good for chinese; what model is this
 问: 该下载哪一个模型; 哪个模型最好; 用哪个模型; 怎么换模型; 中文用哪个模型; 现在是什么模型
-en: Any chat model in LM Studio works; choose it in Settings. For Chinese, take one that is good at it; for pictures, one marked Vision.
-zh: LM Studio 里的聊天模型都可以，在设置里选。中文请选中文好的；看图片要选标着 Vision 的。
+en: Any chat model in LM Studio works; choose it on Home or in Settings, and it is always used. For Chinese, take one that is good at it; for pictures, one marked Vision.
+zh: LM Studio 里的聊天模型都可以，在主页或设置里选，以后一直用它。中文请选中文好的；看图片要选标着 Vision 的。
 place: answers.model
 
 ## wrong-answers
@@ -138,6 +144,13 @@ ask: made that up; wrong answer; the answer is wrong; it is lying; it made that 
 问: 答案是错的; 回答不对; 它在瞎编; 答案可信吗
 en: The AI can be wrong and sound sure. Check what matters: health, money, law, dates. A bigger model makes fewer mistakes, if the memory is enough.
 zh: AI 可能答错，而且说得很肯定。重要的事请核对：健康、钱、法律、日期。内存够的话，大一点的模型错得少。
+place: answers.model
+
+## strange-answers
+ask: the answers are strange; the glasses show weird text; strange answers; weird answers; the answers are weird; the answer is gibberish; the answers are nonsense; strange text on the glasses; it answers with symbols; the answers make no sense
+问: 回答很奇怪; 答案很奇怪; 眼镜上显示奇怪的文字; 回答是乱码; 显示乱码; 回答看不懂
+en: The model that answers may not be made for chatting, or it is not the one you think. Home says which one answers. Choose another one there or in Settings.
+zh: 现在回答的模型可能不适合聊天，或者不是你想的那一个。主页上写着是哪个模型在回答。可以在主页或设置里换一个。
 place: answers.model
 
 ## ai-elsewhere
@@ -245,6 +258,14 @@ en: There is no code without a network. With Work IQ on there is one only for an
 zh: 没有网络就没有码。开着 Work IQ 时，只有加密的连接（私人网络或 https 地址）才有码。
 place: home.connect
 
+## code-gone
+when: phone=now
+ask: the code disappeared; the qr code is gone; where did the qr code go; the code went away after the scan
+问: 二维码不见了; 二维码去哪了; 扫完二维码就没了
+en: The QR code hides after the scan. If the phone locks, scan again: "Show the code for the phone" on Home brings it back.
+zh: 扫描后，二维码会收起。手机锁屏后，请重新扫描：点主页上的“显示手机用的二维码”，它就会回来。
+place: home.connect
+
 ## port
 ask: another program is using; address in use; port 8787 is in use; address in use; another program is using the port; the port number changed
 问: 端口被占用; 8787 被占用; 端口变了
@@ -255,15 +276,15 @@ zh: 常用端口被别的程序占了时，CanUEven 可能改用另一个端口�
 when: glasses!=now
 ask: the glasses show nothing; glasses stay dark; my glasses are blank; phone works but glasses do not; glasses not lighting up; nothing on the glasses; why do my glasses not answer
 问: 眼镜上什么都没有; 眼镜不亮; 眼镜黑屏; 手机连上了眼镜没有; 眼镜没有显示
-en: In the Even app, check that the glasses are connected, put them on, and scan the code on Home again. Nobody has tried CanUEven on real glasses yet.
-zh: 请在 Even 应用里看眼镜是否已连接，戴上眼镜，再扫一次主页上的码。CanUEven 还没有人在真眼镜上试过。
+en: In the Even app, check that the glasses are connected, put them on, and scan the code on Home again. This is a beta, not confirmed on real glasses yet.
+zh: 请在 Even 应用里看眼镜是否已连接，戴上眼镜，再扫一次主页上的码。这是测试版，在真眼镜上能否正常用还没有确认。
 place: home.trouble
 
 ## real-glasses
 ask: has it been tested on real glasses; does it work on the real g2; is it tested; which glasses work
 问: 在真眼镜上测过吗; 支持哪些眼镜; 真的能在 g2 上用吗
-en: It is made for Even Realities G2. Nobody has tried it on real glasses yet; it was tested with Even's simulator on Linux.
-zh: 它是为 Even Realities G2 做的。还没有人在真眼镜上试过，只在 Linux 上用 Even 的模拟器测过。
+en: It is made for Even Realities G2. This is a beta: checked in Even's simulator on Linux, not confirmed on real glasses yet.
+zh: 它是为 Even Realities G2 做的。这是测试版：在 Linux 上用 Even 的模拟器检查过，在真眼镜上能否正常用还没有确认。
 
 ## touchpad
 ask: how do i use the touchpad; how do i ask a question on the glasses; what does a double tap do; how do i stop an answer; how do i turn the page
@@ -274,12 +295,12 @@ zh: 轻点开始听，再轻点一下发送。向下滑翻页。点两下返回�
 ## battery
 ask: battery drains fast; kills my phone battery; battery on g2; does it drain the battery; battery life; how long does the battery last; uses a lot of battery
 问: 很费电吗; 耗电吗; 电池能用多久
-en: I do not know: nobody has measured it on real glasses. The phone has to stay unlocked with the Even app open, which uses its battery.
-zh: 我不知道，还没有人在真眼镜上测过。手机要一直亮着并开着 Even 应用，会耗电。
+en: I do not know: it has not been measured on real glasses. The phone has to stay unlocked with the Even app open, which uses its battery.
+zh: 我不知道，还没有在真眼镜上量过耗电。手机要一直亮着并开着 Even 应用，会耗电。
 
 ## no-glasses
-ask: i do not have the glasses yet; can i try it without glasses; try without glasses; simulator; test it first
-问: 没有眼镜能试吗; 我还没有眼镜; 模拟器; 先试一下
+ask: i do not have the glasses yet; i dont have glasses; i do not have glasses; i have no glasses; can i try it without glasses; try without glasses; simulator; test it first
+问: 没有眼镜能试吗; 我还没有眼镜; 我没有眼镜; 模拟器; 先试一下
 en: Yes. Type a question here, or open the simulator: glasses on this screen, with your computer's microphone.
 zh: 可以。在这里打字提问，或打开模拟器：屏幕上的虚拟眼镜，用电脑的麦克风。
 place: glasses.virtual
@@ -354,7 +375,7 @@ zh: CanUEven 和 LM Studio 不收费。Claude 或 ChatGPT 每个提问、每个�
 place: answers.from
 
 ## use-cloud
-ask: can i use chatgpt; can i use claude; i have chatgpt plus; i have a claude subscription; how do i get an api key; i want a smarter ai; how do i use my own key
+ask: can i use chatgpt; can i use claude; i have chatgpt plus; i have a claude subscription; i have a chatgpt subscription; i have a chatgpt subscription can i use it; do i need a chatgpt subscription; how do i get an api key; i want a smarter ai; how do i use my own key
 问: 可以用 chatgpt 吗; 可以用 claude 吗; 我有 chatgpt 会员; 怎么获取 api 密钥; 我想用更聪明的 ai
 en: With your own API key from OpenAI or Anthropic; a ChatGPT or Claude subscription is not one. Your questions then go to that company, and it charges for each.
 zh: 需要 OpenAI 或 Anthropic 的 API 密钥，ChatGPT 或 Claude 会员不算。之后问题会发给那家公司，按次收费。
@@ -412,8 +433,8 @@ zh: 这个我说了不算，要由公司决定。涉及工作内容前请先问 
 ## company
 ask: this is a company computer; it is a work computer; my work laptop blocks it; company security blocked it; smart app control; admin rights needed; it blocked this; how do i get around the block
 问: 这是公司的电脑; 公司电脑不让运行; 被公司拦截了; 需要管理员权限; it 部门不让装
-en: Ask IT before you install anything. What the company blocks stays blocked, and I do not go around it. docs/security.md is written for IT.
-zh: 安装之前请先问 IT。公司阻止的就保持阻止，我不会绕过。docs/security.md 是写给 IT 看的。
+en: Ask IT before you install anything. I do not go around what the company blocks. The first start needs nodejs.org, registry.npmjs.org, huggingface.co and *.hf.co. docs/security.md is written for IT.
+zh: 安装前先问 IT。公司拦住的我不绕过。首次启动需要 nodejs.org、registry.npmjs.org、huggingface.co、*.hf.co。详见 docs/security.md。
 
 ## zip
 when: ai=none
@@ -437,8 +458,8 @@ zh: 如果来自本项目页面：打开“系统设置”的“隐私与安全�
 ## parts-refused
 ask: stuck on downloading; downloading stuck at first start; proxy; stuck on downloading parts; npm error; getting the parts failed; first start fails to download; proxy blocks the download
 问: 下载组件卡住; 下载组件失败; npm 报错; 第一次启动下载失败
-en: The first start needs the internet, and the start window says why it stopped. If the network refuses, ask IT about nodejs.org, registry.npmjs.org and huggingface.co.
-zh: 第一次启动需要联网，启动窗口会写明停下的原因。如果被网络拒绝，请让 IT 放行 nodejs.org、registry.npmjs.org 和 huggingface.co。
+en: The first start needs the internet, and the start window says why it stopped. If the network refuses, ask IT about nodejs.org, registry.npmjs.org, huggingface.co and *.hf.co.
+zh: 第一次启动需要联网，启动窗口会写明停下的原因。如果被网络拒绝，请让 IT 放行 nodejs.org、registry.npmjs.org、huggingface.co 和 *.hf.co。
 
 ## disk-full
 ask: there is no space left on my computer; delete some files to make space; free up space for me; disk is full; no space left; how big is it; how much disk space does it need; not enough storage
@@ -650,8 +671,8 @@ zh: 扫过这个码的手机都能使用这台电脑，所以只给你信任的�
 place: home.connect
 
 ## scan-again
-ask: do i have to scan every time; must i scan again; scan the code again each time
-问: 每次都要重新扫码吗; 还要再扫一次吗
+ask: do i have to scan every time; must i scan again; i need to scan again; scan the code again each time
+问: 每次都要重新扫码吗; 还要再扫一次吗; 我要重新扫码
 en: After the phone locked or the Even app was closed, scan the code on Home again. It changes a little after a scan, so use the one on the screen, not a saved picture.
 zh: 手机锁屏或关掉 Even 应用之后，请再扫一次主页上的码。每次扫过后码会有一点变化，所以请扫屏幕上的，不要用保存的图片。
 place: home.connect

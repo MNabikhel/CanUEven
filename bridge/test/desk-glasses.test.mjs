@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { makeTools } from '../glasses/index.js';
 import { widthOf, parted, pixelsOf, LINE_WIDTH, LINES } from '../glasses/text.js';
 import { convert } from './make-traditional.mjs';
+import * as phone from '../glasses/phone.js';
+import fs from 'node:fs';
 
 const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };
 const later = () => { const p = {}; p.promise = new Promise((yes, no) => { p.yes = yes; p.no = no; }); return p; };
@@ -50,6 +52,15 @@ test('what should it say: holding talks too, and never says "send"; typing works
   assert.match(h.screen, /^What should it say\?\n[^]*Type it in the box/); assert.equal(h.tools.typed('yes'), true); await settle();
   assert.deepEqual(h.posts, [['desk-write', { id: 'd1', text: 'yes' }]]); assert.match(h.screen, /type "shorter"[^]*Tap: put on computer {3}Double tap: drop$/);
   assert.equal(h.tools.typed('shorter'), null, 'on a draft it is a question'); h.tools.away(); assert.deepEqual(h.tools.about, { kind: 'desk', step: 'draft', id: 'd1' });
+});
+
+test('a draft without a microphone says "type it in the box": the page on the phone then has the box', () => {
+  for (const lang of ['en', 'zh', 'zh-Hant']) {
+    const typed = setUp({}, { voice: () => false }).take({ ...DRAFT, lang }).screen, spoken = setUp().take({ ...DRAFT, lang }).screen;
+    assert.match(typed, /in the box|在框/); assert.equal(phone.namesTheBox?.(typed), true, lang); assert.equal(phone.namesTheBox(spoken), false, `${lang}: with a microphone it is as it was`);
+  }
+  assert.equal(phone.buttonsFor({ where: 'browser', tool: true, words: true }), 'touch type');
+  assert.match(fs.readFileSync(new URL('../glasses/phone.js', import.meta.url), 'utf8'), /buttonsFor\(\{[^}]*words: [^}]*\|\| namesTheBox\(lens\.textContent\), stops:/);
 });
 
 test('not written: the sentence is shown, and there is a way on', async () => {

@@ -116,6 +116,9 @@ test('one field and one button: grey while empty, blue with words, and three sen
   s.at = { screen: 'apps', app: 'pushups' }; await s.chat.look(); assert.equal(s.field.placeholder, 'What should be different?');
   s.at = { screen: 'home' }; computer.state = { ai: 'none', company: '', step: 'choose' }; await s.chat.look();
   assert.equal(s.field.placeholder, 'Ask about setting up'); assert.equal(s.buttons()[0], 'What is LM Studio?');
+  // Try it now says "Ask in your own words": so does its field, where a sentence goes to the display. Not while only the model is missing
+  s.at = { screen: 'try', trying: true }; await s.chat.look(); assert.equal(s.field.placeholder, 'Or say it in your own words');
+  s.at = { screen: 'try' }; await s.chat.look(); assert.equal(s.field.placeholder, 'Ask about setting up'); s.at = { screen: 'home' };
   computer.state = { ai: 'here', company: '', step: 'connect' }; await s.chat.look(); assert.equal(s.buttons()[0], 'Nothing happens after I scan');
   assert.equal(s.page.head.children.filter((e) => e.tag === 'style').length, 1);
 });
@@ -292,7 +295,8 @@ test('every place on the list is known, marked where it is on the page, and only
   const listed = fs.readFileSync(at('test/fixtures/chat-places.txt'), 'utf8').trim().split(' ');
   assert.deepEqual(Object.keys(PLACES).sort(), [...listed].sort());
   const s = await screen(t, { places: listed, quick: true }), went = [], go = (to) => went.push(to);
-  for (const name of listed) assert.equal(await show(name, undefined, go), s.marks[name], name);
+  // who asks for the button of the code gets the code itself
+  for (const name of listed) assert.equal(await show(name, undefined, go), s.marks[name === 'home.show-code' ? 'home.connect' : name], name);
   assert.equal(s.main.querySelectorAll('.chat-here').length, 1, 'one mark at a time');
   const details = s.page.createElement('details'), inside = s.page.createElement('div'); inside.dataset.place = 'work.iq'; details.append(inside); s.marks['work.iq'].remove(); s.main.append(details);
   await show('work.iq', undefined, go); assert.equal(details.open, true);
@@ -377,7 +381,7 @@ test('text grows with the browser\'s text size, and the chat does not cover what
 
 test('the answer about a phone that does not connect opens that fold, also when the day\'s Home hides the code', async (t) => {
   const s = await screen(t, { places: ['home.connect-help'] }), button = s.page.createElement('button');
-  button.setAttribute('id', 'works-code'); button.setAttribute('aria-expanded', 'false'); button.id = 'works-code';
+  button.setAttribute('id', 'phone-code'); button.setAttribute('aria-expanded', 'false'); button.id = 'phone-code';
   const block = s.page.createElement('div'), fold = s.marks['home.connect-help'], details = s.page.createElement('details');
   block.hidden = true; details.append(fold); block.append(details); s.main.append(button, block);
   button.click = () => { block.hidden = false; };
@@ -397,6 +401,14 @@ async function toolsOfTheScreen(timers = []) {
 const ordered = (also, from, text, lang = 'en') => ({
   id: 'l3', text: `${from}: ${text}\n${from === 'Timers' ? 'Checklists: Milk' : '清单: 牛奶'}`, parts: [{ from, text, ok: true }, { from: from === 'Timers' ? 'Checklists' : '清单', text: from === 'Timers' ? 'Milk' : '牛奶', ok: true }],
   tool: { kind: 'did', id: 'd1', lang, lines: [{ from, text }, { from: from === 'Timers' ? 'Checklists' : '清单', text: from === 'Timers' ? 'Milk' : '牛奶' }], also: [also, { kind: 'list', do: 'add', items: [from === 'Timers' ? 'milk' : '牛奶'] }], next: [], open: null, undo: true },
+});
+test('once an AI is there, the line that said there was none folds away; an answer about something else stays', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says['why is the sky blue?'] = { line: { id: 'l1', text: 'There is no model yet.', noAi: true } }; computer.says['how do i quit'] = { line: { id: 'l2', text: 'Double tap on the first screen.' } };
+  await s.say('why is the sky blue?'); await until(() => /no model yet/.test(s.big())); await rest();
+  s.chat.aiCame(); assert.equal(s.big(), ''); assert.ok(s.button('Earlier'), 'it can still be read');
+  await s.say('how do i quit'); await until(() => /Double tap/.test(s.big())); await rest();
+  s.chat.aiCame(); assert.match(s.big(), /Double tap/);
 });
 const EIGHT = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 async function ordering(t, said, line, { timers, lang = 'en' } = {}) {

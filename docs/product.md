@@ -68,10 +68,12 @@ for working on the project are in [CLAUDE.md](../CLAUDE.md).
   without one.
 - **What the exception does not cover:** ending LM Studio, installing or downloading it, and getting around
   a block. LM Studio stays open when CanUEven closes ([lmstudio.mjs](../bridge/lmstudio.mjs)).
+- **Models:** CanUEven uses the model the person chose and has LM Studio load it when it is needed. It takes another
+  model out of the memory only when the person presses the button for it on Home. It never deletes one.
 
 ## Being honest about the product
 
-- **Real glasses have not been tried.** Screens are checked with drawing code and Even's simulator.
+- **It is not confirmed on real glasses.** Screens are checked with drawing code and Even's simulator.
   Say so wherever the product is shown.
 - What was tried, and what only with stand-ins, is written down in [tested.md](tested.md) and the
   [README](../README.md).

@@ -16,6 +16,7 @@ const ORDER = new RegExp(`^(?:${[
   'remind (?:me|us)\\b(?! (?:what|who|how|why|where|which|of|the)\\b)', 'wake me',
 ].join('|')})`, 'i');
 import { lengthOfTime } from '../features/said.mjs';
+import { T, clockOf } from '../features/hours.mjs';
 import { cleaned } from './whole.mjs';
 
 const LATER = /\b(?:tick (?:it|that|them) off|take (?:it|them|that) off|cross (?:it|that|them) off|don't let me forget|make a note of (?:that|this|it)|make (?:that|the (?:words|letters|writing|text)) (?:bigger|big|smaller)|turn yourself off)\b/i;
@@ -36,6 +37,7 @@ const PLAIN = new Set(('set start add put stick throw chuck pop remind wake open
   + 'a an the my our me to for on of in it its them that this please now too well some more one new with at is be timer timers alarm list lists shopping grocery groceries packing check todo to-do do '
   + 'minute minutes min mins hour hours second seconds half quarter two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty sixty ninety').split(' '));
 const ZH_PLAIN = /[设設定加添把提醒计計时時器分钟鐘秒小个個一二两兩三四五六七八九十半零的到清单單里裡上我你请請帮幫给給打开開停止取消放记記下再也和在\d\s]/gu;
+const AT_ONLY = new RegExp(`^(?:remind me|set (?:me )?(?:a |two )?reminders?)(?: for)?(?: (?:today|tonight|this (?:morning|afternoon|evening)))? (?:at |by )?${T}$`, 'i');
 const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30 };
 
 // A clause with no order of its own belongs to the order beside it: the reason, the name, "tell me when it has been
@@ -58,7 +60,7 @@ export function notUsed(text, result) {
   const used = claimed(result, tools);
   // every length of time as one mark, so that "one hour and twenty minutes" is not cut in two
   const lengths = [];
-  let rest = String(text ?? ''), masked = '';
+  let rest = String(text ?? '').replace(/\b([apAP])\.[mM]\b(?:\.(?!\s+\p{Lu}))?/gu, '$1m'), masked = '';      // "at 9 p.m. to call Anna": the hearing writes it so, and no sentence ends there
   for (let t = lengthOfTime(rest); t; t = lengthOfTime(rest)) { masked += `${rest.slice(0, t.from)} ~${lengths.length} `; lengths.push({ seconds: t.seconds, said: rest.slice(t.from, t.to) }); rest = rest.slice(t.to); }
   masked += rest;
   const zh = /\p{Script=Han}/u.test(masked), parts = masked.split(CUT).map((p) => p.trim().replace(SKIP, '')).filter(Boolean);
@@ -77,6 +79,9 @@ export function notUsed(text, result) {
     const found = timed || words.some((w) => used.includes(w)) || (!words.length && (length.length ? length.some((l) => seconds.has(l.seconds)) || !seconds.size : !count || [60, 3600, 1].some((n) => seconds.has(count * n))));
     // "add another task, water the plants": the first part only says what the second one is
     if (/^(?:(?:oh|and|also) )*(?:(?:add|create|make|put in) (?:a|another|one more) (?:new )?|new )(?:task|to-?do)(?: item)?\s*[:,]?$/.test(plain.trim()) && tools.some((t) => t.kind === 'list' && t.name === 'todo')) { done++; continue; }
+    // "remind me at 1 pm and at 9 pm to take my tablets": the reminder for the first time is there, with the words behind the second
+    const at = AT_ONLY.exec(plain.trim()), clock = at && clockOf(at.groups);
+    if (clock && timers.length > 1 && timers.some((t) => Number.isInteger(t.clock) && t.clock % 720 === (clock.h * 60 + clock.m) % 720)) { done++; continue; }
     const order = (zh ? ZH_WISH : WISH).test(plain.trim());
     // not called "not done" unless it has an order of its own, or a length or a count that nothing done has
     const belongs = !order && length.length > 0 && length.every((l) => seconds.has(l.seconds)) && !ASKING.test(plain.trim());

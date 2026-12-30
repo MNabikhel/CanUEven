@@ -12,7 +12,7 @@ import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, sortWays, defaultRouteAddress, lanAddresses, isVpnAddress,
-  phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
+  phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, shortName, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
   speechPartMessage, claudePartMessage, plainSaveError, savedKey, AT_START,
 } from '../lib.mjs';
@@ -113,12 +113,18 @@ test('a model chosen in the settings is used whether or not it is loaded, and th
   assert.deepEqual(pickModel({ native, wanted: 'qwen/qwen3-1.7b' }).loaded, false);
   assert.deepEqual(pickModel({ native, wanted: 'google/gemma-3-1b' }).loaded, true);
   assert.throws(() => pickModel({ native, wanted: 'not-in-the-list' }), (e) => e.code === 'model gone'
-    && e.message === 'LM Studio no longer has the model chosen in Settings (not-in-the-list). Choose another one in Settings.');
+    && e.message === "LM Studio no longer has not-in-the-list. Choose another model on CanUEven's Home screen on the computer." && e.model === 'not-in-the-list');
+  assert.throws(() => pickModel({ native: { models: [native.models[0]] }, wanted: 'google/gemma-3-1b' }), (e) => e.code === 'no model', 'the last one was deleted: there is nothing to choose from');
   assert.deepEqual(pickModel({ native, wanted: 'qwen/qwen3-1.7b@q4_k_m' }).loaded, false, 'one variant of a model LM Studio has');
   assert.equal(pickModel({ native, wanted: 'qwen/qwen3-1.7b@q4_k_m' }).id, 'qwen/qwen3-1.7b@q4_k_m');
   assert.equal(pickModel({ native: { models: [{ type: 'llm', key: 'a/b', variants: ['a/b@q8_0'], loaded_instances: [] }] }, wanted: 'a/b@q8_0' }).id, 'a/b@q8_0');
   assert.deepEqual(chatModels(native), [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'qwen/qwen3-1.7b', loaded: false }]);
   assert.deepEqual(chatModels(null), []);
+  // its size, and whether it fits: said only where the models run on this computer, and never of one that is in memory
+  const sizes = { models: [{ type: 'llm', key: 'a', size_bytes: 6.34e9, loaded_instances: [] }, { type: 'llm', key: 'b', size_bytes: 42e9, loaded_instances: [] }, { type: 'llm', key: 'c', size_bytes: 42e9, loaded_instances: [{}] }] };
+  assert.deepEqual(chatModels(sizes, 16 * 2 ** 30).map((m) => [m.gb, Boolean(m.tooBig)]), [[6.3, false], [42, true], [42, false]]);
+  assert.deepEqual(chatModels(sizes).map((m) => Boolean(m.tooBig)), [false, false, false]);
+  assert.deepEqual(['maker/a-model', 'Gemma 4 E4B', 'x'.repeat(40)].map(shortName), ['a-model', 'Gemma 4 E4B', `${'x'.repeat(31)}…`]);
 });
 
 test('languageNote: only a question in Chinese gets the note, in the chosen characters', () => {
@@ -179,6 +185,9 @@ test('cleanReply: the note in place of an answer says what to do, in the questio
   assert.equal(cleanReply(undefined, { lessHelps: true }), '(The model gave no answer. Ask again.)', 'no thinking: nothing to switch off');
   assert.equal(cleanReply({ content: '' }, { question: '法国的首都是哪里？' }), '（模型没有回答，请再问一次。）');
   assert.equal(cleanReply(undefined, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型沒有回答，請再問一次。）');
+  // a model on this computer is named, and there is another one to choose
+  assert.equal(cleanReply(undefined, { model: 'A OCR' }), "(A OCR gave no answer. Ask again, or choose another model on CanUEven's Home screen on the computer.)");
+  assert.match(cleanReply(undefined, { model: 'A OCR', question: '法国的首都是哪里？' }), /^（A OCR 没有回答。.*“主页”/); assert.match(cleanReply(undefined, { model: 'A OCR', question: '法國的首都是哪裡？', script: 'traditional' }), /^（A OCR 沒有回答。.*「主頁」/);
   // an English question that only names a Chinese word keeps the English note
   assert.equal(cleanReply(undefined, { question: 'What does 你好 mean?' }), '(The model gave no answer. Ask again.)');
   assert.equal(cleanReply({ content: 'Paris.' }, { question: '法国的首都是哪里？' }), 'Paris.');

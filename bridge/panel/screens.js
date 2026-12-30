@@ -7,7 +7,7 @@ import { ZH as SHARED, FORMS as SHARED_FORMS } from './words.js';
 import { ZH as MORE, FORMS as MORE_FORMS } from './settings-words.js';
 import { ZH as PRIVACY } from '../glasses/privacy.js';
 import { wordsIn, inPlace, pageLanguage, keepLanguage } from '../glasses/language.js';
-import { withoutTyped } from './setup.js';
+import { withoutTyped, FOR_IT } from './setup.js';
 
 export const MENU = { Home: '主页', 'Try it': '试一试', Apps: '应用', 'My things': '我的内容', Connectors: '连接', Settings: '设置' };
 export const ZH = {
@@ -43,7 +43,7 @@ export const ZH = {
   'The phone needs an encrypted way in': '手机需要加密连接', 'Work IQ is on, and no encrypted connection is set up.': 'Work IQ 开着，但还没有设置加密连接。', 'Open Settings': '打开“设置”',
   'Add an address under': '请在“设置”里的 ', 'Away from this Wi-Fi': '“不在同一个 Wi-Fi 时”', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
   // Home: something to try while no AI is chosen (panel/try-first.js)
-  'Try it now': '现在就试试', 'This is what the glasses show. No glasses and no AI needed.': '眼镜上显示的就是这样。不需要眼镜，也不需要 AI。',
+  'Try it now': '现在就试试', 'No glasses? Try it here': '没有眼镜？在这里试试', 'This is what the glasses show. No glasses and no AI needed.': '眼镜上显示的就是这样。不需要眼镜，也不需要 AI。',
   'Your glasses are connected': '眼镜已连接', 'Timers and lists work already. For questions, choose an AI.': '计时和清单已经可以用。要提问，请选择一个 AI。', 'For questions, choose an AI.': '要提问，请选择一个 AI。',
   'Choose an AI': '选择 AI', 'Ask it anything: choose an AI': '想问什么都行：选择一个 AI', 'I have the glasses: connect them': '我有眼镜：连接眼镜', 'Hide the choice': '收起选择',
   'That needs an AI, and none is chosen yet. Choose one here. The sentences above work without.': '这需要 AI，但还没有选择。请在这里选一个。上面的几句话不需要 AI。',
@@ -53,6 +53,7 @@ export const ZH = {
   'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
   'Paste your key': '粘贴你的密钥', 'A key is a long password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。', 'Make one:': '在这里创建：',
+  'Copy the text for IT': '复制给 IT 的文字', [FOR_IT]: '给 IT 部门看，第一次启动需要的全部网址，可以一次申请：nodejs.org（仅当电脑上没有 Node.js 时）、registry.npmjs.org（应用组件）、huggingface.co 和 *.hf.co（语音模型；发送文件的服务器会变，目前见过 us.aws.cdn.hf.co 和 us.gcp.cdn.hf.co）。',
   'Copy the answer': '复制回答', 'Copied.': '已复制。', 'Could not copy': '没有复制成功',
   'Use Claude': '使用 Claude', 'Use ChatGPT': '使用 ChatGPT', 'More choices in Settings': '在“设置”里有更多选择', 'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。', 'Opened it already? In LM Studio, go to the Developer tab and switch the server on.': '已经打开过了？请在 LM Studio 的 Developer 页里打开服务器。',
@@ -60,7 +61,7 @@ export const ZH = {
   'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.': 'CanUEven 认不出这个密钥。请检查是否复制完整，或者在“设置”里选择服务。',
   "Start LM Studio's server": '启动 LM Studio 的服务器', 'Or open LM Studio and switch the server on in its Developer tab.': '也可以打开 LM Studio，在 Developer 页里打开服务器。', 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   // Home: all is well
-  'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码',
+  'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码', 'The QR code hides after the scan. If the phone locks, scan again.': '扫描后，二维码会收起。手机锁屏后，请重新扫描。',
   'Everything works': '一切正常', 'Everything else works': '其他一切正常', 'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', Glasses: '眼镜', Connected: '已连接', 'Connected, with an old code': '已连接，用的是旧二维码',
   'CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.': 'CanUEven 启动时无法打开设置文件，可能有别的程序正在使用它。现在先用默认设置，你的文件没有改动。请关闭 CanUEven 再重新启动。',
   'Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.': '请用手机再扫一次二维码。在那之前，同一个 Wi-Fi 上的人能看到你的问题和回答。手机上现有的计时器和清单会在扫码后结束。',
@@ -97,6 +98,7 @@ export const FORMS = {
   '{a} Meanwhile, connect your glasses.': '{a}你可以先连接眼镜。', '{a} Your phone is connected: timers and lists work already.': '{a}手机已连接，计时和清单已经可以用。', '{a} Your phone is connected.': '{a}手机已连接。',
   // first: a form further down ("..., on {y}-{m}-{d}") takes "Ready, on ... speech-to-text ..." for a date
   'Ready, {w}. The last recording was not turned into text. {r}': '就绪，{w}。上一段录音没有转成文字。{r}', 'The last recording was not turned into text. {r}': '上一段录音没有转成文字。{r}',
+  'Where it stopped: server {s}, code {c}, Node.js {v}.': '停在这里：服务器 {s}，代码 {c}，Node.js {v}。',
   ...MORE_FORMS, ...SHARED_FORMS,
   // Home: a model that works. 'Download anyway' stands before 'Download {m}', which would take it for a model's name
   'Download anyway ({n} GB)': '仍然下载（{n} GB）', 'Quicker, but makes more mistakes: {m} ({n} GB)': '更快，但错误更多：{m}（{n} GB）',
@@ -143,6 +145,28 @@ Object.assign(FORMS, {
   "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}. When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. If you pressed Cancel when Windows asked, it does not ask again: open Windows Security, Firewall & network protection, Allow an app through firewall, and tick Private for Node.js or Electron. On a company computer, IT may need to allow it.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。Windows 询问 Node.js 或 Electron（CanUEven 用它们运行）时，请允许用于专用网络，并把 Wi-Fi 设为专用。如果当时按了“取消”，Windows 不会再问：请打开“Windows 安全中心”“防火墙和网络保护”“允许应用通过防火墙”，在 Node.js 或 Electron 那一行勾选“专用”。公司电脑可能需要 IT 来允许。',
   // after the longer ones, which begin with the same words
   "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。',
+});
+
+// Home: which model in LM Studio answers (panel/model.js), and what the list says about each, also in Settings
+Object.assign(ZH, {
+  'Always use one model': '固定用一个模型', 'Choose another model': '换一个模型', 'Use this model': '使用这个模型', 'Choose a model': '选一个模型', 'Choose a model in the list first.': '请先在列表里选一个模型。',
+  'CanUEven then always uses this one, whatever is loaded in LM Studio.': '以后 CanUEven 一直用这个模型，不管 LM Studio 里加载了哪个。',
+  'CanUEven then uses the model that is loaded in LM Studio at that moment.': '以后 CanUEven 用 LM Studio 里当时加载的模型。',
+  "This is the only chat model in LM Studio. You can get another in LM Studio's Discover tab. It then appears here.": 'LM Studio 里只有这一个聊天模型。可以在 LM Studio 的 Discover 页面再下载一个，下载后会出现在这里。',
+  'There may be too little memory. Close some programs and try again, or choose a smaller model.': '内存可能不够。请关掉一些程序再试，或者换一个小一点的模型。',
+  'Unload the other model': '卸下另一个模型', 'Unload the other models': '卸下其他模型',
+  "Still not? Load it in LM Studio's own window. CanUEven then uses it.": '还是不行？请在 LM Studio 的窗口里加载它，CanUEven 会直接使用。',
+  'LM Studio no longer has the chosen model. Choose another one in the list, then save.': 'LM Studio 里已经没有选好的模型。请在列表里另选一个，然后保存。',
+});
+Object.assign(FORMS, {
+  'Your model: {m}': '你的模型：{m}', 'Answers come from {m}.': '现在由 {m} 回答。', '{m} answers, because it is loaded in LM Studio.': '现在由 {m} 回答，因为 LM Studio 加载了它。', 'No model is loaded. {m} would answer.': '还没有加载模型。下次会由 {m} 回答。',
+  '{m} is loading.': '正在加载 {m}。', 'LM Studio no longer has {m}.': 'LM Studio 里已经没有 {m}。', '{m} did not load': '没能加载 {m}',
+  '{o} is loaded too and may be taking the memory. Unloading it deletes nothing.': 'LM Studio 里还加载着 {o}，可能占着内存。卸下它不会删除任何东西。',
+  '{o} are loaded too and may be taking the memory. Unloading them deletes nothing.': 'LM Studio 里还加载着 {o}，可能占着内存。卸下它们不会删除任何东西。',
+  "This is the only chat model in LM Studio. To get another, search for “{g}” in LM Studio's Discover tab. It then appears here.": 'LM Studio 里只有这一个聊天模型。想换一个，请在 LM Studio 的 Discover 页面搜索“{g}”，下载后会出现在这里。',
+  // the longer ones first
+  '{m}, {n} GB, loaded now, suggested': '{m}，{n} GB，已加载，推荐', '{m}, {n} GB, suggested': '{m}，{n} GB，推荐', '{m}, {n} GB, loaded now': '{m}，{n} GB，已加载',
+  '{m}, {n} GB, may be too large for this computer': '{m}，{n} GB，对这台电脑可能太大', '{m}, loaded now': '{m}，已加载', '{m}, {n} GB': '{m}，{n} GB',
 });
 
 // Home: a shortcut to CanUEven (panel/shortcut.js)

@@ -11,6 +11,7 @@ import { makePhrases, BYTES_A_SECOND, PAUSE } from './phrases.js';
 import { canPaint } from './pick.js';
 import { askedScene } from './scenes.js';
 import { failure } from './phone.js';
+import { touchWords } from './menu.js';
 
 const MINUTE = 60000;
 export const LONGEST_ON = 30 * MINUTE;     // the microphone goes off after this, whatever happens
@@ -47,7 +48,7 @@ const TEXT_LINES = LINES - 2;              // between the top line and the one t
 //   CAPTIONS                    tap                     swipe up                        swipe down
 //   what was missed             back (the captions)     -                               -
 //
-// A double tap ends it everywhere. With the microphone off none of these are there any more: the end screen is.
+// A double tap ends it everywhere, and every one of these lines says so (ending). With the microphone off none of these are there any more: the end screen is.
 
 const WORDS = {
   en: {
@@ -234,26 +235,28 @@ export default {
       const more = s.tries ? t.reaching : due || (now() - s.left < 10000 ? t.behind : left <= MINUTE ? t.ends.replace('{t}', clock(Math.ceil(left / 10000) * 10)) : heldNow(LINE_WIDTH - widthOf(t.on) - 3) || (s.listen ? t.along : t.captions));
       return cut(`${t.on}   ${more}`);
     }
+    /** The lowest line while the microphone is on. A double tap ends it on each of these screens, and what was said is gone then. */
+    const ending = (line) => `${line}   ${touchWords(s.lang).end}`;
     const titled = (what) => cut(`${w().on}   ${what}`);
     function panelScreen() {
       const t = w(), p = s.panel;
-      if (p.busy) return [titled(t.missed), ...filled(['', t.thinking]), t.back];
-      return [titled(t.missed), ...filled(p.lines.slice(0, TEXT_LINES)), t.back];
+      if (p.busy) return [titled(t.missed), ...filled(['', t.thinking]), ending(t.back)];
+      return [titled(t.missed), ...filled(p.lines.slice(0, TEXT_LINES)), ending(t.back)];
     }
     /** All that was written out, the newest at the bottom, where it stays; and what the touches do there. */
     function heardScreen() {
       const t = w(), p = s.panel, all = heardLines(), room = heardRoom();
-      if (!all.length) return [top(), ...filled(['', t.nothing]), t.back];
+      if (!all.length) return [top(), ...filled(['', t.nothing]), ending(t.back)];
       const now = part(all, s.up, room), more = all.length > room;
       const keys = p.unasked ? (s.up ? t.moveRetry : t.retry) : p.q && !s.up ? [t.back, ...(more ? [t.upMore] : []), t.downAsked].join('   ') : more ? t.move : t.back;
-      return [top(), ...(p.unasked ? [t.noAnswer] : []), ...Array(room - now.length).fill(''), ...now, keys];
+      return [top(), ...(p.unasked ? [t.noAnswer] : []), ...Array(room - now.length).fill(''), ...now, ending(keys)];
     }
 
     // ---- the question
     function askedScreen() {
       const t = w(), q = s.panel.q;
       if (q.screen) return q.screen;                                       // the lines are broken once, not every second
-      const title = titled(t.asked), keys = `${t.back}   ${t.upWords}`, all = wrap(q.words, LINE_WIDTH, Infinity), most = q.after ? 5 : TEXT_LINES;
+      const title = titled(t.asked), keys = ending(`${t.back}   ${t.upWords}`), all = wrap(q.words, LINE_WIDTH, Infinity), most = q.after ? 5 : TEXT_LINES;
       const over = all.length > most ? ['...', ...all.slice(1 - most)] : all, under = wrap(q.after, LINE_WIDTH, 2);
       const body = [...over, ...(under.length && over.length + under.length < TEXT_LINES ? [''] : []), ...under];
       const words = [title, ...filled(body), keys];
@@ -396,14 +399,14 @@ export default {
         }
         if (s.panel?.stop >= 0) return askedScreen();
         if (s.view === 'heard') {
-          if (s.panel.busy) return [top(), ...filled(['', t.writing]), t.back];
-          if (s.panel.failed) return [top(), ...filled(['', t.noAnswer]), t.retry];
+          if (s.panel.busy) return [top(), ...filled(['', t.writing]), ending(t.back)];
+          if (s.panel.failed) return [top(), ...filled(['', t.noAnswer]), ending(t.retry)];
           return heardScreen();
         }
         if (s.view) return panelScreen();
         if (s.listen) return [top(), ...filled([]), t.alongKeys];
         const all = lines();
-        return [top(), ...filled(all.length ? part(all, s.up) : ['', ...wrap(t.waiting, LINE_WIDTH, 2)]), s.up ? t.older : t.keys];
+        return [top(), ...filled(all.length ? part(all, s.up) : ['', ...wrap(t.waiting, LINE_WIDTH, 2)]), s.up ? ending(t.older) : t.keys];
       },
       tap() {
         if (s.stage === 'off' && now() - s.offAt > ASK_AGAIN) { s = { lang: s.lang, listen: s.listen, stage: 'ask' }; return; }

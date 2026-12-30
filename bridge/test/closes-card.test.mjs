@@ -149,6 +149,15 @@ test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and 
   }
   assert.match((await g.say('what are my reminders')).reply, /no reminders/i);
 });
+test('"thanks, that\'s all" over "Set this reminder?" says that it is not set, and goes to no AI', async () => {
+  const g = await inDecember(), ask = 'remind me on December 24 at nine to call the dentist';
+  for (const [text, says] of [["thanks, that's all", /^Not done yet: only a tap/], ["okay that's all", /^Not done yet/], ["yes please, that's all", /^Not done yet/], ["that's all for now", /^Not done yet/], ['thank you', /^Not done yet/], ['great', /^Not done yet/], ['好的，就这样', /只有轻触|Not done yet/], ['never mind', /^Not set/], ['no thanks', /^Not set/]]) {
+    await g.say(ask); assert.equal(g.tools.open, 'reminders', text);
+    const n = g.sent.length, got = await g.say(text); assert.match(got.reply, says, `${text}: ${got.reply}`); assert.equal(g.sent.length, n, text);
+  }
+  assert.match((await g.say('what are my reminders')).reply, /no reminders/i);
+  await g.say(ask); assert.match((await g.say('thanks, what is the capital of France')).reply, /An ordinary answer/);
+});
 test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
   const g = await inDecember();
   await g.say('remind me in two hours to take my pills');

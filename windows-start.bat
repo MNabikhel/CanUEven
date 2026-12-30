@@ -122,12 +122,18 @@ if "%CODE%"=="22" set "TEXT=The download was refused. On a company computer, ask
 if "%CODE%"=="23" set "TEXT=The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your own user folder, then start it there."
 for %%c in (35 60 77) do if "%CODE%"=="%%c" set "TEXT=A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed."
 echo %TEXT%
+for %%c in (5 6 7 18 22 28 35 56 60 77) do if "%CODE%"=="%%c" goto for_it
 goto stop
 
 :not_official
 if not defined STUCK if exist ".local\node\npm.cmd" goto there
 echo The download does not match Node.js's official checksum, so it was not used.
 echo Try again. On a company computer, ask IT whether nodejs.org is allowed.
+rem Under each reason that can be the network's: IT is asked once. The same line stands in
+rem app\fetch-parts.mjs. It is not inside a block, because it has brackets in it.
+:for_it
+echo.
+echo For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and *.hf.co (the speech model; the servers its files come from change, so far us.aws.cdn.hf.co and us.gcp.cdn.hf.co).
 goto stop
 
 :not_unpacked

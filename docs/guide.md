@@ -92,7 +92,7 @@ fetches what is still missing, and nothing half-done is used.
 | The app's parts | Looks for them in `bridge/node_modules` | Downloads them once |
 | The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
 | LM Studio's server | Asks it | Opens LM Studio, with its window, and starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
-| A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
+| A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. **Always use one model** on Home, or **Settings**, chooses one: then that one always answers and is loaded when it is needed, whatever else is loaded in LM Studio. It builds apps too, where that is done on this computer. |
 
 ![Home on the computer, headed Try it now: the glasses' display shows a push-up counter at 12, with buttons for the touches and three sentences to press](readme/front-home.png)
 
@@ -190,7 +190,8 @@ In LM Studio's server settings, leave **Serve on Local Network** switched **off*
 CanUEven talks to LM Studio on the same computer, so nothing else needs to reach it.
 
 To send the glasses pictures and ask about them, pick a model that can see (marked Vision in
-LM Studio). The Gemma 4 models CanUEven offers can.
+LM Studio). The Gemma 4 models CanUEven offers can. The model you choose answers all your other
+questions too, so do not take one that is made only for reading text in pictures.
 
 Using an OpenAI or Anthropic key instead of a local model? Skip this step: open
 **Settings**, choose the service and paste the key. See
@@ -346,8 +347,8 @@ Then ask the glasses **"What can you do?"**, or go on with [everything the glass
 
 Open the start file again as in [Step 2](#step-2-start-canueven), wait for CanUEven's page, and scan the code with the Even app. If you started the
 first time with the one line from the [front page](../README.md#start), the start file is in the folder
-`CanUEven-main` in your own user folder; do not paste the line every day, because it downloads everything again. If you see no
-code, press **Show the code for the phone**. LM Studio does not have to be opened
+`CanUEven-main` in your own user folder; do not paste the line every day, because it downloads everything again. The QR code
+hides after the scan. If you see none, press **Show the code for the phone** on Home, under the title. LM Studio does not have to be opened
 first: CanUEven opens it, starts its server and loads the model. Leave the start window open
 while the glasses are in use; closing it stops the answers.
 
@@ -437,7 +438,7 @@ question is in. The answer comes back in the language of the question.
   permitted". Read it before you use it for work.
 - Add names that are misheard under **Names** on the screen **My things**.
 - The glasses answer Mandarin in Chinese. Every screen on the computer and
-  the page on the phone can be read in Chinese too. No native speaker has read the Chinese texts yet.
+  the page on the phone can be read in Chinese too. The Chinese texts are not checked by a native speaker yet.
 - The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
   Chinese well.
 - Speech is turned into text on the computer, also when a cloud model is in use. Only a speech
@@ -493,7 +494,7 @@ question to the AI [does go](security.md#what-travels-where), switch or not.
 ## Use GitHub Copilot instead (cloud)
 
 If you have a paid GitHub Copilot plan, or your company gives you one, CanUEven can ask Copilot. It is off until
-you choose it. **Nobody has tried this with a real key yet.**
+you choose it. **It is not tested with a real key yet.**
 
 > **This is a cloud option.** Every question, and every answer, goes to GitHub and from there to the company that
 > made the model: OpenAI, Anthropic, Google or xAI. It uses your Copilot allowance, or your company's, and beyond
@@ -911,10 +912,13 @@ Outside the folder, and not under CanUEven's control:
 | Home: the model is not ready | Open LM Studio, or press **Start LM Studio's server** on Home. Home notices by itself when it is back. |
 | LM Studio does not open: it is in the Task Manager, but no window comes | It may be running hidden, as CanUEven up to 0.7.0 started it. On Windows press **Ctrl+Shift+Esc**, choose LM Studio, press **End task**, then press **Start LM Studio's server** on CanUEven's Home screen: LM Studio opens with its window, and the answers come back. If it comes back hidden after every restart, switch off its start at login in LM Studio's own settings. If it has a button in the task bar and still shows nothing, its window can lie outside the screen: click that button, then press **Windows key + Up**. In CanUEven's **Settings**, leave **Open LM Studio's window** ticked. If LM Studio is installed in a place of your own choice, CanUEven does not find its program and still starts it hidden: write that place into the file `bridge/.env`, as `bridge/.env.example` shows at `LM_STUDIO_PROGRAM`, and start CanUEven again. |
 | Home: `Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.` | Your phone still uses a code from before an update. Press **Show the code for the phone** under that line and scan it. The line goes by itself. |
+| Answers are empty, strange or only marks | The model that is loaded in LM Studio may be made for something else, reading text in pictures for example. On Home, press **Always use one model** (or **Change**) and choose another one. A chat model that can also see pictures is fine. |
+| Home: `... did not load` | Most likely there was not enough memory. If another model is loaded in LM Studio, Home names it, and **Unload the other model** (or **models**) makes room: nothing is deleted. CanUEven never unloads a model for this by itself. Otherwise close some programs and press **Try again**, or choose a smaller model there. |
+| Home: `LM Studio no longer has ...` | The chosen model was deleted in LM Studio. Choose another one in the list under it and press **Use this model**. |
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
-| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home and the start window say why it could not be fetched and what to do. The start window has one more line, `For IT or a helper:`, with the name of the server and a code: copy that line when you ask somebody, and only that one: an address further up in the window holds the key to CanUEven. `ENOTFOUND` means the name of the server was not found, `ECONNRESET` or `ETIMEDOUT` that something on the way ended the connection or let it wait, a code with `CERT` in it that the certificate was not accepted, `HTTP 403` that it was refused, `NOTHING_YET` that nothing arrived for a minute and CanUEven still waits. If it names `us.aws.cdn.hf.co`, the network lets huggingface.co through but not the server that sends the file: IT has to allow that one too. Two names, such as `huggingface.co > another name`, mean that the download was sent on to a server CanUEven does not know, most likely a sign-in page or block page of your network (its name can be your company's): the first name is the one to allow. A code that begins with `PROXY` is about the proxy of the network: `PROXY_REFUSED, HTTP 403` it said no, `HTTP 407` it wants a sign-in, `HTTP 502`, `503` or `504` it could not get there; `PROXY_NO_ANSWER` it took the request and gave no answer, `PROXY_CONNECTED` it said yes and the connection broke all the same, `PROXY_UNREACHABLE` it could not be reached itself. CanUEven tries again in a few minutes (later less often, once an hour at the least) or when you ask a spoken question. If the network refused the download, CanUEven does not ask again by itself: once IT has allowed it, start CanUEven again. Typed questions work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home and the start window say why it could not be fetched and what to do. Where the network stopped it, Home also has **Copy the text for IT**: every name a first start needs, in one request. The start window has one more line, `For IT or a helper:`, with the name of the server and a code: copy that line when you ask somebody, and only that one: an address further up in the window holds the key to CanUEven. `ENOTFOUND` means the name of the server was not found, `ECONNRESET` or `ETIMEDOUT` that something on the way ended the connection or let it wait, a code with `CERT` in it that the certificate was not accepted, `HTTP 403` that it was refused, `NOTHING_YET` that nothing arrived for a minute and CanUEven still waits. If it names `us.aws.cdn.hf.co`, the network lets huggingface.co through but not the server that sends the file: IT has to allow that one too. Two names, such as `huggingface.co > another name`, mean that the download was sent on to a server CanUEven does not know, most likely a sign-in page or block page of your network (its name can be your company's): the first name is the one to allow. A code that begins with `PROXY` is about the proxy of the network: `PROXY_REFUSED, HTTP 403` it said no, `HTTP 407` it wants a sign-in, `HTTP 502`, `503` or `504` it could not get there; `PROXY_NO_ANSWER` it took the request and gave no answer, `PROXY_CONNECTED` it said yes and the connection broke all the same, `PROXY_UNREACHABLE` it could not be reached itself. CanUEven tries again in a few minutes (later less often, once an hour at the least) or when you ask a spoken question. If the network refused the download, CanUEven does not ask again by itself: once IT has allowed it, start CanUEven again. Typed questions work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
 | The start window says files `are damaged or gone` | Nothing to do: CanUEven fetches its parts again, once, and then opens. It needs the internet and about 1 GB of free room for that. If it did not work, connect to the internet and start CanUEven again. |
 | The start window says files `that were just repaired are damaged or gone again` | A security tool, or a program that synchronises the folder, may be changing them, so CanUEven does not fetch them at every start. On a company computer, ask IT. On your own computer, keep the folder out of the synchronised ones; then close CanUEven, delete the folder `bridge/node_modules` and start again. |
 | The start window says `A program file of CanUEven is gone` | A security tool may have removed it, so CanUEven does not fetch it again by itself. On a company computer, ask IT. On your own computer, once you know why it went: close CanUEven, delete the folder `bridge/node_modules` and start again. |
@@ -945,6 +949,7 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |
 | Glasses: `I heard nothing` | Speak after `Listening` appears, then tap. The microphone stops by itself after 30 seconds. |
 | Names or Mandarin are misheard | In Settings, under **Hears better**, press **Set it up for me**, and add names under **Names** on My things. |
+| Glasses: `No answer. Is the computer asleep?` Phone: `The computer does not answer. It may be asleep: wake it up.` | Wake the computer up. An answer that still comes is shown. If the computer is awake, look whether CanUEven is still running there and whether the phone is on the same Wi-Fi. [Every day after that](#every-day-after-that) says how to keep the computer awake. |
 | Glasses: `The computer took too long to answer` | It may still be loading the model, or the model is slow on this computer. Ask again in a moment. If it keeps happening, see **Answers are slow** below. |
 | Glasses: an answer ends with `...` | It was longer than the model may write. Swipe down on the last page for more, or ask for a shorter answer. |
 | The answer says the model used all its room for thinking | Do what it says: it names **Thinking** in Settings only when switching it off would help. Otherwise choose a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
@@ -964,12 +969,13 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `Work IQ is on, so this computer only answers over an encrypted connection` | Set up [From anywhere](#from-anywhere), then scan the code on Home again. |
 | A work question ends with `(not from Work IQ)` | The model did not look it up, so the answer is a guess. Ask again in other words, or choose a model that handles tools well (Qwen3 did in testing). |
 | Glasses: `The model tried to use Work IQ but wrote the request out as text` | Through LM Studio, that model does not handle tools well: choose another one in Settings, or use Microsoft's Work IQ program, where CanUEven reads such a request back. |
-| Answers are slow | In Settings, leave **Thinking** off. Use a smaller model. The first question after a model loads is the slowest. |
+| Answers are slow | In Settings, leave **Thinking** off. Use a smaller model. If more than one model is loaded in LM Studio, unload there the one you do not need. The first question after a model loads is the slowest. |
 | Mandarin is heard as English, or the other way round | Choose a single language in Settings. |
 
 ## What comes next
 
-1. **Try it on real glasses.** This is the main untested step.
+1. **Try it on real glasses, and write down what works.** Whether the display, the taps, the microphone
+   and the answers work there is not confirmed. This is still the main open step.
 2. **Everyday use.** Loading by code stops when the phone locks. The lasting route is to
    package the app and install it on the owner's phone as a beta tester (`evenhub pack`,
    then invite their email). That needs the bridge on a stable `https://` address: see
@@ -1033,8 +1039,8 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on each of them: for every pull request, a draft one too, and for every push to the default branch. Two or three machines share the check files out between them, so that it is quicker. The two Macs do so with a different Node.js each: a fault that needs a Mac and the other version is not seen. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
-`bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
-branch. Copies with a lower number are offered it when their owner presses **Look for
+`bridge/package-lock.json`, add an entry to `CHANGELOG.md`, bring the first lines of `docs/known-faults.md` and
+`docs/tested.md` up to that version, and push to the default branch. Copies with a lower number are offered it when their owner presses **Look for
 an update**; GitHub takes about five minutes after a push before the check sees
 it. `npm test` checks that the version in `package.json`, both places in
 `package-lock.json` and the first heading of `CHANGELOG.md` (`## <version>`) agree. If
@@ -1054,7 +1060,7 @@ takes the new value, the others are removed).
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `PROVIDER` | `lmstudio` | `lmstudio`, `openai`, `anthropic` or `copilot` |
-| `LLM_MODEL` | the model loaded in LM Studio | Which model to ask |
+| `LLM_MODEL` | the model loaded in LM Studio | Which model to ask. Home and Settings write it. `LMSTUDIO_LAST_MODEL` keeps the one chosen in LM Studio while a cloud service is in use |
 | `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows. Settings shows and keeps a value its list does not offer. |
 | `BETTER_HEARING` | `0` | `1` is **Hears better** in Settings |
 | `SEND_AFTER_PAUSE` | `0` | `1` sends the question when you stop speaking; only with `BETTER_HEARING=1` |

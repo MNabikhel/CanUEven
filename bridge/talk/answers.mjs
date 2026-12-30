@@ -84,7 +84,10 @@ export function again(said, now) {
 }
 
 /** A remark that wants nothing: after an answer it is about the answer, and not about what runs on behind it. */
-export const REMARK = /^(?:(?:oh|ok|okay|no|nah|yeah)[,\s]+)*(?:never ?mind|forget (?:it|that)|cancel that|scratch that|no thanks?(?: you)?|i'?m good|(?:that'?s )?enough|that'?s all|算了|不用了|不要了|没事了|够了)[吧啦了]?[.!。！\s]*$/iu;
+const THANKS = '(?:(?:many )?thanks(?: a lot| so much)?|thank you(?: (?:so|very) much)?|cheers)';
+export const REMARK = new RegExp(`^(?:(?:oh|ok|okay|no|nah|yeah|${THANKS})[,.!\\s]+)*(?:never ?mind|forget (?:it|that)|cancel that|scratch that|no thanks?(?: you)?|i['’]?m good|(?:that['’]?s )?enough|that['’]?s (?:all|it)|算了|不用了|不要了|没事了|够了)(?:[,.!\\s]+${THANKS})?[吧啦了]?[.!。！\\s]*$`, 'iu');
+/** The same, but only what somebody says who has got what was asked for: right after a timer was set it runs on. */
+export const ALL_SAID = new RegExp(`^(?:(?:oh|ok|okay|no|nah|yeah|great|perfect|${THANKS})[,.!\\s]+)*(?:never ?mind|that(?:'?s| is) (?:all|it))(?:[,.!\\s]+(?:for now|${THANKS}))*[.!\\s]*$`, 'i');
 // ---- nothing is wanted ---------------------------------------------------------------------------
 const THING = `(?:${IT}|(?:(?:the|this|my|that) )?(?:display|screen|lens|lenses|view|window|glasses|glass))`;
 const PRESS = '(?:tap|touch|press|hit|push|click|bump|brush|activate|trigger|open|start|knock|pressing|touching|tapping)(?:ed|d|ped)?';
@@ -120,9 +123,23 @@ function away(said, now) {
   const list = /^(?:list|清单|列表)$/.test(what ?? '') || (!what && kind === 'list');
   return { sure: true, leave: true, reply: said.zh ? (list ? '好的，清单还在。' : '好的。') : list ? 'OK. The list is still there.' : 'OK.' };
 }
+/** "Forget what I asked", also "no, sorry, forget what I said" and "算了，忘掉刚才的问题", is an order to forget and no "never mind": the
+ *  conversation goes (features/touch.mjs). "What I just said" is not here: right after a note was kept, that note is meant (features/kept.mjs). */
+const FORGETS = en("(?:forget(?: about)?|delete|erase|clear|wipe) (?:what i(?: have|'ve)?(?: said|(?: just)? (?:asked|told you))(?: earlier| before)?|(?:that|the|this) question|(?:that )?i(?: just)? (?:said|asked) (?:that|it)|(?:all )?(?:of )?my (?:last )?questions?|the last question)");
+const FORGETS_ZH = /^(?:(?:忘掉|[删刪]掉|[删刪]除|清除)(?:我)?(?:的)?(?:[刚剛]才|[刚剛]{2})?(?:的)?(?:所有|全部)?(?:的)?(?:[那这這][个個])?[问問][题題]|(?:忘掉|忘[记記]|忘了)(?:我)?(?:[刚剛]才|[刚剛]{2})(?:[问問]的(?:[问問][题題]|[话話])?|的[问問][题題])|(?:忘掉|忘[记記]|忘了)我[说說](?:[过過])?的(?:[话話])?|把(?:我(?:[刚剛]才|[刚剛]{2})?[说說问問](?:[过過])?的(?:[话話]|[问問][题題])?|(?:[刚剛]才|[刚剛]{2})的[问問][题題]|我的[问問][题題])(?:都|全)?(?:忘掉|忘了|忘[记記]|[删刪]掉|[删刪]除|[删刪]了))$/u;
+export function forgetsAsked(text) {
+  let found = false;
+  for (const p of parts(loosen(text).text)) {                             // without "actually," and the like in front
+    if (HAN.test(p.s) ? FORGETS_ZH.test(p.s) : FORGETS.test(p.s) || FORGETS.test(p.whole)) found = true;
+    else if (!small(p) && !sortOf(p, LEAVE_EN, LEAVE_ZH)) return false;      // "forget what I said, I meant Paris"
+  }
+  return found;
+}
 export function means(said, now) {
   const shut = away(said, now);
   if (shut) return shut;
+  // "forget what I said" is done by features/touch.mjs: "OK." alone would leave it with the model
+  if (forgetsAsked(said.raw)) return null;
   // "remove it from my computer" is not about the display
   if (/\bfrom (?:my|the|this) (?:computer|pc|mac|laptop|phone)\b/i.test(said.raw)) return null;
   // with nothing there "I changed my mind" is told to the model

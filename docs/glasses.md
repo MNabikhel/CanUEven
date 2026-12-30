@@ -60,7 +60,7 @@ with 12 or 24 hours.
 
 Every drawn screen is made of the same few parts: one large thing, a line or two in a quiet green, and the
 touches in the lowest line. A ring or a bar is how much is left or done, never decoration. Bright is what
-counts now. There are only three steps of light, and nobody has tried them on real glasses yet: in Even's
+counts now. There are only three steps of light, and how they look on real glasses is not known: in Even's
 simulator the quiet words were easy to read, and the empty part of a ring could just be seen, as it should.
 
 The microphone stops by itself after 30 seconds. A talk, captions and listening along
@@ -239,7 +239,7 @@ first. **Captions** show what is said two to four seconds later. A tap asks "wha
 question somebody asked you follows by itself, in their words. It is picked by simple rules, not by a
 model, so read it: it can be the wrong one. Without a clear question you see the words themselves.
 The bottom line says what a touch does: swipe up for all the words, down at their end for the question
-again, tap to go back. After two minutes it goes away by itself. The top line says "MIC ON" while the
+again, tap to go back, double tap to end (what was said is gone then). After two minutes it goes away by itself. The top line says "MIC ON" while the
 microphone is on, for 30 minutes at most. It does not know who is speaking, and several voices at once
 come out badly. What others say is never sent to a cloud service.
 
@@ -276,6 +276,9 @@ you answer, and no longer when you close it. With a cloud service they come all 
 
 **Sums.** Answers end with "(worked out)". Cups and gallons are American ones unless it says
 otherwise. It knows no exchange rates.
+
+**Forget only the questions.** Say "forget what I said", "delete my questions" or "new conversation" (忘掉刚才的问题, 新对话). The AI then
+no longer gets the earlier questions with your next one. Timers and lists stay.
 
 **Forget everything.** The conversation, timers, lists and steps are gone at once, and cannot be
 brought back. An app for the

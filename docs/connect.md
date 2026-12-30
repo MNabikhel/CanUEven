@@ -5,7 +5,7 @@ time.
 
 ![The screen Connectors: choose your calendar and paste its address](app-connectors.png)
 
-> **Nobody has tried this with a real account yet.** The steps come from each company's public help
+> **This is not tested with a real account yet.** The steps come from each company's public help
 > pages, read on December 22, 2026, and can differ from what you see. It was tried with stand-ins.
 
 **An account from work is your company's to allow.** Ask before you connect one. For Microsoft 365 at

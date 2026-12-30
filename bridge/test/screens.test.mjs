@@ -14,6 +14,7 @@ import { ZH as privacy, privacyOf } from '../glasses/privacy.js';
 import * as phone from '../glasses/phone.js';
 import { wordsIn, inPlace } from '../glasses/language.js';
 import * as setup from '../panel/setup.js';
+import { modelLabel } from '../panel/model.js';
 import { FIRST, SAYINGS } from '../glasses/sayings.js';
 import { paint, WIDTH, HEIGHT } from '../glasses/paint.js';
 import { traditional } from '../glasses/traditional.js';
@@ -99,7 +100,10 @@ test('everything on Settings has its Chinese words, also what the computer answe
   const answers = refusedIn('settings.mjs', 'update.mjs').filter((x) => !/^(?:UPDATE_TEST_SOURCE|7 has characters|TimeoutError$|The (?:API key|model name|API token|server name|language|address)$)/.test(x)); assert.ok(answers.length > 40, String(answers.length));
   assert.deepEqual(stillEnglish(answers), []);
   assert.equal(wordsIn('zh', screens.ZH, screens.FORMS)('A sentence nobody knows.'), 'A sentence nobody knows.', 'in English rather than not at all');
-  assert.equal(wordsIn('zh', screens.ZH, screens.FORMS)('qwen3-8b (loaded now)'), 'qwen3-8b（已载入）');   // the list of models in Settings
+  // the list of models, in Settings and on Home, and the line there (panel/model.js)
+  const said_ = wordsIn('zh', screens.ZH, screens.FORMS), list = [{}, { loaded: true }, { tooBig: true }].flatMap((m) => ['', 'a'].flatMap((mark) => [modelLabel({ id: 'a', name: 'qwen3-8b', gb: 5.2, ...m }, mark), modelLabel({ id: 'b', name: 'qwen3-8b', gb: 5.2, ...m }, mark)]));
+  assert.deepEqual(list.filter((x) => /, (?:loaded|suggested|may be)/.test(said_(x)) && !/large.*suggested/.test(x)), []); assert.equal(said_('qwen3-8b, 5.2 GB, loaded now'), 'qwen3-8b，5.2 GB，已加载'); assert.equal(said_('qwen3-8b, loaded now'), 'qwen3-8b，已加载');
+  assert.deepEqual(sentencesIn(read('panel/model.js').replace(/^\/\/.*$|\/\*\*[\s\S]*?\*\/|\/\/ .*$/gm, '')).filter((x) => x !== 'Escape' && !chinese(said_(x))), []);
 });
 
 /** What each of these files answers when something cannot be done, as sentences with a made-up value in them. */
@@ -202,7 +206,7 @@ test('everything the phone page says itself has its Chinese words', () => {
 test('what the computer answers when an app cannot be built or changed has its Chinese words too, and nothing in braces is lost', () => {
   const t = inWords('zh'), from = (file) => [...read(file).matchAll(/(?:new Error|\bfail)\((?:local\s*\? )?(?:'([^'\n]+)'|"([^"\n]+)")/g)].map((m) => m[1] ?? m[2]);
   const said = [NO_LOCAL, ...from('builder/maker.mjs'), ...from('apps.mjs'), 'The model stopped before the app was finished. Ask for something simpler.', "Can't reach Anthropic. Check this PC's internet connection.", 'OpenAI took too long to answer.', 'Anthropic is busy right now. Try again in a minute.',
-    'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.', 'LM Studio no longer has the model chosen in Settings (small-model). Choose another one in Settings.'];
+    'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.', 'LM Studio no longer has small-model. Choose another model on CanUEven\'s Home screen on the computer.', 'Good did not load. A OCR may be taking the memory. See CanUEven\'s Home screen on the computer.', 'Good did not load. Close some programs, or choose a smaller model on CanUEven\'s Home screen on the computer.', 'Good could not answer this. Ask again. If it happens again, choose another model on CanUEven\'s Home screen on the computer.', 'Good stopped working. Try again. If it happens again, choose another model on CanUEven\'s Home screen on the computer.'];
   assert.ok(said.length > 18, String(said.length));
   assert.deepEqual(said.filter((x) => !chinese(t(x))), []);
   // it names what really stands on the screen
@@ -381,6 +385,14 @@ function homeChoice({ post = async () => ({}), lm = {}, health = {}, askToLeave 
   return { page, els, events, row, run: (code) => vm.runInContext(code, page), type(text) { page.$('home-key').value = text; page.$('home-key').oninput(); } };
 }
 
+test('what is wrong with a pasted key is brought into sight, once and not at every letter', () => {
+  const h = homeChoice(), note = h.page.$('home-key-note'), seen = []; note.hidden = true; note.scrollIntoView = (how) => seen.push([note.textContent.slice(0, 32), how.block]);
+  h.type('sk-made-up'); assert.deepEqual(seen, []);
+  h.type('AIzaMadeUp'); h.type('AIzaMadeUp1'); assert.deepEqual(seen, [['CanUEven does not recognise this', 'nearest']]);
+  h.type(''); h.type('github_pat_madeup'); assert.equal(seen.length, 2);
+  assert.match(read('panel.html'), /#home-key-note \{ scroll-margin-bottom: 220px; \}/, 'above the line at the foot, not behind it');
+});
+
 test('a key on Home: whose it is, the screen before the company, one request, and nothing left behind', async () => {
   const sent = [], asked = []; let answer = async () => ({ provider: 'openai' }), leave = false;
   const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); }, askToLeave: async (to) => { asked.push(to); return leave; } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
@@ -502,8 +514,8 @@ async function ownScreen(run) {
   try {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
     const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView(pc.env ?? {}, makeBuilder(pc.env ?? {}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
-    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {}, show: (id) => own.show(id),
-      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage: async (text) => { (pc.pages ??= []).push(text); return true; }, tryIt() {}, typedEnter: () => false, go: () => {}, play: (app, lang, left) => { pc.left = left; }, stop: () => {}, back: () => { pc.backs = (pc.backs ?? 0) + 1; }, show: (id) => own.show(id),
+      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (pc.asks && /-(?:build|change)$/.test(name)) throw new Error('Nothing was sent.'); if (name === 'own-apps-change') pc.atOnce?.(); if (name === 'own-apps-undo') pc.undone?.(); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build' && pc.big && !body.where) return { computer: true }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
   } finally { globalThis.document = was; globalThis.Option = option; }
 }
@@ -609,6 +621,63 @@ test('a change that took a while is called Changed on the app\'s screen, with Un
   assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
 }));
 
+for (const [how, atOnce] of [['the AI', false], ['no AI, at once', true]]) {
+  test(`a change made by ${how} closes the open app before its news comes: its screen stays, with Changed and Undo`, () => ownScreen(async ({ own, pc, $, words, act }) => {
+    const app = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], updated: 1 }, settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); };
+    pc.apps = [app]; await own.refresh(); own.show('push'); act('app-end', 'change').onclick();
+    const box = act('app-part', 'change-text'), done = () => { pc.jobs = []; pc.apps = [{ ...app, updated: 2 }]; pc.left(true); }; box.value = 'bigger'; box.oninput();      // the display says of every closing that it was one by hand
+    if (atOnce) pc.atOnce = done; else pc.jobs = [{ id: 'push', name: app.name, request: 'bigger', state: 'building', change: true, began: Date.now() }];
+    act('app-part', 'change-go').onclick(); await settle();
+    if (!atOnce) { await own.refresh(); done(); }
+    await own.refresh(); await settle();
+    assert.equal(pc.backs ?? 0, 0, 'nobody left the app'); assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/); assert.doesNotMatch(words($('app-one-note')), /stopped/);
+    pc.undone = () => pc.left(true); act('app-part', 'undo').onclick(); await settle(); assert.equal(pc.sent.at(-1), 'own-apps-undo'); assert.equal(pc.backs ?? 0, 0, 'Undo closes it too');
+    pc.left(true); assert.equal(pc.backs, 1, 'a double tap afterwards leaves it');
+  }));
+}
+
+test('a change that hides what an app had saved says so beside Undo, and under Details, as the glasses do', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const app = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], kept: 40, updated: 1 }, settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); }, said = /What it had saved is not shown\. Undo brings it back\./;
+  pc.apps = [app]; await own.refresh(); own.show('push');
+  for (const forgets of [false, true]) {
+    act('app-end', 'change').onclick(); const box = act('app-part', 'change-text'); box.value = 'prettier'; box.oninput();
+    pc.atOnce = () => { pc.apps = [{ ...app, updated: pc.apps[0].updated + 1, canUndo: true, ...(forgets ? { forgets } : {}) }]; }; act('app-part', 'change-go').onclick(); await settle();
+    assert.match(words($('app-part')), /Changed: prettier/); assert.equal(said.test(words($('app-part'))), forgets);
+    act('app-end', 'details').onclick(); assert.equal(said.test(words($('app-end'))), forgets); act('app-end', 'details').onclick();
+  }
+  act('app-part', 'undo').onclick(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push', all: true }, 'back past every change that hides it');
+  // deleted for good: the line goes in both places, and Undo is one step
+  pc.apps = [{ ...app, updated: 9, canUndo: true, forgets: true }]; await own.refresh(); act('app-end', 'details').onclick(); assert.match(words($('app-end')), said);
+  act('app-end', 'forget').onclick(); pc.apps = [{ ...app, updated: 9, canUndo: true, kept: 0 }]; act('app-end', 'forget').onclick(); await settle(); assert.equal(pc.sent.at(-1), 'glassapp-forget');
+  assert.doesNotMatch(`${words($('app-part'))} ${words($('app-end'))}`, said); act('app-end', 'undo-last').onclick(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push' });
+}));
+
+test('a wish that may need a bigger screen: the person says where it goes, and nothing is built before', async () => {
+  for (const where of ['computer', 'glasses']) await ownScreen(async ({ own, pc, $, words, act }) => {
+    const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); };
+    pc.big = true; await own.refresh(); $('app-want').value = 'a map of my garden'; $('app-build-glasses').onclick(); await settle();
+    assert.match(words($('app-note')), /may need a bigger screen than the glasses\. Where do you want to use it\?[\s\S]*On this computer[\s\S]*On my glasses/); assert.equal($('app-note').hidden, false);
+    assert.deepEqual([pc.pages ?? [], pc.jobs], [[], []], 'nothing is built yet'); assert.equal($('app-want').value, 'a map of my garden', 'the words are still there');
+    act('app-note', where).onclick(); await settle();
+    assert.deepEqual([pc.pages ?? [], pc.jobs.map((j) => j.request)], where === 'computer' ? [['a map of my garden'], []] : [[], ['a map of my garden']]);
+    if (where === 'glasses') { pc.jobs = [{ ...pc.jobs[0], state: 'failed', kind: 'noModel', why: 'No answer.' }]; await own.refresh(); act('app-now', 'again').onclick(); await settle(); assert.equal(pc.bodies.at(-1).where, 'glasses', '"Try again" does not ask it once more'); }
+  });
+});
+
+test('the day after Work IQ, a wish that was not sent has a button to look at the words and send them', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); }, why = 'Work IQ was on today, so nothing was sent. You can send it on the computer, on the screen Apps, or wait a day.';
+  const failed = { id: 'x', name: 'x', request: 'draw my levels', state: 'failed', kind: 'today', why, to: 'Anthropic', stays: false };
+  pc.jobs = [failed]; await own.refresh(); assert.match(words($('app-now')), /Work IQ was on today, so nothing was sent\./); assert.doesNotMatch(words($('app-now')), /on the screen Apps/, 'this is that screen');
+  const press = act('app-now', 'look'); assert.equal(press.textContent, 'Look at the words and send them'); assert.match(press.className, /next/);
+  // it goes the way of the field: there the computer shows the words and asks. "Keep here" sends nothing, and the words stay
+  pc.jobs = []; pc.asks = true; press.onclick(); await settle();
+  assert.deepEqual([pc.sent, pc.bodies.at(-1)], [['own-apps-drop', 'own-apps-build'], { request: 'draw my levels', where: 'glasses', stays: false }]);
+  assert.equal($('app-want').value, 'draw my levels'); assert.match(words($('app-note')), /Nothing was sent\./);
+  // a change to an app: the same, for that app
+  pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [] }]; pc.jobs = [{ ...failed, id: 'push', name: 'Laps', request: 'bigger', change: true }]; await own.refresh(); own.show('push');
+  const again = act('app-part', 'look').onclick; pc.jobs = []; again(); await settle(); assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger', stays: false }); assert.equal(act('app-part', 'change-text').value, 'bigger');
+}));
+
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
   pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];
   await own.refresh(); own.show('push'); act('app-end', 'delete').onclick();
@@ -652,6 +721,11 @@ const table = [
   ['it could not be started', { health: down('unreachable'), pc: here, lm: { inUse: true, startWhy: 'LM Studio did not start.' } }, 'fault', /^LM Studio did not start\.$/],
   ['LM Studio on another computer', { health: down('unreachable', { at: 'network' }), pc: here, lm: { inUse: true } }, 'fault', /^Why it does not answer/],
   ['it is starting', { health: down('unreachable'), pc: pc(), lm: { inUse: true, starting: true } }, 'loading', /^LM Studio is starting\. Meanwhile, connect your glasses\.$/],
+  ['the chosen model is gone', { health: down('model gone', { name: 'Good' }), pc: pc(), lm: { inUse: true } }, 'model gone', /^LM Studio no longer has Good\.$/],
+  ['it did not load, another one is there', { health: down('not loaded', { name: 'Good' }), pc: pc(), lm: { inUse: true, model: { inWay: [{ name: 'A OCR' }] } } }, 'not loaded', /^A OCR is loaded too and may be taking the memory\. Unloading it deletes nothing\.$/],
+  ['... or two', { health: down('not loaded', { name: 'Good' }), pc: pc(), lm: { inUse: true, model: { inWay: [{ name: 'A OCR' }, { name: 'B' }] } } }, 'not loaded', /^A OCR, B are loaded too/],
+  ['... or none', { health: down('not loaded', { name: 'Good' }), pc: pc(), lm: { inUse: true, model: {} } }, 'not loaded', /^There may be too little memory\./],
+  ['the model that loads has a name', { health: { ...good, llm: { ok: true, at: 'here', loading: true, name: 'Good' } }, pc: pc() }, 'loading', /^Good is loading\. Meanwhile, connect your glasses\.$/],
   ['a token is asked for', { health: down('token'), pc: pc(), lm: { inUse: true } }, 'fault', /^Why/],
   ['the key is refused', { health: down('key', { cloud: true, provider: 'OpenAI' }), pc: pc() }, 'fault', /^Why/],
   ['no model', { health: down('no model'), pc: pc(), lm: { inUse: true, suggestion: E2B } }, 'no model', /^Download one here\. Meanwhile, connect your glasses\.$/],
@@ -671,7 +745,8 @@ const table = [
   ['no network', { health: good, pc: pc({ targets: [] }) }, 'no network', /Connect this computer to Wi-Fi/],
   ['Work IQ without an encrypted way', { health: good, pc: pc({ targets: [], encryptedOnly: true }) }, 'no safe way', /no encrypted connection is set up/],
   ['the phone is there', { health: good, pc: here }, 'glasses', /glasses light up/],
-  ['the glasses did not take it', { health: good, pc: here, setup: { glasses: 'refused' } }, 'glasses', /did not take it/, true],
+  ['the glasses did not take it', { health: good, pc: here, setup: { glasses: 'refused' } }, 'first', /did not take it/, true],
+  ['... with a code from before', { health: good, pc: { ...here, phoneWay: 'open' }, setup: { glasses: 'refused' } }, 'glasses', /did not take it/, true],
   ['an ordinary browser', { health: good, pc: here, setup: { glasses: 'browser' } }, 'first', /tap Scan QR there/, true],
   ['no question yet', { health: good, pc: here, setup: { glasses: 'glasses' } }, 'question', /Why is the sky blue/],
   ['... but on an earlier day', { health: good, pc: here, setup: { glasses: 'glasses' }, before: true }, 'daily', /Tap the touchpad/],
@@ -688,6 +763,7 @@ test('Home is in one state at a time, and each says what is so or what to do, in
     if (!/^(?:Why|On its way|It is missing|The disk is full\.|LM Studio did not start\.)/.test(is.lead)) assert.ok(chinese(inZh(is.lead)), is.lead);
   }
   assert.deepEqual([...met].sort(), Object.keys(setup.HOME_PARTS).sort(), 'every state is tried');
+  assert.equal(setup.homeState({ now, health: down('not loaded', { name: 'Good' }), pc: pc() }).state, 'starting', 'what else is in memory is not known yet: no reason is given that may change at once');
   for (const platform of ['win32', 'darwin', 'linux']) for (const shortcut of [true, false]) assert.ok(chinese(inZh(`CanUEven has stopped. ${setup.startAgain(platform, shortcut)}`)));
 });
 
@@ -707,7 +783,10 @@ test('each part of Home belongs to a state, stays hidden until then, and every p
   for (const id of new Set(Object.values(setup.HOME_PARTS).flat())) assert.match(home, new RegExp(`id="${id}"[^>]* hidden>`), id);
   // the code stands in the states that need it scanned, and is a press away in the others
   for (const [state, parts] of Object.entries(setup.HOME_PARTS)) assert.equal(parts.includes('connect'), ['first', 'away'].includes(state), state);
-  assert.equal((home.match(/class="text show-code"/g) ?? []).length, 2);
+  assert.equal((home.match(/class="text show-code"/g) ?? []).length, 1, 'one, always at the same place');
+  // it says why the code went, in every language, right under the title
+  const hides = home.match(/id="phone-hides">([^<]+)</)?.[1] ?? ''; assert.ok(chinese(inZh(hides)), hides);
+  assert.ok(home.indexOf('id="scan-again"') < home.indexOf('id="phone-line"') && home.indexOf('id="phone-line"') < home.indexOf('id="home-wait"'));
   // blue means "do this next": none where all is well
   for (const part of ['home-build', 'works', 'home-glass', 'connect']) { const from = home.indexOf(`id="${part}"`), end = home.indexOf('class="gap', from); assert.doesNotMatch(home.slice(from, end < 0 ? undefined : end), /class="btn next"/, part); }
   assert.deepEqual([...panel.matchAll(/<button class="go" data-go="([a-z]+)"/g)].map((m) => m[1]), ['home', 'try', 'apps', 'things', 'connectors', 'settings']);
@@ -903,7 +982,7 @@ test('the speech model did not arrive: Home says so in every state, once, and ta
     for (const stt of [good.stt, busy, { ok: false, checking: true }]) assert.equal(at(input, stt).hearing, '', `${name}: here, on its way, or not known yet`);
     assert.deepEqual(rest(is), rest(at(input, busy)), name);
   }
-  assert.deepEqual([...before].sort(), ['fault', 'loading', 'no model', 'try first']);
+  assert.deepEqual([...before].sort(), ['fault', 'loading', 'model gone', 'no model', 'not loaded', 'try first']);
   // it is what Home is about: the title and its sentence say it, and not a second time
   const last = at({ health: good, pc: pc() }, bad); assert.deepEqual([last.title, last.lead, last.hearing], ['The hearing is not ready', error, '']);
   assert.equal(at({ health: null, pc: pc() }).hearing, ''); assert.equal(at({ health: down('no model'), lm: null, pc: pc() }, bad).hearing, '', 'this very second it says that it is looking');
@@ -913,6 +992,12 @@ test('the speech model did not arrive: Home says so in every state, once, and ta
   const home = screen('home'), line = home.match(/id="home-hearing"[^>]* hidden><h3 tabindex="-1">([^<]+)<\/h3><p class="soft"><\/p>/)?.[1] ?? '';
   assert.ok(chinese(inZh(line)), 'its words, in both languages'); assert.ok(chinese(inZh('The hearing is not ready. Why?')));
   for (const id of ['home-try', 'where-from', 'fix', 'connect']) assert.ok(home.indexOf(`id="${id}"`) < home.indexOf('id="home-hearing"'), `below ${id}`);
+});
+
+test('a downloaded update says that the start window has to be closed too: with only the page closed, the old version comes back', () => {
+  const said = read('panel.js').match(/`(Version \$\{upd\.ready\} is downloaded and checked\.[^`]*)`/)?.[1].replace('${upd.ready}', '9.9.9') ?? '';
+  assert.match(said, /start window too, not only this page/);
+  for (const [lang, words] of [['zh', /不只是这个页面[^]*启动窗口/], ['zh-Hant', /不只是這個頁面[^]*啟動視窗/]]) assert.match(wordsIn(lang, screens.ZH, screens.FORMS)(said), words);
 });
 
 test('no AI answers yet: the reason under the step does not say that typed questions work, in English and in Chinese', () => {
@@ -933,7 +1018,10 @@ test('while no AI is chosen Home notices the glasses, and says what they can do 
   for (const asked of ['', 'answered', 'failed']) assert.deepEqual(at({ setup: { ...on, asked } }), ['Your glasses are connected', 'Timers and lists work already. For questions, choose an AI.', false]);
   assert.deepEqual(at({ health: { ...down('unreachable'), stt: { ok: false, loading: true, error: 'On its way.' } } }), ['Your glasses are connected', 'For questions, choose an AI.', false], 'nothing is heard yet');
   // nobody there, gone again, not known yet, or a phone whose glasses are not known yet: as without glasses
-  for (const more of [{ pc: null }, { pc: pc() }, { pc: pc({ phoneSeenAt: now - 80000 }) }, { setup: null }, { setup: { glasses: '' } }]) assert.deepEqual(at(more), today);
+  for (const more of [{ pc: null }, { pc: pc() }, { pc: pc({ phoneSeenAt: now - 80000, targets: [] }) }, { setup: null }, { setup: { glasses: '' } }]) assert.deepEqual(at(more), today);
+  // it was here and has gone: it has to scan again, and why, as with an AI
+  const gone = { phoneSeenAt: now - 80000 }; assert.deepEqual(at({ pc: pc(gone) }), ['Ready for the glasses', 'The page stops when the phone locks. Scan the code again.', false]);
+  for (const [more, says] of [[{ addressChanged: true }, /address has changed/], [{ phoneOldCodeAt: now - 1000 }, /old code/]]) { const is = at({ pc: pc({ ...gone, ...more }) }); assert.equal(is[0], 'Ready for the glasses'); assert.match(is[1], says); assert.equal(is[2], true); }
   // the page is open on the phone, and not on the glasses: what to do about it
   for (const [glasses, title, says] of [['browser', 'Connect your glasses', /tap Scan QR there/], ['refused', 'Put your glasses on', /did not take it/], ['lost', 'Put your glasses on', /lost the glasses/]]) {
     const is = at({ setup: { glasses } }); assert.equal(is[0], title); assert.match(is[1], says); assert.equal(is[2], true); assert.deepEqual(at({ setup: { glasses }, pc: pc() }), today);

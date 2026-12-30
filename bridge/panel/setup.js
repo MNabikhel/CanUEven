@@ -47,6 +47,9 @@ export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, no
   return steps.map((s, i) => (stuck >= 0 && i > stuck ? { title: s.title, state: '', detail: '' } : s));
 }
 
+/** Is a phone connected now? */
+export const phoneHere = (pc, now = Date.now()) => Boolean(pc?.phoneSeenAt) && now - pc.phoneSeenAt < HERE_MS;
+
 /** Does a phone that is here have the glasses? */
 export const glassesHere = (pc, setup, now = Date.now()) => setupSteps({ health: { ok: true }, pc, setup, now })[2].state === 'ok';
 
@@ -62,10 +65,15 @@ export const noWayIn = (pc) => (!pc || pc.targets?.length ? null : pc.localOnly 
   : pc.encryptedOnly ? ['no safe way', 'The phone needs an encrypted way in', 'Work IQ is on, and no encrypted connection is set up.']
     : ['no network', 'No network connection', 'Connect this computer to Wi-Fi. The code appears by itself.']);
 
+/** All that IT has to allow for a first start: the same words as in the start window (app/fetch-parts.mjs, the start files). */
+export const FOR_IT = 'For IT, everything the first start needs, in one request: nodejs.org (only if the computer has no Node.js), registry.npmjs.org (the app parts), huggingface.co and *.hf.co (the speech model; the servers its files come from change, so far us.aws.cdn.hf.co and us.gcp.cdn.hf.co).';
+/** What Home gives a person to send to IT where the network stopped the speech model: two sentences, or null. No address of this copy, no key. */
+export const textForIt = (h) => (h?.stt.forIt && !h.stt.ok && !h.stt.loading ? [FOR_IT, `Where it stopped: server ${h.stt.forIt.server}, code ${h.stt.forIt.code}, Node.js ${h.stt.forIt.node}.`] : null);
+
 /** Which parts of Home (panel.html) each state shows under its title. */
 export const HOME_PARTS = {
   starting: [], 'try first': ['home-try'], loading: ['home-wait'], first: ['connect'], away: ['connect'], glasses: ['home-glass'], question: ['home-glass'], daily: ['home-build', 'works'],
-  blocked: ['cannot'], 'no network': ['cannot'], 'no safe way': ['cannot'], fault: ['fix', 'works'], 'no model': ['fix', 'works'], stopped: ['home-wait'],
+  blocked: ['cannot'], 'no network': ['cannot'], 'no safe way': ['cannot'], fault: ['fix', 'works'], 'no model': ['fix', 'works'], 'model gone': ['works'], 'not loaded': ['works'], stopped: ['home-wait'],
 };
 /** Why nothing can be heard ends with "Typed questions on Try it still work.": not true while no AI answers. zh: the same in its Chinese words (screens.js). */
 export const withoutTyped = (why, zh = false) => (zh ? why.replace('在“试一试”里仍然可以打字提问。', '') : why.replace(/ ?Typed questions on Try it still work\./, ''));
@@ -90,21 +98,30 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
     if (!['glasses', 'question', 'daily'].includes(next.state)) return what;                                   // no way in, or not asked yet
     return { ...what, lead: stt.ok ? `${what.lead} Your phone is connected: timers and lists work already.` : `${what.lead} Your phone is connected.` };
   };
-  if (!llm.ok && own && llm.code === 'no model' && !lm) return is('starting', 'Looking for LM Studio...', 'Checking the model and the hearing.');      // whether one is on its way is known only from it
+  const locked = (step) => (step.state === 'bad' && pc.phoneSeenAt ? step.detail : 'The page stops when the phone locks. Scan the code again.');      // a phone was here, or on an earlier day
+  if (!llm.ok && own && ['no model', 'not loaded'].includes(llm.code) && !lm) return is('starting', 'Looking for LM Studio...', 'Checking the model and the hearing.');      // whether one is on its way, or what else is in memory, is known only from it
   if (getting) return meanwhile(is('loading', 'Getting a model', 'It is used as soon as it is here.'));
   if (!llm.ok && own && (llm.none || lm?.missing || lm?.unopened)) {
     const [, phone, glasses] = setupSteps({ health: { ok: true }, pc, setup, now });
     if (glasses.state === 'ok') return is('try first', 'Your glasses are connected', `${stt.ok ? 'Timers and lists work already. ' : ''}For questions, choose an AI.`);
     if (phone.state === 'ok' && glasses.state === 'bad') return is('try first', setup.glasses === 'browser' ? 'Connect your glasses' : 'Put your glasses on', glasses.detail, true);
+    if (pc?.phoneSeenAt && phone.state !== 'ok' && !noWayIn(pc)) return is('try first', 'Ready for the glasses', locked(phone), phone.state === 'bad');
     return is('try first', 'Try it now', 'This is what the glasses show. No glasses and no AI needed.');
   }
   if ((none || tooBig) && lm.download?.error) return meanwhile(is('no model', 'The download did not work', lm.download.error, true), true);
   if (tooBig) return meanwhile(is('no model', 'This model is too large', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`), true);
-  if (llm.loading || (none && lm.model)) return meanwhile(is('loading', 'Almost ready', 'The model is loading.'));      // just downloaded: the health answer does not know it yet
+  if (llm.loading || (none && lm.model)) return meanwhile(is('loading', 'Almost ready', llm.loading && llm.name ? `${llm.name} is loading.` : 'The model is loading.'));      // just downloaded: the health answer does not know it yet
   if (none && !lm.suggestion) return is('fault', 'A model is missing', llm.error);      // none that fits can be offered: the reason, and the settings
   if (none) return meanwhile(is('no model', 'One thing is missing: a model', 'Download one here.'));
   if (!llm.ok && own && (lm?.starting || llm.starting)) return meanwhile(is('loading', 'Almost ready', 'LM Studio is starting.'));
   if (!llm.ok && own && llm.code === 'unreachable') return meanwhile(is('fault', 'LM Studio is not answering', lm?.startWhy || (llm.at && llm.at !== 'here' ? llm.error : 'Its server is off. The glasses wait until it is back.')), true);
+  // what puts these two right stands under the title: the list of models, or the button that makes room (panel/model.js)
+  if (llm.code === 'model gone' && llm.name) return is('model gone', 'Choose another model', `LM Studio no longer has ${llm.name}.`);
+  if (llm.code === 'not loaded' && llm.name) {
+    const others = (lm?.model?.inWay ?? []).map((m) => m.name);
+    return is('not loaded', `${llm.name} did not load`, others.length > 1 ? `${others.join(', ')} are loaded too and may be taking the memory. Unloading them deletes nothing.`
+      : others.length ? `${others[0]} is loaded too and may be taking the memory. Unloading it deletes nothing.` : 'There may be too little memory. Close some programs and try again, or choose a smaller model.');
+  }
   if (!llm.ok) return is('fault', llm.code === 'token' && own ? 'LM Studio asks for a token' : 'The AI is not answering', llm.error);
   if (!stt.ok) return stt.loading ? meanwhile(is('loading', 'Almost ready', stt.error))
     : { ...is('fault', 'The hearing is not ready', stt.error), hearing: '', code: Boolean(pc?.targets?.length && !pc.phoneSeenAt && !before) };   // typed questions work: the phone can still come
@@ -113,11 +130,12 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   const [, phone, glasses, asked] = setupSteps({ health: { ok: true }, pc, setup, openFor, now });
   if (phone.state !== 'ok') {
     if (noWayIn(pc)) return is(...noWayIn(pc));
-    if (pc.phoneSeenAt || before) return is('away', 'Ready for the glasses', phone.state === 'bad' && pc.phoneSeenAt ? phone.detail : 'The page stops when the phone locks. Scan the code again.', phone.state === 'bad' && Boolean(pc.phoneSeenAt));
+    if (pc.phoneSeenAt || before) return is('away', 'Ready for the glasses', locked(phone), phone.state === 'bad' && Boolean(pc.phoneSeenAt));
     return is('first', 'Connect your glasses', phone.state === 'bad' ? phone.detail : 'This computer is ready.', phone.state === 'bad');
   }
   if (glasses.state !== 'ok') {
     if (setup?.glasses === 'browser') return is('first', 'Connect your glasses', glasses.detail, true);       // the code has to be scanned again, in the Even app
+    if (setup?.glasses === 'refused' && pc.phoneWay !== 'open') return is('first', 'Put your glasses on', glasses.detail, true);      // the same. An old code has its own button (scan)
     return is('glasses', 'Put your glasses on', glasses.state === 'bad' ? glasses.detail : 'The phone is connected. Your glasses light up when CanUEven is open on it.', glasses.state === 'bad');
   }
   if (asked.state === 'bad') return is('question', 'The last question did not work', asked.detail, true);

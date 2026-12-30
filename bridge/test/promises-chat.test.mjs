@@ -189,3 +189,17 @@ test('"create a ping pong game" builds it, as it does from the phone', { skip },
   const line = await screen(w).say('create a ping pong game');
   assert.ok(line.work || line.press || line.choose, line.text);
 });
+
+test('"forget everything" on the glasses: the conversation goes from the open page of the computer as well', { skip }, async (t) => {
+  const w = await watched(t, { answer: (q, a) => (sorting(a) ? '{"none":true}' : 'Four.') }), s = screen(w), looked = [];
+  const code = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), from = code.indexOf('async function refreshHealth('), part = code.slice(from, code.indexOf('/** CanUEven was away and is back', from));
+  // the page as it runs, with this bridge behind it; only what it draws is left out
+  const refresh = new Function('call', 'chat', 'drawStatus', 'refreshLm', 'showSayings', '$', `let health = null, lm = {}, pc = null, away = false, silent = false, askedHealth = false, cleanSince = 0; ${part}; return refreshHealth;`)(
+    async (route) => (await w.get(route, { from: 'computer' })).json, { look: async () => { looked.push(await s.lines()); } }, () => {}, async () => {}, () => {}, () => ({ hidden: true }));
+  await s.say('tell me about Pflaumenkern'); await refresh(); await refresh();
+  assert.equal(looked.length, 0, 'nothing was forgotten');
+  assert.match((await w.post('ask-text', { text: 'forget everything' }, { from: 'phone', headers: { 'Content-Type': 'application/json' } })).text, /forgotten|cleared|gone/i);
+  await refresh(); await until(() => looked.length, 'the page did not look again'); assert.doesNotMatch(looked[0], /Pflaumenkern/);
+  await refresh(); assert.equal(looked.length, 1, 'once');
+  assert.equal('forgotten' in (await w.get('health', { from: 'phone' })).json, false, 'the phone is not told');
+});

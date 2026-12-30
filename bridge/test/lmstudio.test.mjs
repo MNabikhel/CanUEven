@@ -340,10 +340,10 @@ test('a chosen model that LM Studio no longer has is named on Home, before a que
     const h = await health();
     assert.equal(h.llm.ok, false);
     assert.equal(h.llm.code, 'model gone');
-    assert.equal(h.llm.error, 'LM Studio no longer has the model chosen in Settings (someone/deleted-model). Choose another one in Settings.');
+    assert.equal(h.llm.error, "LM Studio no longer has deleted-model. Choose another model on CanUEven's Home screen on the computer.");
     const before = lm.seen.length;
     const r = await ask('Capital of France?');
-    assert.match(r.text, /LM Studio no longer has the model chosen in Settings \(someone\/deleted-model\)\. Choose another one in Settings\./);
+    assert.match(r.text, /LM Studio no longer has deleted-model\. Choose another model on CanUEven's Home screen/);
     assert.equal(lm.seen.slice(before).filter((s) => s.url === '/v1/chat/completions').length, 0, 'not asked');
   } finally {
     assert.equal((await save({ model: '' })).status, 200);                // later checks use the model LM Studio has
@@ -385,7 +385,7 @@ test('a model this computer has no room for is not tried again at every sign of 
     assert.ok(loads() > before, 'Reload tried at once');
     const h = await health();
     assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
-    assert.match(h.llm.error, /could not load the model\. Choose a smaller one/);
+    assert.match(h.llm.error, /^Gemma 4 \w+ did not load\. Close some programs, or choose a smaller model on CanUEven's Home screen/);
   } finally {
     lm.noRoom = false;
   }
@@ -400,7 +400,7 @@ test('a question that finds the model put away and cannot load it is told so in 
   lm.noRoom = true;
   try {
     const from = log.length, got = await ask('what is the capital of France');
-    assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
+    assert.match(got.json.error, /^Gemma 4 \w+ did not load\. Close some programs, or choose a smaller model/);
     assert.doesNotMatch(got.json.error, /insufficient memory/);
     await until('the reason being in the window', () => /LM Studio could not load the model \(.*insufficient memory.*\)/.test(log.slice(from)));      // an earlier check left such a line too
     const h = await health();
@@ -938,7 +938,7 @@ test('LM Studio is opened for the first time, with no model in it: Home asks for
     assert.equal((await b.ask('POST', 'settings', { model: 'small' })).status, 200);
     await until('the chosen model being loaded', async () => l.models[0]?.loaded_instances.length);
     const [kept] = l.models.splice(0, 1);
-    assert.equal((await llm()).code, 'model gone');
+    assert.equal((await llm()).code, 'no model', 'nothing else is there to choose: Home offers a download');
     assert.equal((await b.ask('POST', 'lmstudio/reload')).status, 400);
     l.models.push({ ...kept, loaded_instances: [] });
     const back = await llm(); assert.equal(back.ok, true, back.error);

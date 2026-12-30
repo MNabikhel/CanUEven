@@ -1,8 +1,9 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
+import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, textForIt, evenAppCame, glassesHere, phoneHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
+import { modelLabel, mountModel, suggestedIn } from './panel/model.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
@@ -197,8 +198,11 @@ function speechGoes(h) {
   return mode === 'command' ? 'Speech is turned into text by your own speech program.' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
     : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
+let aiMissing = false;                                         // what the chat said about that is over once one is there
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, codeWaits = false;       // codeWaits: the code was opened before the glasses came
+// the code that was opened by hand: which one it was (pc.codeAt), since when, and how long it stands beside a phone that is connected
+let codeWas, codeSince = 0; const CODE_MS = 10 * 60000;
 // Home while no AI is chosen: the choice of one is a press away, or open where LM Studio waits to be opened. needsAi: something asked for one.
 let aiOpen = null, needsAi = false;
 const trying = () => !$('home').hidden && shownState === 'try first', aiShown = () => shownState === 'try first' && (aiOpen ?? Boolean(lm?.unopened));
@@ -231,36 +235,42 @@ function drawStatus() {
 
   // the parts of this state, and nothing else. What a person is typing in is not taken away under their hands
   let changedState = false;
-  const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily', 'try first'].includes(state);
-  if (state !== shownState) { if (!opens) codeOpen = false; if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
-  if (scanAgain && !now.scan) codeOpen = false;                 // the phone has scanned it
+  const parts = HOME_PARTS[state], stands = parts.includes('connect') || Boolean(now.code);       // the code stands there by itself
+  const line = Boolean(pc?.targets?.length) && !stands && !now.scan && !['starting', 'stopped', 'try first'].includes(state), opens = line || now.scan || state === 'try first';      // where it can be opened: the last two have a button of their own
+  if (state !== shownState) { if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
+  if (!opens || (scanAgain && !now.scan)) codeOpen = false;     // or the phone has scanned it
   $('settings-held').hidden = !pc?.settingsShut;
   const glasses = glassesHere(pc, setup);
-  if (!codeOpen) codeWaits = !glasses;
-  else if (codeWaits && glasses && !now.scan) {                 // they came: it closes once, not when it is opened for a second phone, nor while Home asks for the scan. Who was looking at it sees the title then
-    codeOpen = codeWaits = false;
+  if (!codeOpen) { codeWaits = !glasses; codeSince = 0; } else if (!codeSince) { codeSince = Date.now(); codeWas = pc?.codeAt; }
+  // they came, or a phone used this very code: it closes once, not when it is opened for a second phone, nor while Home asks for the scan.
+  // And it does not stand open all day beside a phone that is connected. Who was looking at it sees the title then
+  else if ((glasses && !now.scan && (codeWaits || pc?.codeAt !== codeWas)) || (phoneHere(pc) && Date.now() - codeSince > CODE_MS && !using($('connect')))) {
+    codeOpen = codeWaits = false; codeSince = 0;
     if ($('connect').contains(document.activeElement)) $('headline').focus({ preventScroll: true });       // also from the list of ways, which would keep it open
     const { top, bottom } = $('qr').getBoundingClientRect();
     if (bottom > 0 && top < innerHeight && !document.activeElement?.matches('input, select, textarea')) setTimeout(() => $('headline').scrollIntoView({ block: 'nearest' }), 60);
   }
+  if (h) { if (aiMissing && h.llm.ok) chat?.aiCame(); aiMissing = !h.llm.ok; }
   scanAgain = now.scan; $('scan-again').hidden = !scanAgain;
-  const above = $(scanAgain ? 'scan-again' : 'works'); if ($('connect').previousElementSibling !== above) above.after($('connect'));
+  $('phone-line').hidden = !line; $('phone-hides').hidden = codeOpen || !phoneHere(pc);
+  const above = $(scanAgain ? 'scan-again' : codeOpen && line ? 'phone-line' : 'works');      // not moved while the keyboard is in it: it would lose its place
+  if ($('connect').previousElementSibling !== above && !$('connect').contains(document.activeElement)) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
+  $('no-glasses').hidden = state !== 'first';                  // an AI answers and no phone has come: it can be asked here
   $('where-from').hidden = !aiShown() && (Boolean(h?.llm.ok) || !using($('where-from')));
   const shut = state === 'try first' && codeOpen ? noWayIn(pc) : null;      // no code to show: why, and what can be done
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
-  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses });
-  placeDisplay();
+  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), known: came || Boolean(pc?.phoneSeenAt) });
+  const waiting = state === 'first' || state === 'away' || Boolean(now.code), card = $('desk');      // the phone is not there yet: its code stands here
+  placeDisplay(); homeModel.draw({ health: h, lm, state: silent ? '' : state, code: waiting });
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
   // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
-  const waiting = state === 'first' || state === 'away' || now.code, card = $('desk');
   if (waiting ? card.previousElementSibling !== $('connect') : card.nextElementSibling !== $('home-glass')) { if (waiting) $('connect').after(card); else $('home-glass').before(card); }
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
   $('scan-code').classList.toggle('next', !codeOpen);
-  $('works-code').hidden = state !== 'daily' || scanAgain; $('glass-code').hidden = scanAgain;      // one button for the code
   if (now.code && !getting) $('home-wait').hidden = true;        // its ring alone would push the code down, and up again once all is ready
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
@@ -284,6 +294,7 @@ function drawStatus() {
   $('new-here').hidden = setup?.met !== false || !pc?.targets?.length;
   if (settings) drawHearing();
   news($('home-hearing').lastElementChild, now.hearing); $('home-hearing').hidden = $('hearing-line').hidden = !now.hearing;
+  drawForIt(now);
   drawFacts(state, Boolean(now.hearing)); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
@@ -291,6 +302,19 @@ function drawStatus() {
   drawPrivacy(state);
   drawStopped();
 }
+/** Under the reason why nothing can be heard: at the top where Home is about that, else further down. */
+function drawForIt({ title, hearing }) {
+  const box = $('for-it'), words = hearing || title === 'The hearing is not ready' ? textForIt(health) : null, above = $(hearing ? 'home-hearing' : 'lead');
+  box.hidden = !words;
+  if (!words) return;
+  if (box.previousElementSibling !== above) above.after(box);
+  words.forEach((text, i) => news($('for-it-text').children[i], text));
+}
+$('for-it-copy').onclick = async () => {
+  const { copyText } = await import('./panel/desk.js'), copied = await copyText([...$('for-it-text').children].map((s) => s.textContent).join('\n'), $('for-it-text'));
+  $('for-it-copy').textContent = copied ? 'Copied.' : 'Could not copy'; $('say').textContent = $('for-it-copy').textContent;
+  setTimeout(() => { $('for-it-copy').textContent = 'Copy the text for IT'; }, 2500);
+};
 /** "Everything works": what is running, one fact a line. In a fault it is the rest that works. */
 function drawFacts(state, said) {
   const all = homeFacts({ health, pc, setup, said }), bad = all.filter(([, , ok]) => !ok), fault = state !== 'daily', shown = fault && bad.length < 2 ? all.filter(([, , ok]) => ok) : all;
@@ -439,12 +463,13 @@ function forgetHomeKey() {
 addEventListener('pagehide', forgetHomeKey);
 for (const p of ['anthropic', 'openai']) $(`keys-${p}`).href = KEYS_AT[p];
 $('home-key').oninput = () => {
-  const key = homeKey();
+  const key = homeKey(), quiet = $('home-key-note').hidden;
   const stray = /[^\x00-\x7e]/.test(key);                     // a curly quote from a chat, say: before the key it hides whose it is
   note('home-key-note', stray ? 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.'
     : /^github_pat_/.test(key) ? 'This is a key for GitHub Copilot. Open Settings and choose GitHub Copilot there.'
     : whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
   drawHomeKey();
+  if (quiet && !$('home-key-note').hidden) $('home-key-note').scrollIntoView?.({ block: 'nearest' });    // it may come below the window. Once, not at every letter
 };
 $('home-key').onkeydown = (e) => { if (typedEnter(e) && whoseKey(homeKey())) $('home-key-use').click(); };   // else what is wrong stands under the field
 $('home-key-use').onclick = async () => {
@@ -478,7 +503,7 @@ $('use-cloud').onclick = async () => {
 /** The screen before the AI goes to a company (panel/leaving.js). more: local, from, builds, info, check. */
 async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
-  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
+  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); }, workIq: Boolean(health?.workIq?.on),
     local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more });
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
@@ -490,6 +515,17 @@ async function toldAlready() {
   if (answer === 'back') { settings = await post('settings', untold.builds ? { build: { provider: '' } } : { provider: 'lmstudio' }); drawSettings(); await refreshHealth(); }
   else await posted('holding/told', { to: untold.to });
 }
+/** Which model in LM Studio answers: the line on Home, its list and its button (panel/model.js). */
+const homeModel = mountModel({ $, news, settings: () => call('settings'),
+  async save(model, mark) {
+    settings = await post('settings', { mark, model });
+    chat?.screen();
+    // the same in Settings. What was changed there and not saved yet stays, but for the model: this is the newer choice
+    if (dirty) { drawModels(); asSaved = ''; changed(); } else drawSettings();
+    await Promise.all([refreshHealth(), refreshLm()]);
+  },
+  // the answer comes when it is loaded or not; meanwhile Home says that it is loading
+  async load(ids) { const over = lmStep('load', 'lmstudio/reload', 'model', { unload: ids }); setTimeout(refreshHealth, 500); await over; } });
 let silent = false;                                            // it takes the question and says nothing: frozen, not closed
 const FROZEN = 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.';
 async function refreshHealth() {
@@ -507,6 +543,8 @@ async function refreshHealth() {
     } else health = await call('health', { signal: patience });
     if (health.llm && globalThis.document?.documentElement?.dataset) document.documentElement.dataset.shownAi = health.llm.cloud ? health.llm.provider : 'here';
     if (health.workIqAt && !health.workIq?.on && health.workIqAt > cleanSince) emptyFields(true);
+    if (seenForgotten !== null && health.forgotten !== seenForgotten) chat?.look?.();    // said on the glasses: it goes from this screen too
+    seenForgotten = health.forgotten ?? null;
   } catch {
     // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
     if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
@@ -524,6 +562,7 @@ async function refreshHealth() {
     await refreshLm();
   } else drawStatus();
 }
+let seenForgotten = null;                                      // health.forgotten, as it was at the last look
 
 /** CanUEven was away and is back: what was written about that is no longer so, and the open screen is read again. */
 function backAgain() {
@@ -581,7 +620,8 @@ function drawLm() {
     const words = offerWords(false);
     state = 'bad'; button = words.button;
     text = d?.error || words.low || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory.`;
-  } else if (!m) { state = 'bad'; text = lm.problem; }
+  } else if (!m) { state = 'bad'; text = lm.code === 'model gone' ? 'LM Studio no longer has the chosen model. Choose another one in the list, then save.' : lm.problem; }
+  else if (lm.failed) { state = 'bad'; text = lm.failed; button = 'Load it now'; }
   else if (m.loaded !== true) { text = `${m.name} is not loaded yet. It loads at your next question.`; button = 'Load it now'; }
   else if (m.context && m.context < Math.min(lm.wantedContext, m.maxContext || lm.wantedContext)) { text = 'It has room for questions, not for building apps.'; button = 'Load it again with more room'; }
   else { state = 'ok'; text = 'Ready.'; }
@@ -1281,14 +1321,14 @@ function drawProviderPart() {
 }
 
 function drawModels() {
-  const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : '';
+  const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : settings.localModel ?? '', mark = suggestedIn(settings);      // chosen before a cloud service was: it still is, for whoever comes back
   pick.innerHTML = '';
   pick.add(new Option('Whichever is loaded', ''));
-  for (const m of settings.models) pick.add(new Option(`${m.name}${m.loaded ? ' (loaded now)' : ''}`, m.id));
+  for (const m of settings.models) pick.add(new Option(modelLabel(m, mark), m.id));
   if (wanted && !settings.models.some((m) => m.id === wanted)) pick.add(new Option(wanted, wanted));
   pick.value = wanted;
   $('model-help').hidden = settings.models.length > 0;
-  $('model-help').textContent = settings.models.length ? '' : "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.";
+  $('model-help').textContent = settings.models.length ? '' : settings.provider !== 'lmstudio' ? 'Your models appear here after you save.' : "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.";
 }
 
 function drawSettings() {
@@ -1457,10 +1497,10 @@ async function loadSettings() {
 }
 /** The list of models, once LM Studio has sent it. Only the list is drawn: what is chosen on the page stays. */
 async function lateModels() {
-  let models;
-  try { ({ models } = await call('settings')); } catch { return; }
+  let models, suggested;
+  try { ({ models, suggested } = await call('settings')); } catch { return; }
   const pick = $('model-pick'), chose = pick.value;
-  settings.models = models;
+  settings.models = models; settings.suggested = suggested;
   drawModels();
   pick.value = chose;
 }
@@ -1616,7 +1656,7 @@ function drawUpdate() {
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
   else if (newer) text = upd.checkout ? `Version ${newer} is available. This copy is a Git checkout, so the app leaves its files alone: update it with "git pull".` : `Version ${newer} is available.`;
-  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. Close CanUEven and start it again to install it.`; kind = 'good'; }
+  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. To install it, close CanUEven, its small start window too, not only this page. Then start it again.`; kind = 'good'; }
   else if (upd.failed) { text = `Version ${upd.failed.version} was not installed at the last start: ${upd.failed.why}. Nothing was changed. You can download it again.`; kind = 'bad'; }
   else if (found) { text = 'This is the newest version.'; kind = 'good'; }
   note('update-note', text, kind);

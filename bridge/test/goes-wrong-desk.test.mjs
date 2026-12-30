@@ -38,7 +38,7 @@ test('it is said that a text waits only while CanUEven is open: in the answer, o
 });
 
 test('why the model could not write is said when CanUEven knows it', async () => {
-  for (const [code, words] of [['no credit', 'The ChatGPT account is out of credit.'], ['no model', 'LM Studio has no chat model yet.'], ['model gone', 'LM Studio no longer has the model chosen in Settings.']]) {
+  for (const [code, words] of [['no credit', 'The ChatGPT account is out of credit.'], ['no model', 'LM Studio has no chat model yet.'], ['model gone', 'LM Studio no longer has a model.']]) {
     write = async () => { throw Object.assign(new Error(words), { code }); };
     await assert.rejects(run('Write a reply to Priya: yes'), { message: words }, code);
   }

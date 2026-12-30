@@ -59,3 +59,10 @@ test('typed where the display is and no AI is chosen: only what needs an AI is t
     const line = await said(text); assert.match(line.text, is, text); assert.ok(!line.needsAi && !line.tool, text);
   }
 });
+
+test('"What do you know about me?" with no AI chosen: no question goes to a model, and LM Studio keeps no log of one', async (t) => {
+  const w = await watched(t, NONE), hold = async (text) => (await w.post('ask-text', { text }, { from: 'computer', headers: { 'Content-Type': 'application/json' } })).json.reply;
+  for (const [text, says, not] of [['What do you know about me?', /No AI is chosen yet, so no question goes anywhere\./, /only to the model|LM Studio keeps/], ['你保存了什么', /还没有选择 AI，所以问题不会发到任何地方。/, /只交给|LM Studio 有自己的日志/]]) {
+    const reply = await hold(text); assert.match(reply, says); assert.doesNotMatch(reply, not);
+  }
+});

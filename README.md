@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="The glasses in the morning: 9:12 AM, next at 10:30 call the plumber, in 1 hour 18 minutes, and the day's four reminders on one line"></p>
 
-<p align="center"><b>This is a beta. Nobody has used it on real glasses yet.</b> The pictures come from the program itself, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
+<p align="center"><b>This is a beta. It is not confirmed on real glasses yet.</b> The pictures come from the program itself, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
 
 - **Your day at a glance.** Say "Remind me today at 5 PM to buy flowers". The glasses then show what is next and how long you have.
 - **Take it along.** Copy a door code or a short list on your computer and press **Ctrl+V** on Home (**Cmd+V** on a Mac). It is on your glasses, until midnight at the latest. Home offers this once an AI is chosen and your glasses are connected. [More](docs/glasses.md#take-it-along)
@@ -91,22 +91,22 @@ The first start takes a few minutes. Leave the start window open: closing it sto
 
 On Home, press **Ask it anything: choose an AI**. If you are not sure, take LM Studio.
 
-- **LM Studio: free and the most private.** Install it from [lmstudio.ai](https://lmstudio.ai) (it has its own terms), open it once, then press the button on Home for the model it offers. That is a download of 4 to 8 GB, once.
+- **LM Studio: free and the most private.** Install it from [lmstudio.ai](https://lmstudio.ai) (it has its own terms), open it once, then press the button on Home for the model it offers. That is a download of 4 to 8 GB, once. If LM Studio has several models, the one loaded there answers. To pick one for good, press **Always use one model** on Home. Take a chat model, not one made only for reading text in pictures.
 - **ChatGPT or Claude: not private.** You need an API key and pay per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key.
-- **GitHub Copilot: not private.** You need a paid plan and a [Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read). With a plan of your own, GitHub may train its AI with what you send, unless you switch that off there. Nobody has tried it with a real key yet. [Read this first](docs/guide.md#use-github-copilot-instead-cloud)
+- **GitHub Copilot: not private.** You need a paid plan and a [Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read). With a plan of your own, GitHub may train its AI with what you send, unless you switch that off there. It is not tested with a real key yet. [Read this first](docs/guide.md#use-github-copilot-instead-cloud)
 
 ### 3. Connect your glasses
 
 You need G2 glasses and a phone with the Even app, on the same Wi-Fi as the computer.
 
 1. Once: sign in at [hub.evenrealities.com](https://hub.evenrealities.com) with your Even app account. Then close the Even app fully and open it again.
-2. No code on Home yet? Press **I have the glasses: connect them** there.
-3. In the Even app: **Even Hub**, **Scan QR**, and scan the code on Home. Allow the microphone. On an iPhone, also allow the app to find devices on your local network.
+2. No code on Home yet? Press **I have the glasses: connect them** or **Show the code for the phone** there, whichever you see.
+3. In the Even app: **Even Hub**, **Scan QR**, and scan the code on Home. The code hides after the scan; that is normal. Allow the microphone. On an iPhone, also allow the app to find devices on your local network.
 4. The glasses show **Tap and ask**. Tap, ask, tap again. A double tap goes back.
 
 It does not connect? [The usual reasons](docs/guide.md#if-something-doesnt-work).
 
-**Each day:** double-click the start file in the CanUEven folder and scan the code. If you pasted the line, that folder is `CanUEven-main` in your user folder. After your first question on the glasses, Home offers a shortcut. Keep the computer awake, and the phone unlocked with the Even app open.
+**Each day:** double-click the start file in the CanUEven folder and scan the code. If you pasted the line, that folder is `CanUEven-main` in your user folder. After your first question on the glasses, Home offers a shortcut. Keep the computer awake, and the phone unlocked with the Even app open. If the phone locks, scan the code again. No code on Home? Press **Show the code for the phone**.
 
 ### From anywhere
 
@@ -123,9 +123,10 @@ On the same Wi-Fi, people who only listen cannot read what you say. Somebody who
 
 ## What was tested, and what was not
 
-**Nobody has tried:**
+**On real glasses:** not confirmed yet. We do not know whether the display, the taps, the microphone and the answers work there.
 
-- real G2 glasses, or the Even app on a real phone
+**Not tested yet:**
+
 - CanUEven on a Mac, from the start to a spoken answer
 - a paid key for ChatGPT or Claude, or a real key for GitHub Copilot
 - a real calendar or other account, or a real Microsoft sign-in
@@ -134,15 +135,15 @@ On the same Wi-Fi, people who only listen cannot read what you say. Somebody who
 - the one line for Windows under **Start**, on somebody's own computer
 - breaking out, on purpose, of the closed box that apps run in
 
-No native reader has read the Chinese words.
+The Chinese words are not checked by a native reader yet.
 
-**What was tried:** one person used version 0.7.0 on a Windows computer with the real LM Studio, on December 29, 2026. Questions were answered. A day later, version 0.7.3 was installed there from **Settings**, **Updates**. That was ordinary use, not a test of every part. Automated checks cover much of the rest, mostly on Linux and with stand-ins for the AI, the phone and the glasses. GitHub is set up to run them on Windows and Mac machines too; the badge at the foot of this page shows the result. Parts of the glasses' screens were tried in Even's simulator.
+**What was tried:** version 0.7.0 was used on a Windows computer with the real LM Studio, on December 29, 2026. Questions were answered. A day later, version 0.7.3 was installed there from **Settings**, **Updates**. That was ordinary use, not a test of every part. Automated checks cover much of the rest, mostly on Linux and with stand-ins for the AI, the phone and the glasses. GitHub is set up to run them on Windows and Mac machines too; the badge at the foot of this page shows the result. Parts of the glasses' screens were tried in Even's simulator.
 
 **What to expect:** plain orders like the ones on this page do not need an AI. When you word them freely, a small AI model often gets them wrong or does nothing. [The details](docs/tested.md) · [Known faults](docs/known-faults.md)
 
 ## Updating CanUEven
 
-**Settings**, **Updates**, **Look for an update**, **Download version**. Then close CanUEven and start it again. Your things stay. [More](docs/guide.md#updating-canueven)
+**Settings**, **Updates**, **Look for an update**, **Download version**. Then close CanUEven (its start window too, not only the page in the browser) and start it again. Your things stay. [More](docs/guide.md#updating-canueven)
 
 Coming from 0.6.0 or earlier? Every phone has to scan the code again before you leave the house, and timers and lists on the phone end with that. [What to do first](docs/guide.md#new-after-an-update-from-060-or-earlier)
 

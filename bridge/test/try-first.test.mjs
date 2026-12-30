@@ -364,7 +364,7 @@ test('after an update a phone with its old code: Home says so in sight, opens th
     if (width === 390) {
       await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('health');
       await line.waitFor({ state: 'hidden' }); assert.equal(await code.isVisible(), false, 'it was scanned');
-      assert.equal(await page.locator('#works-code').isVisible(), true, 'and is a press away, as before');
+      assert.equal(await page.locator('#phone-code').isVisible(), true, 'and is a press away, as before');
     }
     assert.deepEqual(page.faults, []);
   }));
@@ -408,7 +408,7 @@ test("Home begins with the one-time sign-in at Even's site until an Even app has
   await seen('browser', 'camera12');
   await until('the camera opened it', async () => /ordinary browser/.test(await page.locator('#lead').textContent())); assert.equal(await steps.count(), 3, 'a camera needs no sign-in');
   await seen('glasses', 'evenapp1');
-  await page.locator('#glass-code button').click(); await page.locator('#connect').waitFor();
+  await page.locator('#phone-code').click(); await page.locator('#connect').waitFor();
   assert.equal(await steps.count(), 2); assert.equal((await heard()).match(/- listitem/g).length, 2); assert.doesNotMatch(await heard(), /sign in/i);
 
   // the program starts again and knows of no phone; this page does. How far the phone got is said late: nothing is shown and then taken back
@@ -519,6 +519,7 @@ test('the first day: the code stands on Home before, during and after the downlo
   await home('no model'); await code.waitFor();
   assert.match(await lead.textContent(), /Meanwhile, connect your glasses\.$/);
   assert.deepEqual((await blue(page)).map((x) => x.split(' ')[0]), ['Download'], 'one blue button');
+  assert.ok(await page.locator('#no-glasses').isHidden(), 'nothing answers there yet');
   await page.locator('#no-connect summary').click();
   await page.evaluate(() => { window.gone = []; const see = () => { const c = document.getElementById('connect'); if (c.hidden || !c.offsetHeight) window.gone.push(document.getElementById('home').dataset.state); }; new MutationObserver(see).observe(document.getElementById('home'), { subtree: true, attributes: true, childList: true }); });
   const src = await page.locator('#qr').getAttribute('src'), top = () => code.evaluate((e) => e.getBoundingClientRect().top + scrollY);
@@ -530,13 +531,28 @@ test('the first day: the code stands on Home before, during and after the downlo
   assert.deepEqual(await blue(page), []);
 
   let go; lm.held = new Promise((r) => { go = r; }); lm.here();
-  await until('it loads', async () => /^The model is loading\./.test(await lead.textContent()));
+  await until('it loads', async () => /^Made up is loading\./.test(await lead.textContent()));
   const was = await top(); go(); await home('first');
   assert.equal(await top(), was, 'the code stays where it is');
   assert.deepEqual(await page.evaluate(() => window.gone), [], 'the code was never away');
   assert.equal(await page.locator('#qr').getAttribute('src'), src, 'nor drawn again');
   assert.ok(await page.locator('#no-connect').evaluate((e) => e.open), 'what was opened stays open');
-  assert.deepEqual(page.faults, []);
+  // an AI answers and no phone has come: whoever has no glasses is led to the place to ask
+  const here = page.getByRole('button', { name: 'No glasses? Try it here' }); assert.ok(await here.isVisible());
+  await here.click(); await page.locator('#try').waitFor(); assert.deepEqual(page.faults, []);
+});
+
+test('an answer that there is no model folds away once there is one: nothing stands over the code for the phone', { skip: why }, async (t) => {
+  const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width: 1280, height: 720 });
+  const home = (state) => page.locator(`#home[data-state="${state}"]`).waitFor(), chat = page.locator('#chat'), line = page.locator('.chat-came'), field = chat.getByRole('textbox');
+  await home('no model'); await field.fill('why is the sky blue?'); await field.press('Enter');
+  await until('the answer', async () => /There is no model yet/.test(await line.textContent()));
+  assert.deepEqual(await line.locator('.chat-actions button').allTextContents(), ['Download a model']);
+  await line.getByRole('button', { name: 'Download a model' }).click(); await page.locator('#get-model.chat-here').waitFor();
+  await page.locator('#get-model').click(); await home('loading'); await field.fill('why is the sky blue?'); await field.press('Enter');
+  await until('the answer meanwhile', async () => /still being downloaded/.test(await line.textContent()));
+  lm.here(); await home('first'); await line.waitFor({ state: 'detached' });
+  assert.ok(await chat.getByRole('button', { name: 'Earlier' }).isVisible()); assert.deepEqual(page.faults, []);
 });
 
 test('a question from the glasses while the AI is downloaded: how far it is, and what works now, which does', async (t) => {
@@ -604,6 +620,31 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
     stt = { ok: false, error }; await look(); await line.waitFor();
     stt = { ok: true }; await look(); await line.waitFor({ state: 'hidden' }); assert.equal(await why.isVisible(), false);
     assert.ok(await page.locator('#connect').isVisible(), 'the code that was opened stays'); assert.deepEqual(page.faults, []);
+  }
+});
+
+test('the network stops the speech model: Home names all that IT has to allow, and copies it, without the address or the key of this copy', { skip: why }, async (t) => {
+  const forIt = { server: 'huggingface.co', code: 'HTTP 403', node: '22.24.0' }, error = 'The speech model (about 77 MB) is downloaded once from huggingface.co, and that did not work: the download was refused (a company network may block it). On a company computer, ask IT whether huggingface.co is allowed. Once it is allowed, start CanUEven again. Typed questions on Try it still work.';
+  for (const [locale, width, button, done] of [['en-GB', 1280, 'Copy the text for IT', 'Copied.'], ['zh-CN', 390, '复制给 IT 的文字', '已复制。'], ['zh-TW', 390, '複製給 IT 的文字', '已複製。']]) {
+    const w = await watched(t, NONE), page = await opened(t, w, { width, locale, at: '#settings' }), box = page.locator('#for-it');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    let ai = false, stt = { ok: false, error, forIt };
+    await changed(page, '**/health*', (h) => ({ ...h, ok: false, llm: ai ? { ok: true, provider: 'LM Studio', cloud: false, at: 'here' } : h.llm, stt: { ...h.stt, error: undefined, ...stt } }));
+    const look = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload(); await page.locator('#menu [data-go="home"]').evaluate((b) => b.click());
+    for (const [now, above] of [[false, 'home-hearing'], [true, 'lead']]) {       // an AI is still to be chosen; then the hearing is what Home is about
+      ai = now; await look();
+      await until(`${locale}: under ${above}`, () => box.evaluate((e, id) => !e.hidden && e.previousElementSibling.id === id, above));
+      assert.equal(await box.locator('button').textContent(), button);
+      await box.locator('button').click(); await until('it says so', async () => await box.locator('button').textContent() === done);
+      const text = await page.evaluate(() => navigator.clipboard.readText());
+      for (const name of ['nodejs.org', 'registry.npmjs.org', 'huggingface.co', '*.hf.co', 'HTTP 403', 'Node.js 22.24.0']) assert.ok(text.includes(name), `${locale}: ${name} in ${text}`);
+      assert.doesNotMatch(text, new RegExp(`${KEY}|localhost|127\\.0|:${w.port}|https?:`)); if (locale !== 'en-GB') assert.doesNotMatch(text, /Where it|For IT/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${locale}: nothing sideways`);
+      await until('the button is as before', async () => await box.locator('button').textContent() === button);
+    }
+    stt = { ok: false, error: 'The disk is full.' }; await look(); await box.waitFor({ state: 'hidden' });
+    stt = { ok: true }; await look(); assert.equal(await box.isVisible(), false); assert.deepEqual(page.faults, []);
   }
 });
 });

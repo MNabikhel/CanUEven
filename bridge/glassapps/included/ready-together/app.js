@@ -9,7 +9,7 @@ const WORDS = {
     keysGo: 'Tap: go   Up: check the dishes', keysDish: 'Tap: say this dish again   Swipe: move', keysEat: 'Tap: change the time   Swipe: move', keysRow: 'Tap: choose   Swipe: move',
     keysTime: 'Tap: good   Up: later   Down: earlier', soon: 'Too soon: {n} more min are needed.',
     now: 'NOW: start {d}', late: 'Dinner moves to {t} if you start now.', next: 'Next: {d} in {n}', at: '{t}  {d}', on: '{d}: {n} to go', done: '{d}: done',
-    keysNow: 'Tap: started   Up: 10 min later', keysRun: 'Up: all 10 min later   Down: back', keysSure: 'Tap: yes, started   Down: no',
+    keysNow: 'Tap: started   Up: 10 min later', keysRun: 'Up: all 10 min later   Down: back', keysOn: 'Up: all 10 min later   Down: undo start', keysSure: 'Tap: yes, started   Down: no',
     early: 'Start {d} now already?', earlyWhy: 'It would be done at {t}.', allOn: 'Everything is on. Ready in {n}.', ready: 'Everything is ready. Enjoy!', keysReady: 'Tap: a new dinner',
     remind: 'Ready Together: start {d} now', bad: 'I can\'t remind you: keep this open.', sample: [['Roast chicken', 75], ['Potatoes', 40], ['Beans', 8]],
   },
@@ -21,7 +21,7 @@ const WORDS = {
     keysGo: '轻点：开始   上滑：检查', keysDish: '轻点：重说这道菜   滑动：移动', keysEat: '轻点：改时间   滑动：移动', keysRow: '轻点：选择   滑动：移动',
     keysTime: '轻点：好   上滑：晚一点   下滑：早一点', soon: '太早了：还需要多{n}分钟。',
     now: '现在开始做：{d}', late: '现在开始的话，{t} 开饭。', next: '下一个：{d}，还有{n}', at: '{t}  {d}', on: '{d}：还要{n}', done: '{d}：好了',
-    keysNow: '轻点：开始了   上滑：推迟10分钟', keysRun: '上滑：全部推迟10分钟   下滑：返回', keysSure: '轻点：是，开始了   下滑：不',
+    keysNow: '轻点：开始了   上滑：推迟10分钟', keysRun: '上滑：全部推迟10分钟   下滑：返回', keysOn: '上滑：全部推迟10分钟   下滑：撤回开始', keysSure: '轻点：是，开始了   下滑：不',
     early: '现在就开始做{d}？', earlyWhy: '那样 {t} 就好了。', allOn: '都在做了。还有{n}开饭。', ready: '全部好了，请慢用！', keysReady: '轻点：新的一餐',
     remind: '一起上桌：现在开始做{d}', bad: '没法提醒你，请别关闭应用。', sample: [['烤鸡', 75], ['土豆', 40], ['青菜', 8]],
   },
@@ -173,7 +173,7 @@ const headline = (big, small, more = {}) => [T(big, 16, 26, 24, { bold: true, ro
 /** While a dinner is on, the first screen of the glasses says when it is eaten. */
 function leave(g, now) {
   const line = plan.going && !plan.example && plan.eat > now ? say(w.home, { t: time(plan.eat) }) : '';
-  if (line !== left) { left = line; g.home?.(line || null, plan.eat); }
+  if (line !== left && view !== 'time') { left = line; g.home?.(line || null, plan.eat); }
 }
 function draw(g) {
   const now = ms(g), top = (s) => `${plan.example ? `${w.example}   ` : ''}${s}   ${say(w.nowIs, { t: time(now) })}`;
@@ -195,9 +195,10 @@ function draw(g) {
   const trouble = warn ? [{ box: [0, 226, 576, 28], fill: 0 }, T(warn, 288, 238, 20, { align: 'center', bold: true, room: 560 })] : [];
   const others = [...wait.slice(1).map((d) => say(w.at, { t: time(starts(d)), d: d.name })), ...plan.dishes.filter((d) => d.on).map((d) => (d.on + d.min * MIN > now ? say(w.on, { d: d.name, n: span(d.on + d.min * MIN - now) }) : say(w.done, { d: d.name })))];
   const body = (...lines) => [...lines, '', ...others.slice(0, 5 - lines.length - (warn ? 1 : 0)), ...(warn ? [warn] : [])];
-  if (!next) return put(g, { top: head, body: body(say(w.allOn, { n: span(plan.eat - now) })), bottom: w.keysRun }, [...headline(say(w.allOn, { n: span(plan.eat - now) }), say(w.eatIs, { t: time(plan.eat) }), { size: 25, room: 480 }), ...chart(g), ...trouble]);
+  const keys = plan.dishes.some((d) => d.on) ? w.keysOn : w.keysRun;       // with something started, down takes that start back
+  if (!next) return put(g, { top: head, body: body(say(w.allOn, { n: span(plan.eat - now) })), bottom: keys }, [...headline(say(w.allOn, { n: span(plan.eat - now) }), say(w.eatIs, { t: time(plan.eat) }), { size: 25, room: 480 }), ...chart(g), ...trouble]);
   if (view === 'sure') return put(g, { top: head, body: ['', say(w.early, { d: low(next.name) }), say(w.earlyWhy, { t: time(now + next.min * MIN) })], bottom: w.keysSure }, [{ icon: 'clock', at: [288, 52], size: 72, light: 12 }, T(say(w.early, { d: low(next.name) }), 288, 134, 36, { align: 'center', bold: true, room: 550, lines: 2 }), T(say(w.earlyWhy, { t: time(now + next.min * MIN) }), 288, 212, 24, { align: 'center', light: 4, room: 550 })]);
-  if (starts(next) > now) return put(g, { top: head, body: body(say(w.next, { d: low(next.name), n: span(starts(next) - now) })), bottom: w.keysRun }, [...headline(say(w.next, { d: brief(low(next.name)), n: span(starts(next) - now) }), say(w.eatIs, { t: time(plan.eat) })), ...chart(g, { chosen: plan.dishes.indexOf(next) }), ...trouble]);
+  if (starts(next) > now) return put(g, { top: head, body: body(say(w.next, { d: low(next.name), n: span(starts(next) - now) })), bottom: keys }, [...headline(say(w.next, { d: brief(low(next.name)), n: span(starts(next) - now) }), say(w.eatIs, { t: time(plan.eat) })), ...chart(g, { chosen: plan.dishes.indexOf(next) }), ...trouble]);
   const late = now - starts(next) >= MIN ? [say(w.late, { t: time(now + next.min * MIN) })] : [];
   return put(g, { top: head, body: body(say(w.now, { d: low(next.name) }).replace(/^NOW/, '*** NOW'), ...late), bottom: w.keysNow }, [{ box: [4, 4, 568, 50], round: 14, fill: 13 }, { icon: 'bell', at: [34, 29], size: 34, light: 0, width: 3 }, T(say(w.now, { d: brief(low(next.name), 20) }), 64, 29, 24, { bold: true, light: 0, room: 495 }), ...chart(g, { from: 82, to: 82 + Math.min(late.length ? 140 : 168, plan.dishes.length * 42), chosen: plan.dishes.indexOf(next) }), ...late.map((l) => T(l, 288, 240, 20, { align: 'center', light: 4, room: 560 }))]);
 }
@@ -208,7 +209,7 @@ function take(g, dishes, eat, example = plan.example && !dishes.length) {
   if (eat) plan.eat = eat;
   if (!plan.eat || (!eat && plan.eat < ms(g) + longest())) plan.eat = round(ms(g) + longest() + 2 * MIN);
   view = 'check'; at = rows().findIndex((r) => r.kind === (plan.eat < ms(g) + longest() ? 'eat' : 'go'));
-  keep(g);
+  keep(g); remind(g);
 }
 async function listen(g, hint) {
   if (busy) return '';
@@ -237,7 +238,7 @@ async function sayAgain(g, dish) {
   else if (n >= 0 && found) plan.dishes[n] = found;
   else if (n >= 0 && numbers) set(numbers.at(-1));
   else if (n >= 0 && /\bno\b/i.test(text)) plan.dishes.splice(n, 1);
-  if (!plan.dishes.length) { plan = blank(); view = 'hello'; keep(g); } else take(g, [], 0);
+  if (!plan.dishes.length) { plan = blank(); view = 'hello'; keep(g); remind(g); } else take(g, [], 0);
   return draw(g);
 }
 /** The plan that was kept. One that is damaged, or dinner days ahead by a clock that was wrong, is none. */
@@ -288,14 +289,14 @@ app({
     const now = ms(g);
     if (view === 'none') return (again ?? speak)(g);
     if (view === 'hello') return speak(g);
-    if (view === 'time') { if (plan.eat >= now + longest()) { view = 'check'; at = rows().findIndex((r) => r.kind === 'go'); } else plan.eat = round(now + longest()); keep(g); return draw(g); }
+    if (view === 'time') { if (plan.eat >= now + longest()) { view = 'check'; at = rows().findIndex((r) => r.kind === 'go'); } else plan.eat = round(now + longest()); keep(g); remind(g); return draw(g); }
     if (view === 'check') {
       const row = rows()[at];
       if (row.kind === 'dish') return sayAgain(g, row.d);
       if (row.kind === 'add') return speak(g);
       if (row.kind === 'eat') view = 'time';
-      if (row.kind === 'fresh') { plan = blank(); view = 'hello'; keep(g); }
-      if (row.kind === 'go') { plan.eat = Math.max(plan.eat, now + longest()); plan.going = true; view = 'run'; keep(g); remind(g); }
+      if (row.kind === 'fresh') { plan = blank(); view = 'hello'; keep(g); remind(g); }
+      if (row.kind === 'go') { if (!plan.going) plan.eat = Math.max(plan.eat, now + longest()); plan.going = true; view = 'run'; keep(g); remind(g); }
       return draw(g);
     }
     const next = waiting()[0];
@@ -320,9 +321,9 @@ app({
     else if (view === 'check') at = Math.min(rows().length - 1, at + 1);
     else if (view === 'sure') view = 'run';
     else if (waiting().length || plan.eat > ms(g)) {
-      // take back what was started last; with nothing started, back to the list
+      // take back what was started last; with nothing started, a look at the list
       const last = plan.dishes.filter((d) => d.on).sort((a, b) => b.on - a.on)[0];
-      if (last) { last.on = 0; plan.eat = last.was ?? plan.eat; } else { plan.going = false; view = 'check'; at = 0; }
+      if (last) { last.on = 0; plan.eat = last.was ?? plan.eat; } else { view = 'check'; at = rows().findIndex((r) => r.kind === 'go'); }      // only a look: the dinner goes on, with its reminders
       keep(g); remind(g);
     }
     draw(g);

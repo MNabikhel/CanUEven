@@ -987,7 +987,7 @@ test('when a question fails, the asker gets the reason and the log does not get 
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `${SECRET_QUESTION} about the merger` }) });
   lm.refuse = false;
   assert.equal(r.status, 500);
-  assert.match(r.json.error, /400/);
+  assert.match(r.json.error, /^gemma-3-1b could not answer this\. Ask again\./);                // LM Studio's own words (its code, the template of the model) help nobody on the glasses
   await bridgeSays(/error: a question could not be answered[^\n]*\n/, seen);
   assert.doesNotMatch(bridgeLog, /about the merger/);
 });

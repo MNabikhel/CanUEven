@@ -209,6 +209,8 @@ const ASKED = {
   'what-leaves': 'Does anything leave this computer? | who can see my questions | is my data private | do you save my questions | 有内容会离开这台电脑吗？ | 我的问题会传出去吗 | 安全吗',
   company: 'This is a company computer | my work laptop blocks it | smart app control blocked it | 这是公司的电脑 | 公司電腦不讓運行',
   firewall: 'nothing happens after i scan the code | phone cant open the page | timeout after scanning the qr | how do i allow it in my firewall | 扫码后一直在加载 | 手机打不开页面',
+  'code-gone': 'the code went away | where has the qr code gone | the qr code disappeared after i scanned it | 二维码去哪了',
+  'scan-again': 'i need to scan it again | 我需要重新扫码',
   'connect-phone': 'where is the qr code | how do i pair my glasses | how do i connect g2 | 怎么配对眼镜',
   'kept-how-long': 'How long is my question kept? | how long do you remember this conversation | 我的问题会保存多久？',
   'what-can-glasses': 'What can my glasses do? | what can i ask them | what features does it have | 我的眼镜能做什么？',
@@ -223,6 +225,7 @@ const ASKED = {
   'no-glasses': 'i dont have the glasses yet | can i try it without the glasses | 我还没有眼镜',
   'which-model': 'which model is best | can i use my own model | how do i change model | 哪个模型最好',
   slow: 'why is it so slow | it takes forever | answers are really slow | 为什么这么慢啊 | 回答太慢了',
+  'strange-answers': 'why are the answers so weird | the answers look like nonsense | 答案是乱码',
   'wrong-answers': 'the answer was wrong | it made that up | 它在瞎编吧',
   'guest-wifi': 'the hotel wifi does not work | works at home but not at work | 酒店的 wifi 不行',
   vpn: 'it breaks when i turn on the vpn | does a corporate vpn matter | 开了VPN就连不上了',
@@ -261,6 +264,19 @@ test('help is found for what people ask, and called sure only when it answers', 
   assert.ok(n > 100, `only ${n}`);
   assert.ok(first.length <= n * 0.06, `${first.length} of ${n} missed:\n${first.join('\n')}`);
   assert.ok(sure >= n * 0.65, `only ${sure} of ${n} sure:\n${unsure.join('\n')}`);
+});
+
+test('the first questions of somebody without an AI, a phone or glasses are answered, each by its own passage', () => {
+  const at = { ai: 'none', lm: 'none', phone: 'never', glasses: 'never' };
+  for (const [id, lines] of Object.entries({
+    'without-lm-studio': 'Can I use it without LM Studio? | does it work without lm studio | 不用 LM Studio 可以吗 | 没有 LM Studio 能用吗',
+    'use-cloud': 'I have a ChatGPT subscription, can I use it? | I have a ChatGPT subscription | do i need a chatgpt subscription',
+    'no-glasses': "I don't have glasses | I have no glasses | 我没有眼镜", 'first-step': 'What should I do first? | 我应该先做什么',
+    'what-is-lm-studio': 'do i need lm studio | what is lm studio | how do i get lm studio' })) for (const line of said(lines)) {
+    const [best] = find(help, line, at); assert.equal(best?.id, id, line); assert.equal(best.sure, true, line);
+  }
+  // near them, and about something else: nothing is claimed
+  for (const line of ['cancel my subscription', 'I have a netflix subscription', 'should I do my taxes first', 'my glasses are broken']) assert.notEqual(find(help, line, at)[0]?.sure, true, line);
 });
 
 // The same, as people type it when something is wrong: slips, three words, no patience. Some are orders.

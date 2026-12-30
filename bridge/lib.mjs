@@ -509,15 +509,15 @@ export function pickModel({ native, openai, wanted, memory = 0 }) {
   const models = native?.models;
   if (Array.isArray(models)) {
     const llms = models.filter((m) => m.type === 'llm');
-    if (wanted) {
+    if (wanted) {                                                        // with no chat model at all, what to do is below
       // By its key, the id it is loaded under, or one of its variants ("key@q4_k_m").
       const base = wanted.includes('@') ? wanted.slice(0, wanted.lastIndexOf('@')) : null;
       const m = llms.find((x) => x.key === wanted || x.loaded_instances?.some((i) => i.id === wanted)
         || x.key === base || (Array.isArray(x.variants) && x.variants.includes(wanted)));
       // Deleted or renamed in LM Studio since it was chosen: say so now, rather than have every
       // question fail with LM Studio's own words.
-      if (!m) throw Object.assign(new Error(`LM Studio no longer has the model chosen in Settings (${wanted}). Choose another one in Settings.`), { code: 'model gone' });
-      return m.loaded_instances?.length ? { id: wanted, loaded: true, note: 'chosen in the settings; loaded in LM Studio' }
+      if (!m && llms.length) { const name = shortName(wanted); throw Object.assign(new Error(`LM Studio no longer has ${name}. Choose another model on CanUEven's Home screen on the computer.`), { code: 'model gone', model: name }); }
+      if (m) return m.loaded_instances?.length ? { id: wanted, loaded: true, note: 'chosen in the settings; loaded in LM Studio' }
         : { id: wanted, loaded: false, note: 'chosen in the settings; not loaded yet, LM Studio will load it on first use, which can be slow' };
     }
     const loaded = llms.find((m) => m.loaded_instances?.length);
@@ -540,11 +540,18 @@ export function pickModel({ native, openai, wanted, memory = 0 }) {
   throw new Error('The model server lists no chat model. Load one in LM Studio.');
 }
 
-/** The chat models LM Studio has, for the settings: [{ id, name, loaded }]. */
-export function chatModels(native) {
-  return (native?.models ?? []).filter((m) => m.type === 'llm')
-    .map((m) => ({ id: m.key, name: m.display_name || m.key, loaded: Boolean(m.loaded_instances?.length) }));
+/** The chat models LM Studio has, for the settings: [{ id, name, loaded, gb, tooBig }]. gb: its size, where LM Studio says it.
+ *  memory: this computer's, where the models run here. tooBig: it may not fit in that. */
+export function chatModels(native, memory = 0) {
+  return (native?.models ?? []).filter((m) => m.type === 'llm').map((m) => {
+    const loaded = Boolean(m.loaded_instances?.length);
+    return { id: m.key, name: m.display_name || m.key, loaded, ...(m.size_bytes > 0 ? { gb: Math.max(0.1, Math.round(m.size_bytes / 1e8) / 10) } : {}), ...(!loaded && !fitsMemory(m.size_bytes, memory) ? { tooBig: true } : {}) };
+  });
 }
+
+/** A model's name where there is little room, on the glasses above all: 32 characters. One that is known by its id only
+ *  goes without the maker in front. */
+export const shortName = (name) => { const n = String(name).replace(/[\p{C}\s]+/gu, ' ').trim().replace(/^.*\/(?=[^/])/, ''); return [...n].length > 32 ? `${[...n].slice(0, 31).join('').trim()}…` : n; };
 
 /** A computer with no room for even the smallest model that is offered. */
 export const tooSmallForAModel = (memory) => !fitsMemory(SMALLEST_OFFERED, memory);
@@ -891,16 +898,19 @@ const NO_ANSWER = {
     thought: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, set "Thinking" to "Off", or choose another model.)',
     thoughtModel: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)',
     empty: '(The model gave no answer. Ask again.)',
+    emptyFrom: "({m} gave no answer. Ask again, or choose another model on CanUEven's Home screen on the computer.)",
   },
   simplified: {
     thought: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的“设置”里把“思考”设为“关”，或换一个模型。）',
     thoughtModel: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的“设置”里换一个模型。）',
     empty: '（模型没有回答，请再问一次。）',
+    emptyFrom: '（{m} 没有回答。请再问一次，或者在电脑上 CanUEven 的“主页”换一个模型。）',
   },
   traditional: {
     thought: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的「設定」裡把「思考」設為「關」，或換一個模型。）',
     thoughtModel: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的「設定」裡換一個模型。）',
     empty: '（模型沒有回答，請再問一次。）',
+    emptyFrom: '（{m} 沒有回答。請再問一次，或者在電腦上 CanUEven 的「主頁」換一個模型。）',
   },
 };
 
@@ -908,12 +918,12 @@ const NO_ANSWER = {
  *  question and script ('simplified' or 'traditional') choose the language of the note shown
  *  when no answer came. lessHelps: "Thinking" in Settings made the model think, and switching it off
  *  would have this model think less. Not so for a cloud service, Work IQ, a model that always
- *  thinks, or when it is off already. */
-export function cleanReply(message, { question = '', script = 'simplified', lessHelps = false } = {}) {
+ *  thinks, or when it is off already. model: the name of a local model, which can be changed on Home. */
+export function cleanReply(message, { question = '', script = 'simplified', lessHelps = false, model = '' } = {}) {
   const { answer, thinking } = replyParts(message);
   if (answer) return answer;
   const notes = NO_ANSWER[isChinese(question) ? (script === 'traditional' ? 'traditional' : 'simplified') : 'english'];
-  if (!thinking) return notes.empty;
+  if (!thinking) return model ? notes.emptyFrom.replace('{m}', () => model) : notes.empty;
   return lessHelps ? notes.thought : notes.thoughtModel;
 }
 

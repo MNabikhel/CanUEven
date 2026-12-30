@@ -12,6 +12,7 @@ import { cleanEnv, lookAgain } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { toolRequest } from '../features/basics.mjs';
+import { openAiCompatible } from '../providers.mjs';
 import photo, { photoRequest, readLook } from '../features/photo.mjs';
 import { makeTools } from '../glasses/index.js';
 import { asPages } from '../glasses/photo.js';
@@ -291,6 +292,16 @@ test('phone: the note under the picture button follows the language of the page,
   const g = setUp({ answers }); g.tools.tick(); await settled(); await g.send(); assert.match(g.phone.at(-1).note, /不能看图片/);
   kept.set('canueven-language', 'en'); g.tools.take({ kind: 'photo', do: 'language' }); await settled(); assert.equal(g.phone.at(-1).note, why.en);
   kept.set('canueven-language', 'zh'); g.tools.take({ kind: 'photo', do: 'language' }); await settled(); assert.equal(g.phone.at(-1).note, why.zh);
+});
+test('phone: the note that the model in use cannot see goes, or names the new one, once another model is chosen', async () => {
+  const ready = { why: 'The model in use (Blind) cannot see pictures.', lang: 'en' }, answers = { photo: { id: 0 }, 'photo-ready': ready };
+  const g = setUp({ answers }), after = async (s) => { g.t += s * 1000; g.tools.tick(); await settled(); return g.phone.at(-1).note; };
+  g.tools.take({ kind: 'photo', do: 'check' }); await settled(); assert.match(g.phone.at(-1).note, /\(Blind\)/);
+  assert.match(await after(31), /\(Blind\)/); assert.equal(g.phone.length, 1, 'the same words are not written again');
+  ready.why = 'The model in use (Also Blind) cannot see pictures.'; assert.match(await after(31), /\(Also Blind\)/);
+  answers['photo-ready'] = new Error("Can't reach the computer."); assert.match(await after(31), /\(Also Blind\)/);
+  answers['photo-ready'] = { why: '', lang: 'en' }; assert.match(await after(5), /\(Also Blind\)/, 'not asked every second'); assert.equal(await after(31), '');
+  const n = did(g, 'photo-ready'); await after(31); assert.equal(did(g, 'photo-ready'), n, 'and with no note nothing is asked');
 });
 test('glasses: after an answer the first double tap forgets the picture, the next one is the app\'s; the first screen shows one is in use', async () => {
   let free = true; const g = setUp({ free: () => free }); assert.equal(g.tools.close(), false); assert.equal(g.tools.note, '');
@@ -583,8 +594,12 @@ test('bridge: a model that cannot see is named before anything is sent, with one
   assert.match((await b.call('GET', 'do/photo-ready?lang=en')).json.why, /Blind 1B\) cannot see pictures\. In LM Studio, get one marked Vision, for example Gemma/);
   assert.match((await b.send()).error, /cannot see/); assert.equal((await b.call('GET', 'do/photo')).json.id, 0);
   assert.match((await b.ask('What does this say?')).reply, /cannot see/);
-  lm.models = [blind, { ...VISION, loaded_instances: [] }];
-  assert.match((await b.call('GET', 'do/photo-ready')).json.why, /Sees 4B on this computer can: choose it in Settings/);
+  // whoever follows this gets every answer from that model: one that only reads text in pictures is not named, also when it is first or loaded
+  const reader = { ...VISION, key: 'x/a-ocr', display_name: 'A OCR', loaded_instances: [] }, gemma = { ...reader, key: 'google/gemma-4-e2b', display_name: 'Gemma 4 E2B' };
+  lm.models = [reader, blind];
+  let { why } = (await b.call('GET', 'do/photo-ready?lang=en')).json; assert.match(why, /Blind 1B\) cannot see pictures\. In LM Studio, get one marked Vision, for example Gemma/); assert.doesNotMatch(why, /OCR/);
+  lm.models = [reader, blind, gemma];
+  ({ why } = (await b.call('GET', 'do/photo-ready?lang=en')).json); assert.match(why, /Gemma 4 E2B on this computer can: choose it in Settings/); assert.doesNotMatch(why, /OCR/);
   // a server that does not say: tried, and its refusal is put in plain words and does not stick
   lm.models = [{ ...blind, capabilities: undefined }]; lm.refuse = `Model does not support images ${SECRET}`;
   const { id } = await b.send(); const r = (await b.call('GET', `do/photo-read?id=${id}`)).json;
@@ -596,6 +611,20 @@ test('bridge: a model that cannot see is named before anything is sent, with one
   Object.assign(lm, { models: [VISION], refuse: '', pieces: ['Four.'] });
   assert.equal((await b.ask('what comes after three')).reply, 'Four.');
   assert.match((await b.ask('What does this say?')).reply, /press "Picture"/);
+});
+test('the model named for pictures is the suggested one that suits the memory, and none that does not fit', async () => {
+  const model = (key, gb, vision = true, loaded = false) => ({ type: 'llm', key, display_name: key.replace(/^.*\//, ''), size_bytes: gb * 1e9, capabilities: { vision }, loaded_instances: loaded ? [{ id: key }] : [] });
+  const was = lm.models, small = model('google/gemma-4-e2b', 4.4), usual = model('google/gemma-4-e4b', 6.3), reader = model('x/a-ocr', 2, true, true);
+  const named = async (gb, ...models) => {
+    lm.models = [reader, model('x/chat', 5, false), ...models];
+    const r = await openAiCompatible({ name: 'LM Studio', cloud: false, url: `http://127.0.0.1:${fake.address().port}/v1`, apiKey: '', wanted: 'x/chat', maxTokens: 100, memory: gb * 2 ** 30 }).sees();
+    assert.deepEqual([r.can, r.model], [false, 'chat'], 'the chosen one is asked about, not the loaded one'); return r.other;
+  };
+  try {
+    assert.equal(await named(16, small, usual), 'gemma-4-e4b'); assert.equal(await named(8, usual, small), 'gemma-4-e2b');
+    assert.equal(await named(8, usual), '', 'too large for this computer'); assert.equal(await named(4, small), '', 'not even the small one fits');
+    assert.equal(await named(16), '', 'the one that only reads text is not named');
+  } finally { lm.models = was; }
 });
 test('bridge: with a cloud service chosen no picture is held or sent', async () => {
   lm.requests.length = 0;
