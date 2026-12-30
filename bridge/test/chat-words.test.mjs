@@ -225,6 +225,7 @@ const ASKED = {
   'no-glasses': 'i dont have the glasses yet | can i try it without the glasses | 我还没有眼镜',
   'which-model': 'which model is best | can i use my own model | how do i change model | 哪个模型最好',
   slow: 'why is it so slow | it takes forever | answers are really slow | 为什么这么慢啊 | 回答太慢了',
+  'strange-answers': 'why are the answers so weird | the answers look like nonsense | 答案是乱码',
   'wrong-answers': 'the answer was wrong | it made that up | 它在瞎编吧',
   'guest-wifi': 'the hotel wifi does not work | works at home but not at work | 酒店的 wifi 不行',
   vpn: 'it breaks when i turn on the vpn | does a corporate vpn matter | 开了VPN就连不上了',

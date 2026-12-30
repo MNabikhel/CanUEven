@@ -7,6 +7,7 @@ const OURS = new RegExp([
   "can ?u ?even|lm ?studio|work ?iq|glasses|\\bg2\\b|even (?:app|hub|realities)|\\bphone\\b|qr|^\\s*i (?:need|have) to scan (?:it )?again(?: please| now)?[\\s.!?]*$|(?:the|this|my) code\\b(?! of)|tailscale|(?:the|my) wi-?fi|\\bvpn\\b|firewall|(?:the|my|this) (?:microphone|mic)\\b(?! made)",
   "glases|start file|shortcut|newest version|update button|api ?key|(?:my|the|a|an) key\\b(?! (?:to|of|for a|in the song|fob)\\b)|claude|chat ?gpt|open ?ai|anthropic|\\bai\\b|\\bmodels?\\b(?! (?:air|train|car|plane|citizen|ship|rocket|house))|connectors?\\b|my (?:calendar|to-?do|notes)|settings",
   "(?:this|the) (?:app|program|thing|computer|chat)\\b|^this is (?:a|my) (?:company|work) (?:computer|laptop|pc|mac)[\\s.!]*$|\\b(?:it|this)\\b.{0,20}\\b(?:work|start|open|connect|install|set ?up|answer|hear|listen|load|run|cost(?!\\w* to (?!use|run)))|\\bset(?:ting)? (?:it |this )?up\\b|\\bset ?up\\b|(?:install|download|updat)\\w* (?:it|this)\\b|get(?:ting)? started|where do i (?:start|begin)(?! with)|what (?:do i do|now|next)\\b",
+  "^(?:why (?:are|do) )?(?:the|your|all(?: the)?) answers? (?:(?:is|are|looks?|sounds?|makes?|seems?) )?(?:so |very |all |just |really |a bit )?(?:strange|weird|odd|gibberish|nonsense|garbage|no sense)\\b.{0,12}$|^(?:你的|它的|为什么)?(?:回答|答案).{0,4}(?:奇怪|乱码|看不懂)",
   "眼镜|手机|电脑|密钥|模型|二维码|扫码|设置|连接|这个(?:应用|程序|东西|软件)|怎么开始|下一步|安装|下载|更新|麦克风|它(?:不|没|为什么|怎么)|听不",
 ].join('|'), 'iu');
 

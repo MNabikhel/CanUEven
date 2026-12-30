@@ -146,6 +146,13 @@ en: The AI can be wrong and sound sure. Check what matters: health, money, law, 
 zh: AI 可能答错，而且说得很肯定。重要的事请核对：健康、钱、法律、日期。内存够的话，大一点的模型错得少。
 place: answers.model
 
+## strange-answers
+ask: the answers are strange; the glasses show weird text; strange answers; weird answers; the answers are weird; the answer is gibberish; the answers are nonsense; strange text on the glasses; it answers with symbols; the answers make no sense
+问: 回答很奇怪; 答案很奇怪; 眼镜上显示奇怪的文字; 回答是乱码; 显示乱码; 回答看不懂
+en: The model that answers may not be made for chatting, or it is not the one you think. Home says which one answers. Choose another one there or in Settings.
+zh: 现在回答的模型可能不适合聊天，或者不是你想的那一个。主页上写着是哪个模型在回答。可以在主页或设置里换一个。
+place: answers.model
+
 ## ai-elsewhere
 ask: lm studio is on my other computer; use the model on another pc; use my gaming pc; can i use ollama; run the model on a server
 问: 模型在另一台电脑上; 用另一台电脑的模型; 可以用 ollama 吗

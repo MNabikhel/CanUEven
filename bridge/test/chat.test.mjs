@@ -325,6 +325,13 @@ test('"the glasses do not answer" while LM Studio\'s server is off names the ser
   assert.match((await says({})).en, /^Nothing wrong with the glasses/); assert.match((await says({ hearing: 'trouble' })).en, /^Nothing wrong with the glasses/);
 });
 
+test('"the answers are strange" is told about the model that answers, not asked of that model', async () => {
+  for (const [text, says] of [['the answers are strange', /^The model that answers may not be made for chatting/], ['The glasses show weird text', /^The model that answers/], ['the answer is gibberish', /^The model that answers/], ['回答很奇怪', /^现在回答的模型可能不适合聊天/], ['眼镜上显示奇怪的文字', /^现在回答的模型/]]) {
+    const s = standIn({ realHelp: true, rules: (said) => rulesFor(said, {}, {}) }), line = await s.engine.say({ text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en' }, {});
+    assert.match(line.text, says, text); assert.deepEqual([s.did.asked, s.did.written], [[], []], text);
+  }
+});
+
 test('the sentences Home offers before a phone is there get the written answer, also with an AI ready', async () => {
   for (const key of ['scan', 'leave', 'company']) for (const text of [START_WORDS.en[key], START_WORDS.zh[key], traditional(START_WORDS.zh[key])]) {
     const s = standIn({ realHelp: true, rules: (said) => rulesFor(said, {}, {}) });
