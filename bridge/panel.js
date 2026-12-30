@@ -256,6 +256,7 @@ function drawStatus() {
   const above = $(scanAgain ? 'scan-again' : codeOpen && line ? 'phone-line' : 'works');      // not moved while the keyboard is in it: it would lose its place
   if ($('connect').previousElementSibling !== above && !$('connect').contains(document.activeElement)) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
+  $('no-glasses').hidden = state !== 'first';                  // an AI answers and no phone has come: it can be asked here
   $('where-from').hidden = !aiShown() && (Boolean(h?.llm.ok) || !using($('where-from')));
   const shut = state === 'try first' && codeOpen ? noWayIn(pc) : null;      // no code to show: why, and what can be done
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }

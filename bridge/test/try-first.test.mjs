@@ -519,6 +519,7 @@ test('the first day: the code stands on Home before, during and after the downlo
   await home('no model'); await code.waitFor();
   assert.match(await lead.textContent(), /Meanwhile, connect your glasses\.$/);
   assert.deepEqual((await blue(page)).map((x) => x.split(' ')[0]), ['Download'], 'one blue button');
+  assert.ok(await page.locator('#no-glasses').isHidden(), 'nothing answers there yet');
   await page.locator('#no-connect summary').click();
   await page.evaluate(() => { window.gone = []; const see = () => { const c = document.getElementById('connect'); if (c.hidden || !c.offsetHeight) window.gone.push(document.getElementById('home').dataset.state); }; new MutationObserver(see).observe(document.getElementById('home'), { subtree: true, attributes: true, childList: true }); });
   const src = await page.locator('#qr').getAttribute('src'), top = () => code.evaluate((e) => e.getBoundingClientRect().top + scrollY);
@@ -536,7 +537,9 @@ test('the first day: the code stands on Home before, during and after the downlo
   assert.deepEqual(await page.evaluate(() => window.gone), [], 'the code was never away');
   assert.equal(await page.locator('#qr').getAttribute('src'), src, 'nor drawn again');
   assert.ok(await page.locator('#no-connect').evaluate((e) => e.open), 'what was opened stays open');
-  assert.deepEqual(page.faults, []);
+  // an AI answers and no phone has come: whoever has no glasses is led to the place to ask
+  const here = page.getByRole('button', { name: 'No glasses? Try it here' }); assert.ok(await here.isVisible());
+  await here.click(); await page.locator('#try').waitFor(); assert.deepEqual(page.faults, []);
 });
 
 test('an answer that there is no model folds away once there is one: nothing stands over the code for the phone', { skip: why }, async (t) => {

@@ -43,7 +43,7 @@ export const ZH = {
   'The phone needs an encrypted way in': '手机需要加密连接', 'Work IQ is on, and no encrypted connection is set up.': 'Work IQ 开着，但还没有设置加密连接。', 'Open Settings': '打开“设置”',
   'Add an address under': '请在“设置”里的 ', 'Away from this Wi-Fi': '“不在同一个 Wi-Fi 时”', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
   // Home: something to try while no AI is chosen (panel/try-first.js)
-  'Try it now': '现在就试试', 'This is what the glasses show. No glasses and no AI needed.': '眼镜上显示的就是这样。不需要眼镜，也不需要 AI。',
+  'Try it now': '现在就试试', 'No glasses? Try it here': '没有眼镜？在这里试试', 'This is what the glasses show. No glasses and no AI needed.': '眼镜上显示的就是这样。不需要眼镜，也不需要 AI。',
   'Your glasses are connected': '眼镜已连接', 'Timers and lists work already. For questions, choose an AI.': '计时和清单已经可以用。要提问，请选择一个 AI。', 'For questions, choose an AI.': '要提问，请选择一个 AI。',
   'Choose an AI': '选择 AI', 'Ask it anything: choose an AI': '想问什么都行：选择一个 AI', 'I have the glasses: connect them': '我有眼镜：连接眼镜', 'Hide the choice': '收起选择',
   'That needs an AI, and none is chosen yet. Choose one here. The sentences above work without.': '这需要 AI，但还没有选择。请在这里选一个。上面的几句话不需要 AI。',
