@@ -587,7 +587,8 @@ test('the speech model did not arrive, and no AI is chosen yet: Home says so und
     assert.ok(await seen('#hearing-why'), `${width} x ${height}: seen on opening Home`); assert.match(await why.textContent(), locale === 'zh-CN' ? /[一-龥]/ : /^The hearing is not ready\. Why\?$/);
     await why.click(); await page.waitForTimeout(700); assert.ok(await seen('#home-hearing p'), `${width} x ${height}: the reason is seen after a press`);
     assert.doesNotMatch(await line.textContent(), /Typed questions|打字提问/, 'they need the AI that is not chosen yet');
-    const top = (id) => page.locator(id).evaluate((e) => e.getBoundingClientRect().top), under = async (id) => assert.ok(await top(id) < await top('#home-hearing'), `${width}: below ${id}`);
+    // both places in one look: a press makes the page scroll, and between two looks it would have moved on
+    const under = async (id) => assert.ok(await page.locator(id).evaluate((e) => e.getBoundingClientRect().top < document.getElementById('home-hearing').getBoundingClientRect().top), `${width}: below ${id}`);
     assert.equal(await page.locator('#home').getAttribute('data-state'), 'try first'); await under('#home-ways');
     for (const [button, part] of [['#home-ai', '#way-key'], ['#home-code', '#connect']]) { await page.locator(button).click(); await page.locator(part).waitFor(); await under(part); assert.equal(await line.count(), 1); }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}: nothing sideways`);
