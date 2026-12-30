@@ -161,6 +161,7 @@ function span(ms, zh) {
  *  starts a new screen. The page adds what it holds itself (a timer, a list) after the second line. */
 export async function heldPages(ctx, features = ctx.features ?? []) {
   const zh = inChinese(ctx), { cfg } = ctx, { provider } = cfg, apps = ctx.apps?.() ?? 0, far = farAway(cfg), say = (en, chinese) => (!zh ? en : cfg.chinese === 'traditional' ? inTaiwan(chinese) : chinese);
+  const unset = !provider.cloud && isHere(cfg.llmUrl) && await (async () => ctx.model())().then(() => false, (e) => Boolean(e.none));       // no AI is chosen yet
   const { lines: kept, disk, questions: more } = await heldBy(ctx, features), n = questions(ctx) + more, short = inShort(disk, apps, zh), time = span(cfg.forgetAfterMs, zh);
   const onServer = cfg.sttMode === 'server' && !isHere(cfg.sttUrl), byCommand = cfg.sttMode === 'command', open = ctx.encrypted === false && !ctx.here;
   // what has no short form for the first line stands there itself, when it is all there is
@@ -170,6 +171,7 @@ export async function heldPages(ctx, features = ctx.features ?? []) {
       ...(short.what ? [say(`Saved on your computer: ${short.what}.`, `保存在电脑上：${short.what}。`)] : alone.length ? [alone.join(zh ? '' : ' ')] : [say('Nothing you said is saved by CanUEven.', 'CanUEven 没有保存你说的话。')]),
       n ? say(`Your last ${n === 1 ? 'question and its answer' : `${n} questions and answers`} are remembered for ${time}.`, `最近的 ${n} 组问答会保留 ${time}。`) : say('No questions are remembered.', '没有记住任何问题。'),
       provider.cloud ? say(`Questions go to ${provider.name} over the internet. Its terms say what it keeps.`, `问题会通过互联网发给 ${provider.name}，由它的条款决定保存什么。`)
+        : unset ? say('No AI is chosen yet, so no question goes anywhere. With LM Studio they stay on this computer; with Claude or ChatGPT they go to that company.', '还没有选择 AI，所以问题不会发到任何地方。用 LM Studio，问题留在这台电脑上；用 Claude 或 ChatGPT，会发给那家公司。')
         : far ? say(`Questions go over the internet to the model server you set up, ${far}.`, `问题会通过互联网发给你设置的模型服务器 ${far}。`)
           : isHere(cfg.llmUrl) ? say('Questions go only to the model on your computer.', '问题只交给你电脑上的模型。') : say('Questions go only to the model on your own network.', '问题只交给你局域网里的模型。'),
       ...(cfg.workIq ? [say('Work questions are also looked up in Microsoft 365, through Work IQ.', '工作问题还会通过 Work IQ 在 Microsoft 365 里查找。')] : []),
@@ -180,7 +182,7 @@ export async function heldPages(ctx, features = ctx.features ?? []) {
     more: [
       say('The microphone is on only while the display says so.', '麦克风只在屏幕上有提示时才开着。'),
       say(`Your voice becomes text ${onServer ? 'on the speech server you set up' : byCommand ? 'by the command you set up' : 'on your computer'}. CanUEven does not keep it.`, `声音${onServer ? '由你设置的语音服务器' : byCommand ? '由你设置的命令' : '在你的电脑上'}转成文字，CanUEven 不保存声音。`),
-      ...(provider.cloud ? [] : [say('LM Studio keeps its own log. It can hold your questions.', 'LM Studio 有自己的日志，里面可能有你的问题。')]),
+      ...(provider.cloud || unset ? [] : [say('LM Studio keeps its own log. It can hold your questions.', 'LM Studio 有自己的日志，里面可能有你的问题。')]),
       say('Say "forget everything" to clear questions, timers and lists here.', '说“忘掉一切”就会清除这里的问题、计时和清单。'),
       ...kept.filter((line) => !alone.includes(line)), ...(apps ? [say(`${many(apps, 'app')} under Apps, with the words you asked for ${apps === 1 ? 'it' : 'them'} in.`, `“应用”里有 ${apps} 个应用，以及你要求时说的话。`)] : []),
     ],
