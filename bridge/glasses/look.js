@@ -12,7 +12,7 @@ const HEAD = { en: 'Tap one, or say it', zh: '轻点一句，或直接说出来'
 const quoted = (text, lang) => (lang === 'zh-Hant' ? `「${text}」` : `“${text}”`);
 
 function draw(health) {
-  const lang = sayingsLanguage(health.stt?.languages, [pageLanguage()], health.stt?.chinese), { first, more } = sentences(health, lang);
+  const lang = sayingsLanguage(health.stt?.languages, [pageLanguage()], health.stt?.chinese), { first, more } = sentences(health, lang, new Date().getHours());
   $('sayings').lang = $('sayings-more').lang = lang;
   $('sayings-head').textContent = HEAD[lang];
   const example = ([s, text]) => {

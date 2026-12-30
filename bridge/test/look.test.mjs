@@ -174,6 +174,17 @@ test('the page on the phone: four sentences first, and none twice', () => {
   assert.deepEqual(sentences({}, 'en').first.map(([s]) => s.id), ['open', 'sums', 'timer', 'list']);
 });
 
+test('"at three" is offered only while three is still to come: after that it is asked which three, and nothing is set', async () => {
+  const { clockAnswer, timerRequest } = await import('../features/timers.mjs');
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (let hour = 0; hour < 24; hour++) {
+    const now = Date.UTC(2026, 11, 22, hour, 59), zh = lang !== 'en', phone = sentences({}, lang, hour), timer = sayingsFor({}, hour).find((s) => s.id === 'timer');
+    const offered = [...timer.words[lang].say, ...phone.first.map(([, text]) => text), ...phone.more.flatMap(([, list]) => list).map(([, text]) => text)];
+    assert.ok(timer.words[lang].say.length >= 3, `${lang} ${hour}`);
+    for (const text of offered) { const asked = timerRequest(text); if (asked?.do === 'clock') assert.ok(clockAnswer(asked, { zone: 'UTC', zh, hour12: !zh, cfg: {} }, now).tool, `${text}, at ${hour}:59`); }
+  }
+  for (const page of ['../glasses/look.js', '../panel/look.js']) assert.match(fs.readFileSync(new URL(page, import.meta.url), 'utf8'), /new Date\(\)\.getHours\(\)/, `${page} says which hour it is`);
+});
+
 test('every example of what to say does what it is listed under, in every language', async () => {
   const folder = path.join(os.tmpdir(), `canueven-examples-${process.pid}`), appsFolder = path.join(folder, 'apps');
   fs.mkdirSync(folder, { recursive: true });

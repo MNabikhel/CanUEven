@@ -144,9 +144,9 @@ export function paintOn(canvas, { shapes, bottom = '' }) {
 
 const FIRST = [['open', 0], ['sums', 1], ['timer', 1], ['list', 1]];       // the four in view: an app, an answer, a reminder, a list
 /** What stands on the page: { first: the four in view, more: [[group, sentences]] behind "More to say" }. A sentence is
- *  [the line of sayings.js, the words]. Nothing stands there twice. */
-export function sentences(health, lang) {
-  const all = sayingsFor(health).filter((s) => s.needs !== 'picture');     // a picture has its own button
+ *  [the line of sayings.js, the words]. Nothing stands there twice. hour: the hour it is. */
+export function sentences(health, lang, hour = 0) {
+  const all = sayingsFor(health, hour).filter((s) => s.needs !== 'picture');     // a picture has its own button
   const first = FIRST.flatMap(([id, n]) => all.filter((s) => s.id === id).map((s) => [s, s.words[lang].say[n] ?? s.words[lang].say[0]]));
   for (const s of all) if (first.length < FIRST.length && s.by !== 'apps' && !first.some(([x]) => x === s)) first.push([s, s.words[lang].say[0]]);
   const rest = all.map((s) => [s, s.words[lang].say.find((text) => !first.some(([, x]) => x === text))]).filter(([, text]) => text);
