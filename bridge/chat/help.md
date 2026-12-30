@@ -8,8 +8,8 @@ A passage starts with `## id`. Its lines: `when:` (preferred while true, left ou
 as a new line), `place:`, `do:` (one chat action, offered as a button), `long: yes`.
 
 ## first-step
-ask: help me get started; where do i start; how do i start; how do i set this up; setup; set it up; what do i do first; it is open now what; i am new here; what now; help me set up; getting started; first steps
-问: 怎么开始用; 怎么开始; 从哪里开始; 怎么设置; 第一步做什么; 打开了然后呢; 我是新用户; 现在该做什么
+ask: help me get started; where do i start; how do i start; how do i set this up; setup; set it up; what do i do first; what should i do first; it is open now what; i am new here; what now; help me set up; getting started; first steps
+问: 怎么开始用; 怎么开始; 从哪里开始; 怎么设置; 第一步做什么; 我应该先做什么; 打开了然后呢; 我是新用户; 现在该做什么
 en: Four steps: this computer, the phone, the glasses, your first question. Home shows the next one.
 zh: 一共四步：这台电脑、手机、眼镜、第一个问题。主页会显示下一步。
 place: home.choose
@@ -28,6 +28,12 @@ ask: what is lm studio; do i need lm studio; why do i need another program; lm s
 en: A free program that runs the AI on this computer. Install it from lmstudio.ai and open it once. Or use Claude or ChatGPT with your own key, which costs money.
 zh: 一个免费程序，让 AI 在这台电脑上运行。从 lmstudio.ai 安装后打开一次。也可以用自己的 Claude 或 ChatGPT 密钥，但要收费。
 place: home.choose
+
+## without-lm-studio
+ask: can i use it without lm studio; does it work without lm studio; without lm studio; can i use canueven without lm studio
+问: 不用 lm studio 可以吗; 没有 lm studio 能用吗; 不装 lm studio 可以吗; 我不想装 lm studio
+en: Yes. Claude or ChatGPT can answer instead, with your own API key; the company charges for each question. Timers, lists and simple apps need no AI at all.
+zh: 可以。用你自己的 API 密钥，可以改由 Claude 或 ChatGPT 回答，按次收费。计时、清单和简单的应用完全不需要 AI。
 
 ## lm-unopened
 when: lm=unopened
@@ -278,8 +284,8 @@ en: I do not know: nobody has measured it on real glasses. The phone has to stay
 zh: 我不知道，还没有人在真眼镜上测过。手机要一直亮着并开着 Even 应用，会耗电。
 
 ## no-glasses
-ask: i do not have the glasses yet; can i try it without glasses; try without glasses; simulator; test it first
-问: 没有眼镜能试吗; 我还没有眼镜; 模拟器; 先试一下
+ask: i do not have the glasses yet; i dont have glasses; i do not have glasses; i have no glasses; can i try it without glasses; try without glasses; simulator; test it first
+问: 没有眼镜能试吗; 我还没有眼镜; 我没有眼镜; 模拟器; 先试一下
 en: Yes. Type a question here, or open the simulator: glasses on this screen, with your computer's microphone.
 zh: 可以。在这里打字提问，或打开模拟器：屏幕上的虚拟眼镜，用电脑的麦克风。
 place: glasses.virtual
@@ -354,7 +360,7 @@ zh: CanUEven 和 LM Studio 不收费。Claude 或 ChatGPT 每个提问、每个�
 place: answers.from
 
 ## use-cloud
-ask: can i use chatgpt; can i use claude; i have chatgpt plus; i have a claude subscription; how do i get an api key; i want a smarter ai; how do i use my own key
+ask: can i use chatgpt; can i use claude; i have chatgpt plus; i have a claude subscription; i have a chatgpt subscription; i have a chatgpt subscription can i use it; do i need a chatgpt subscription; how do i get an api key; i want a smarter ai; how do i use my own key
 问: 可以用 chatgpt 吗; 可以用 claude 吗; 我有 chatgpt 会员; 怎么获取 api 密钥; 我想用更聪明的 ai
 en: With your own API key from OpenAI or Anthropic; a ChatGPT or Claude subscription is not one. Your questions then go to that company, and it charges for each.
 zh: 需要 OpenAI 或 Anthropic 的 API 密钥，ChatGPT 或 Claude 会员不算。之后问题会发给那家公司，按次收费。

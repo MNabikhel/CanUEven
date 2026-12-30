@@ -99,4 +99,7 @@ export const TITLES = {
   'first-step': ['how to start', '从哪里开始'], 'connect-phone': ['connect the phone', '连接手机'], glasses: ['the glasses', '眼镜'], 'wrong-wifi': ['the network', '网络'], 'guest-wifi': ['guest Wi-Fi', '访客 Wi-Fi'],
   'what-is-lm-studio': ['LM Studio', 'LM Studio'], 'lm-setup': ['set up LM Studio', '设置 LM Studio'], 'which-model': ['choose a model', '选模型'], 'api-key': ['get a key', '获取密钥'], 'key-refused': ['a key that is refused', '密钥无效'],
   update: ['updates', '更新'], 'update-failed': ['an update that fails', '更新失败'], company: ['a company computer', '公司电脑'], 'what-can-you-do': ['what I can do', '我能做什么'], firewall: ['the firewall', '防火墙'],
+  'without-lm-studio': ['without LM Studio', '不用 LM Studio'], 'lm-start-fails': ['a server that does not start', '服务器启动不了'], 'model-download': ['the download of the model', '下载模型'], 'use-cloud': ['Claude or ChatGPT', 'Claude 或 ChatGPT'], cost: ['what it costs', '费用'],
+  'no-glasses': ['without glasses', '没有眼镜'], 'what-leaves': ['what leaves this computer', '什么会离开这台电脑'], 'page-gone': ['getting this page back', '找回这个网页'], 'computer-sleeps': ['a computer that sleeps', '电脑休眠'], cannot: ['what I cannot do', '我做不到的事'],
+  'key-safe': ['a safe key', '密钥是否安全'], 'speak-chinese': ['speaking Chinese', '说中文'], 'chinese-screen': ['this page in Chinese', '网页用中文'], 'app-live-data': ['apps with live data', '用实时数据的应用'], uninstall: ['removing CanUEven', '删除 CanUEven'], slow: ['slow answers', '回答太慢'], zip: ['a double click that does nothing', '双击没反应'], thinking: ['thinking', '思考'],
 };

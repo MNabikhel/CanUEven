@@ -734,6 +734,13 @@ test('no rule and no AI: the nearest controls are buttons, and a press only open
   assert.deepEqual([shown.show, s.did.saved], [{ place: 'answers.think' }, []]);
 });
 
+test('"how do I start": the other help it offers has short names, not the words somebody might type', async () => {
+  for (const [text, language, raw] of [['how do I start', 'en', /still not running|i closed the tab/], ['change the language', 'en', /can it do chinese/], ['安全吗', 'zh', /安全吗/]]) {
+    const line = await standIn({ ready: false, realHelp: true }).engine.say({ text, language }, {}), labels = (line.choose ?? []).map((c) => c.label);
+    assert.ok(labels.length, text); for (const label of labels) assert.doesNotMatch(label, raw, text);
+  }
+});
+
 test('LM Studio is there but its server is off, or it has no model: that is said, with the button Home has then', async () => {
   const lm = { off: { server: false }, none: { server: true, code: 'no model' }, coming: { server: true, code: 'no model', download: { state: 'downloading' } }, stopped: { server: true, code: 'no model', download: { state: 'failed' } }, missing: { missing: true } };
   const say = async (view, text, language = 'en') => { const s = standIn({ ready: false, realHelp: true }); s.hands.lm.view = async () => ({ inUse: true, ...lm[view] }); return s.engine.say({ text, language }, {}); };

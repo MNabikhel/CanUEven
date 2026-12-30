@@ -263,6 +263,19 @@ test('help is found for what people ask, and called sure only when it answers', 
   assert.ok(sure >= n * 0.65, `only ${sure} of ${n} sure:\n${unsure.join('\n')}`);
 });
 
+test('the first questions of somebody without an AI, a phone or glasses are answered, each by its own passage', () => {
+  const at = { ai: 'none', lm: 'none', phone: 'never', glasses: 'never' };
+  for (const [id, lines] of Object.entries({
+    'without-lm-studio': 'Can I use it without LM Studio? | does it work without lm studio | 不用 LM Studio 可以吗 | 没有 LM Studio 能用吗',
+    'use-cloud': 'I have a ChatGPT subscription, can I use it? | I have a ChatGPT subscription | do i need a chatgpt subscription',
+    'no-glasses': "I don't have glasses | I have no glasses | 我没有眼镜", 'first-step': 'What should I do first? | 我应该先做什么',
+    'what-is-lm-studio': 'do i need lm studio | what is lm studio | how do i get lm studio' })) for (const line of said(lines)) {
+    const [best] = find(help, line, at); assert.equal(best?.id, id, line); assert.equal(best.sure, true, line);
+  }
+  // near them, and about something else: nothing is claimed
+  for (const line of ['cancel my subscription', 'I have a netflix subscription', 'should I do my taxes first', 'my glasses are broken']) assert.notEqual(find(help, line, at)[0]?.sure, true, line);
+});
+
 // The same, as people type it when something is wrong: slips, three words, no patience. Some are orders.
 const ROUGH = {
 'first-step':'ok its open now what|how do I set this up|setup|怎么开始用？|wat do i do first|help me get started|从哪儿开始啊',
