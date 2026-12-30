@@ -96,5 +96,8 @@
   "meant": 13,
   "names-and-answers": 13,
   "promises-kept": 12
+ },
+ "browser": {
+  "try-first": 142
  }
 }

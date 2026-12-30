@@ -1,4 +1,4 @@
-// Runs the checks: every *.test.mjs in this folder, as many side by side as this computer has cores.
+// Runs the checks: every *.test.mjs in this folder, as many side by side as this computer has cores, and one more while a core has nothing to do.
 //   npm test                        every check
 //   npm test -- orders 'hears*'     only orders.test.mjs and the files whose names begin with "hears"
 //   npm test -- --near              the check files that fit what was changed (near.mjs says how); --near COMMIT: changed since then
@@ -31,12 +31,14 @@ if (of > 1 && (choose || args.length)) stop('CHECKS_PART is for all the check fi
 
 // The longest first (one that began last would keep everyone waiting), each to the part that has the least to do so far. Without the list, or with an old one, the parts end less evenly; no file is lost.
 const known = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'times.json'), 'utf8')) ?? {}; } catch { return {}; } })();
-const seconds = (f) => [known.files?.[f.replace('.test.mjs', '')], known.others].find((s) => s > 0) ?? 1;
-const longest = (names) => [...names].sort((a, b) => seconds(b) - seconds(a) || (a < b ? -1 : 1));
+const name = (f) => f.replace('.test.mjs', ''), seconds = (f) => [known.files?.[name(f)], known.others].find((s) => s > 0) ?? 1;
+// GitHub's computers have no browser, and the files that need one end there at once. Elsewhere they are long ("browser" in the list): begun early, but not counted for the parts.
+const here = (f) => (!github && known.browser?.[name(f)] > 0 ? known.browser[name(f)] : seconds(f));
+const longest = (names, by = seconds) => [...names].sort((a, b) => by(b) - by(a) || (a < b ? -1 : 1));
 const parts = Array.from({ length: of }, () => ({ names: [], sum: 0 }));
 for (const f of longest(all)) { const least = parts.reduce((a, b) => (b.sum < a.sum ? b : a)); least.names.push(f); least.sum += seconds(f); }
 
-let files = parts[nth - 1].names;
+let files = longest(parts[nth - 1].names, here);
 if (measure && (of > 1 || choose || args.length)) stop('--times is for every check file at once: name none, and leave out --near and CHECKS_PART.');
 if (choose) {
   if (args.length > 1) stop('Give --near one commit, or none.');
@@ -44,7 +46,7 @@ if (choose) {
 } else if (args.length) {
   const unknown = args.filter((w) => w.startsWith('--') || !all.some((f) => fits(f, w)));
   if (unknown.length) stop(`There is no such check file: ${unknown.join(' ')}`);
-  files = longest(all.filter((f) => args.some((w) => fits(f, w))));
+  files = longest(all.filter((f) => args.some((w) => fits(f, w))), here);
 }
 if (!files.length && !choose) stop(`There are no check files in ${dir}`);
 const still = () => { if (choose) console.log(`This was a choice, ${files.length} of ${all.length} check files. The full "npm test" is still needed before a push.`); if (of > 1) console.log(`This was part ${nth} of ${of}: ${files.length} of ${all.length} check files. The others are in the other ${of === 2 ? 'part' : 'parts'}.`); };
@@ -96,8 +98,21 @@ async function check(file) {
 }
 
 const alive = setInterval(() => console.log(`${long(Date.now() - began)}: ${total.files} of ${files.length} files done, ${total.failed} failed; running: ${[...running].map(([f, { from }]) => `${plain(f)} (${long(Date.now() - from)})`).join(', ')}`), 60_000);
-const queue = [...files];
-await Promise.all(Array.from({ length: os.availableParallelism() }, async () => { while (queue.length) await check(queue.shift()); }));
+const queue = [...files], cores = os.availableParallelism(), most = cores + Math.ceil(cores / 2);
+// One file for each core. Many files wait part of their time (for a program to start, for a second to pass), so whenever a whole core
+// had nothing to do for two seconds, one more begins beside them. On a computer that is busy anyway that never happens.
+await new Promise((done) => {
+  const rested = () => os.cpus().reduce((sum, c) => sum + c.times.idle, 0);
+  let since = Date.now(), before = rested();
+  const next = () => { since = Date.now(); before = rested(); check(queue.shift()).then(go); };
+  const go = () => { while (queue.length && running.size < cores) next(); if (!queue.length && !running.size) { clearInterval(look); done(); } };
+  const look = setInterval(() => {
+    const time = Date.now() - since; if (time < 2000) return;
+    const idle = (rested() - before) / time; since = Date.now(); before = rested();
+    if (idle >= 1 && queue.length && running.size < most) next();
+  }, 250);
+  go();
+});
 clearInterval(alive);
 
 const good = !bad.length && total.files === files.length, sum = `${total.files} ${total.files === 1 ? 'file' : 'files'}: ${total.checks} checks passed, ${total.failed} failed, ${total.skipped} left out, in ${long(Date.now() - began)}.`;
@@ -105,9 +120,10 @@ if (!good) console.log(`\nNot good: ${bad.map(plain).join(' ')}`);
 console.log(sum); still();
 if (good && measure) {
   // Only the files that take more than twice as long as the one in the middle are named: the others hardly change how the parts end.
-  const all = [...took].sort((a, b) => b[1] - a[1]), line = 2 * all[Math.floor(all.length / 2)][1], long = all.filter(([, s]) => s > line), rest = all.slice(long.length);
+  const browser = Object.fromEntries(Object.entries(known.browser ?? {}).map(([n, s]) => [n, github ? s : Math.round(took.get(`${n}.test.mjs`) ?? s)]));
+  const all = [...took].filter(([f]) => !(name(f) in browser)).sort((a, b) => b[1] - a[1]), line = 2 * all[Math.floor(all.length / 2)][1], long = all.filter(([, s]) => s > line), rest = all.slice(long.length);
   const others = Math.max(0.1, Math.round(rest.reduce((n, [, s]) => n + s, 0) / rest.length * 10) / 10);
-  fs.writeFileSync(path.join(dir, 'times.json'), `${JSON.stringify({ others, files: Object.fromEntries(long.map(([f, s]) => [f.replace('.test.mjs', ''), Math.round(s)])) }, null, 1)}\n`);
+  fs.writeFileSync(path.join(dir, 'times.json'), `${JSON.stringify({ others, files: Object.fromEntries(long.map(([f, s]) => [name(f), Math.round(s)])), browser }, null, 1)}\n`);
   console.log(`times.json names the ${long.length} longest files; every other counts as ${others} s.`);
 }
 if (good) process.exitCode = 0;

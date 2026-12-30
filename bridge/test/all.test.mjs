@@ -5,6 +5,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const HEAD = "import test from 'node:test';\n", good = (words = '') => `${HEAD}test('goes well', () => {}); // ${words}\n`;
 const made = [];
@@ -90,9 +91,10 @@ test('in parts, as GitHub shares them out: together every check file, each once;
 test('the parts are equally long, not equally many; a file nobody has timed counts as an ordinary one; the longest is begun first', async () => {
   const names = ['a', 'b', 'c', 'd', 'e'], files = Object.fromEntries(names.map((n) => [`bridge/test/${n}.test.mjs`, good()]));
   const part = async (f, CHECKS_PART) => { const r = await f.run(['--list'], { CHECKS_PART }); assert.equal(r.code, 0, r.out); return r.out.split('\n')[0]; };
-  const timed = folder({ ...files, 'bridge/test/times.json': '{ "others": 2, "files": { "b": 6, "gone": 90 } }' });
-  assert.deepEqual([await part(timed, '1/2'), await part(timed, '2/2')], ['b e', 'a c d'], 'the long one with one other, against three; a file that is gone counts for nothing');
-  assert.equal((await timed.run(['--list'])).out, 'b a c d e\n', 'and this is the order they are begun in'); assert.equal((await timed.run(['--list', 'a', 'b'])).out, 'b a\n');
+  const timed = folder({ ...files, 'bridge/test/times.json': '{ "others": 2, "files": { "b": 6, "gone": 90 }, "browser": { "d": 50 } }' });
+  assert.deepEqual([await part(timed, '1/2'), await part(timed, '2/2')], ['b e', 'd a c'], 'the long one with one other, against three; a file that is gone counts for nothing, and one that needs a browser nothing more than any other');
+  assert.equal((await timed.run(['--list'], { CI: 'true' })).out, 'b a c d e\n', 'and this is the order they are begun in');
+  assert.equal((await timed.run(['--list'])).out, 'd b a c e\n', 'on a computer that may have a browser, what needs one is begun before'); assert.equal((await timed.run(['--list', 'a', 'b'])).out, 'b a\n');
   for (const broken of [undefined, '', '{}', 'null', '{ "files": null }', '{ "others": "2", "files": { "b": "x", "c": -3, "d": "1" } }']) {
     const f = folder(broken === undefined ? files : { ...files, 'bridge/test/times.json': broken });
     assert.deepEqual([...(await part(f, '1/3')).split(' '), ...(await part(f, '2/3')).split(' '), ...(await part(f, '3/3')).split(' ')].sort(), names, `with this list no file is lost either: ${broken}`);
@@ -111,6 +113,28 @@ test('the parts are equally long, not equally many; a file nobody has timed coun
   fs.writeFileSync(list, '{ "others": 1, "files": { "z": 9 } }'); f.write('bridge/test/q1.test.mjs', `${HEAD}test('fails', () => { throw new Error('no'); });`);
   assert.equal((await f.run(['--times'])).code, 1); assert.equal(fs.readFileSync(list, 'utf8'), '{ "others": 1, "files": { "z": 9 } }', 'a run with a failure measures nothing');
   assert.equal((await f.run(['--times', 'z'])).code, 1, 'nor do files that were named'); assert.equal((await f.run(['--times'], { CHECKS_PART: '1/2' })).code, 1, 'nor a part');
+});
+
+test('one file for each core, and one more while a core has nothing to do; never more than half as many again', async () => {
+  // A made-up computer with two cores that does nothing, or is busy, and whose clock runs ten times as fast. Each file says that it is there. Once so many
+  // are there together, or all have come, it stays another second (ten on that clock), so that one too many would be seen.
+  const file = (together) => `import fs from 'node:fs'; import test from 'node:test'; import path from 'node:path';
+    const at = path.join(import.meta.dirname, '..'), me = path.join(at, 'here-' + path.basename(import.meta.filename)), count = (what) => fs.readdirSync(at).filter((f) => f.startsWith(what)).length;
+    test('waits for the others', async () => {
+      fs.writeFileSync(me, ''); fs.writeFileSync(me.replace('here-', 'came-'), ''); const pause = (ms) => new Promise((r) => setTimeout(r, ms)), enough = path.join(at, 'enough'), early = !fs.existsSync(enough);
+      while (count('here-') < ${together} && count('came-') < 6 && !fs.existsSync(enough)) await pause(20);
+      fs.writeFileSync(enough, ''); if (early) await pause(1000);
+      fs.writeFileSync(path.join(at, 'together-' + count('here-')), ''); fs.rmSync(me);
+    });`;
+  const computer = (idle) => `import os from 'node:os'; const real = Date.now, from = real(); Date.now = () => from + 10 * (real() - from); os.availableParallelism = () => 2; os.cpus = () => [0, 1].map(() => ({ times: { idle: ${idle} } }));`;
+  const go = async (together, idle) => {
+    const f = folder({ 'computer.mjs': computer(idle), ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`bridge/test/w${n}.test.mjs`, file(together)])) });
+    const r = await f.run(['--limit', '30000'], { NODE_OPTIONS: `--import=${pathToFileURL(path.join(f.top, 'computer.mjs')).href}` });
+    return { ...r, most: Math.max(...fs.readdirSync(path.join(f.top, 'bridge')).map((n) => Number(n.match(/^together-(\d+)$/)?.[1] ?? 0))) };
+  };
+  const [resting, busy] = await Promise.all([go(3, 'Date.now() - from'), go(2, '0')]);
+  assert.equal(resting.code, 0, resting.out); assert.equal(resting.most, 3, 'the third begins although no other has ended, and no fourth beside them');
+  assert.equal(busy.code, 0, busy.out); assert.equal(busy.most, 2, 'on a busy computer no more than its cores');
 });
 
 test('--near: what changed comes first, then the rarest shared word, committed or not', async () => {
