@@ -4,6 +4,27 @@ The version of your copy is shown at the bottom left of the app, and under
 **Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
 see [Updating CanUEven](README.md#updating-canueven).
 
+## 0.7.3
+
+A small version with repairs. Three of them are about privacy and about what an app keeps, so we recommend it to everybody.
+It is still a beta. If you have 0.7.0 or newer, you need not scan the code again.
+
+- **Work IQ switched off means that the work answers are gone.** On a slow connection, when Work IQ was switched off while an
+  answer was still being written, the work answer from before could come back on the glasses. It never went to anybody else.
+  Now it stays away.
+- **"This conversation", deleted before you change to ChatGPT or Claude, goes from the glasses too.** The last question and
+  answer stayed there until the next question. They were not sent, but they were still to be read.
+- **An app that is closed at once loses nothing.** What it had just kept, or a reminder it had just set, could get lost when the
+  app was closed in the same moment its new screen came.
+- **An app cannot fill the computer's memory.** The limit counted the pieces an app held, not their size, so an app with a
+  mistake in it could take more and more. Now it is stopped at a fixed size. What it had kept stays, and the apps that come with
+  CanUEven need a small part of that.
+
+For whoever works on the code: the automatic checks share their work among more computers and take about a quarter to a third of
+the time, and checks that failed only because a computer was busy, or because it was close to midnight, are repaired.
+
+None of this was tried on real glasses. It was checked with stand-ins for LM Studio and for Microsoft's Work IQ.
+
 ## 0.7.2
 
 A small version for the first start: where the speech model did not arrive, in a company network for example, nobody could
