@@ -94,6 +94,7 @@ export async function fakeModel(answer = 'Four.', { names = ['made-up/model'], k
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
   });
+  server.keepAliveTimeout = 120000;                   // as the real services: after Node's own 5 s, a bridge that a busy machine held up asks on a connection just closed
   await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
   m.port = server.address().port; m.address = `http://127.0.0.1:${m.port}`; m.url = `${m.address}/v1`;
   m.close = () => { server.closeAllConnections(); server.close(); };

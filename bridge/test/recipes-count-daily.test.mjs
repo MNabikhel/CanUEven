@@ -109,11 +109,16 @@ test('a quiet minute draws nothing, the next one the time', () => {
 });
 
 test('in the locked box: a day goes by while the app is open', async () => {
-  const now = new Date(), day = Array(Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 600000)).fill({ wait: 600000 });      // to a little after midnight
-  const c = await tryApp({ code: codeOf('count', { name: 'Push-Ups', thing: 'push-ups', goal: 50 }), steps: ['up', 'tap', ...day, 'tick', 'tap'] });
-  assert.equal(c.error, ''); assert.equal(c.kept.kept.n, 1); assert.deepEqual(Object.values(c.kept.kept.past), [11]);
-  const d = await tryApp({ code: codeOf('daily', { name: 'Day', items: ['Run', 'Read'] }), steps: ['tap', ...day, 'tick', 'down', 'tap'] });
-  assert.equal(d.error, ''); assert.deepEqual(d.kept.kept.done, ['Read']);
+  // it is ten in the evening here, whatever the hour: just after midnight a whole day would have to go by, longer than a trial may take
+  const zone = process.env.TZ, ahead = 22 - new Date().getUTCHours(), east = ahead > 12 ? ahead - 24 : ahead;
+  process.env.TZ = `Etc/GMT${east > 0 ? '-' : '+'}${Math.abs(east)}`;
+  try {
+    const now = new Date(), day = Array(Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 600000)).fill({ wait: 600000 });      // to a little after midnight
+    const c = await tryApp({ code: codeOf('count', { name: 'Push-Ups', thing: 'push-ups', goal: 50 }), steps: ['up', 'tap', ...day, 'tick', 'tap'] });
+    assert.equal(c.error, ''); assert.equal(c.kept.kept.n, 1); assert.deepEqual(Object.values(c.kept.kept.past), [11]);
+    const d = await tryApp({ code: codeOf('daily', { name: 'Day', items: ['Run', 'Read'] }), steps: ['tap', ...day, 'tick', 'down', 'tap'] });
+    assert.equal(d.error, ''); assert.deepEqual(d.kept.kept.done, ['Read']);
+  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
 });
 
 test('damaged notes: a fresh start, never an error', () => {
