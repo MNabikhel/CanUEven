@@ -155,7 +155,7 @@ test('an app cannot flood the rest of CanUEven: screens, saves, calls and timers
   assert.equal(timers.body, '20 limit');
   // by the box's own clock: a timer rings no sooner than a tenth of a second after the last time it was due, however late it is
   const fast = await box(`app({ start(g) { const from = Date.now(); let n = 0; setInterval(() => { g.show([String(++n), String(Date.now() - from)]); }, 0); } });`, { till: (heard) => heard.show.length >= 4 });
-  for (const { body: [n, ms] } of fast.show) assert.ok(Number(ms) >= n * LIMITS.timerMs, `${n} screens in ${ms} ms`);
+  for (const { body: [n, ms] } of fast.show) assert.ok(Number(ms) >= n * 100, `${n} screens in ${ms} ms`);
 });
 
 test('storage is small, and comes back as it was', async () => {
@@ -246,7 +246,7 @@ async function opened(code, { uses = [], connectors = null, cfg = {}, write = as
   const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, now, limits: { ...PATIENT, saidMs: 20000, ...limits } });
   runners.push(runner);
   const ctx = { cfg, write, script: async (t) => t, hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' };
-  const id = again || store.save('', { name: 'My App', uses, stays: 'stays' in marks ? marks.stays : false }, code), first = await runner.open(id, { lang: 'en', ctx }), { view } = first;
+  const id = again || store.save('', { name: 'My App', uses, stays: 'stays' in marks ? marks.stays : false }, code), from = performance.now(), first = await runner.open(id, { lang: 'en', ctx }), { view } = first, took = performance.now() - from;
   const page = { view, since: Date.now(), async see(v) { if (v.n !== page.view.n) page.since = Date.now(); page.view = v; return v; }, text: () => (page.view.lines ?? []).join('\n') };
   page.look = async () => page.see(await runner.look(page.view.id, -1, ctx));
   /** The touch alone: for an app that does not come back from it. */
@@ -254,10 +254,16 @@ async function opened(code, { uses = [], connectors = null, cfg = {}, write = as
   // The runner answers after 600 ms also when the app is not through with it: on a busy computer the page looks once more.
   page.touch = async (what, ...more) => { await still(); await page.press(what, ...more); if ([...working.values()].some((turns) => turns.size)) { await still(); await page.look(); } return page.view; };
   page.shows = (re) => until(async () => { await page.look(); return re.test(page.text()); });
-  if (/\nOpening\.\.\./.test(page.text())) await page.shows(/^(?![^]*\nOpening\.\.\.)/);       // more than two and a half seconds for a box: a very busy computer
-  return { store, runner, ctx, id, page, dir, first };              // first: what the phone gets when it opens the app
+  if (/\nOpening\.\.\./.test(page.text())) {                         // right only when a box takes more than two and a half seconds: a very busy computer
+    assert.ok(took > 2400, `"Opening..." after ${took} ms`); await page.shows(/^(?![^]*\nOpening\.\.\.)/);
+  }
+  return { store, runner, ctx, id, page, dir, first: { ...first, view: page.view } };              // first: what the phone gets when it opens the app
 }
 
+test('two touches close together both reach the app', async () => {
+  const { page } = await opened(`app({ start(g) { this.n = 0; g.show('n 0'); }, tap(g) { g.show('n ' + ++this.n); } });`);
+  await Promise.all([page.press('tap'), page.press('tap')]); await page.shows(/n 2/);
+});
 test('an app opens, answers touches, turns pages, and keeps what it saved', async () => {
   const code = `app({ start(g) { this.n = g.load('n', 0); this.draw(g); }, draw(g) { g.show({ body: 'n is ' + this.n }); }, tap(g) { this.n++; g.save('n', this.n); this.draw(g); }, down(g) { g.show(Array.from({ length: 20 }, (_, i) => 'line ' + i)); }, up(g) { g.show('top'); } });`;
   const { page, runner, store, id, dir } = await opened(code);
@@ -409,7 +415,7 @@ test('the question before looking fits one page, and an app that only adds does 
 
 test('after speaking or a yes the old screen does not come back before the result; a touch without an answer says "One moment"', async (t) => {
   const clock = inHand(t); let answer = null;
-  const { page, runner, ctx } = await opened(`app({ start(g) { g.show('old'); }, async tap(g) { const w = await g.listen('Say'); await g.ask(w); g.show('new'); }, up(g) { new Array(1e9).join('x'); } });`, { clock, limits: { answerMs: 4000 }, write: () => new Promise((r) => { answer = r; }) });
+  const { page, runner, ctx } = await opened(`app({ start(g) { g.show('old'); }, async tap(g) { const w = await g.listen('Say'); await g.ask(w); g.show('new'); }, up(g) { new Array(1e9).join('x'); } });`, { clock, limits: { answerMs: LIMITS.answerMs }, write: () => new Promise((r) => { answer = r; }) });
   await page.touch('tap'); await page.shows(/Listening/);
   // a page that waits for the next screen gets every one: the clock jumps after each, so none is held back because it comes too soon after the last
   const { id, hear } = page.view, seenThere = []; let there = true;

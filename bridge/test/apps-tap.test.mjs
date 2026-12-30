@@ -575,7 +575,8 @@ test('"Don\'t" after "Send": stopped if the request has not left, and else it is
   assert.equal((await tap(w, got)).json.reply, 'Nothing was sent. Ask again.');
 });
 
-test('glasses: a double tap while it says "Sending..." asks the computer to stop it, and shows what it says', async () => {
+test('glasses: a double tap while it says "Sending..." asks the computer to stop it, and shows what it says', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const { makeTools } = await import('../glasses/index.js');
   for (const stopped of [true, false]) {
     const posts = [], shown = [];
@@ -583,7 +584,7 @@ test('glasses: a double tap while it says "Sending..." asks the computer to stop
     const tools = makeTools({ draw: (text) => shown.push(text), now: () => time, sure: () => true, post: (name, body) => { posts.push(body.send); return body.send ? new Promise((r) => { answer = r; }) : Promise.resolve({ ok: stopped, stopped, reply: stopped ? 'Nothing was sent.' : 'Being sent.' }); } });
     tools.take({ kind: 'sight', ticket: 'abc', ask: 'Send?', lang: 'en' });
     time += 5000; tools.tap();
-    await settled(); tools.close(); await settled();
+    await settled(); t.mock.timers.tick(5000); tools.close(); await settled();                  // five seconds without an answer: nothing is sent again by itself
     assert.deepEqual(posts, [true, false]);
     assert.match(shown.at(-1), stopped ? /Nothing was sent/ : /Being sent/);
     answer({ ok: true, reply: 'Water the basil.' }); await settled();

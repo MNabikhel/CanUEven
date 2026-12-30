@@ -704,11 +704,15 @@ test('Work IQ, the whole program: apps and pages made while it was on never reac
     const a = (await w.call('pc/own-apps-build', { request: `count days to the ${SECRET}`, where: 'glasses' })).id; assert.equal((await app(a)).stays, true);
     const p = (await w.call('apps', { request: `a page about the ${SECRET}` })).id; assert.equal((await page(p)).stays, true);
     await run.stop();
+    // and one more such page, put back later: each start with Work IQ on marks what has no mark
+    const back = 'd'.repeat(12); for (const end of ['json', 'html']) fs.copyFileSync(path.join(w.dir, 'apps', `${old}.${end}`), path.join(w.dir, 'apps', `${back}.${end}`));
+    fs.writeFileSync(path.join(w.dir, 'apps', `${back}.json`), JSON.stringify({ name: SECRET, request: SECRET, model: 'x' }));
+    run = await w.start({ PROVIDER: 'lmstudio', WORK_IQ: '1' }); await run.stop();
     // off, and a cloud service builds, with LM Studio still there
     aDayOn(w.dir);                              // within a day nothing at all goes: the marks are what holds after that
     const here = w.lm.sent.length; run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', LOG_TEXT: '1' });
     await w.call('pc/own-apps-change', { id: a, request: 'bigger' }); await app(a);
-    for (const id of [p, old]) { assert.equal((await w.call(`apps/${id}/change`, { request: `bigger, with the ${SECRET}` })).status, 200); await page(id); }
+    for (const id of [p, old, back]) { assert.equal((await w.call(`apps/${id}/change`, { request: `bigger, with the ${SECRET}` })).status, 200); await page(id); }
     assert.ok(w.lm.sent.length >= here + 3); assert.equal(w.cloud.sent.length, 0, 'nothing reached the cloud service');
     const free = (await w.call('pc/own-apps-build', { request: 'count my water and draw a wave', where: 'glasses' })).id; assert.equal((await app(free)).stays, false); assert.ok(w.cloud.sent.length >= 1, 'a new app does go there');
     // words asked with Work IQ on that failed, and are filled in again by the screen: the screen says so with them
@@ -1030,6 +1034,7 @@ test('an opener asks what the app should do, on this computer: a company that bu
     const said = await w.call('ask-text', { text });
     assert.equal(said.tool?.do, 'watch', said.reply); await w.call('do/builder-asked', { id: said.tool.id });
     assert.equal((await w.call(`do/builder-news?id=${said.tool.id}`)).state, 'asking', text);
+    await new Promise((r) => { setTimeout(r, 300); });                       // the question stands there a moment: nothing is sent meanwhile either
     await w.call('ask-text', { text: 'never mind' });
   }
   assert.deepEqual(await w.reached(), []);
