@@ -90,8 +90,13 @@ test('... and what has two times in it stays one reminder', async () => {
   assert.equal(timerRequest('remind me between 1 pm and 3 pm to call')?.do === 'several', false);
   // times in what is to be told are no times to be told at
   for (const [say, h, label] of [['remind me at 6 pm to book the table for 7 pm and 8 pm', 6, /^book the table for 7 pm and 8 pm$/], ['remind me at 2 pm to tell Anna the train goes at 4 pm and 6 pm', 2, /^tell Anna the train goes at 4 pm and/],
-    ['remind me at 2 pm to choose the 4 pm, 6 pm or 8 pm show', 2, /^choose the 4 pm, 6 pm or 8 pm show$/], ['remind me in one hour to book the 4 pm and 6 pm slots', undefined, /^book the 4 pm and 6 pm slots$/], ['remind me to book the 4 pm and 6 pm slots at 2 pm', 2, /^book the 4 pm and 6 pm slots$/]]) {
+    ['remind me at 2 pm to choose the 4 pm, 6 pm or 8 pm show', 2, /^choose the 4 pm, 6 pm or 8 pm show$/], ['remind me in one hour to book the 4 pm and 6 pm slots', undefined, /^book the 4 pm and 6 pm slots$/], ['remind me to book the 4 pm and 6 pm slots at 2 pm', 2, /^book the 4 pm and 6 pm slots$/],
+    ['remind me at 6 pm, 7 pm dinner with Anna', 6, /^7 pm dinner with Anna$/i], ['remind me at 5 pm, 6 pm bus to Leeds', 5, /^6 pm bus to Leeds$/i], ['remind me at 2 pm, 3 pm is the deadline', 2, /^3 pm is the deadline$/i]]) {
     const asked = timerRequest(say); assert.ok(['clock', 'start'].includes(asked?.do), `${say}: ${asked?.do}`); assert.equal(asked.h, h, say); assert.match(asked.label, label, say);
+  }
+  // "tomorrow" in front is for every time behind it: nothing rings tonight
+  for (const say of ['remind me tomorrow at 1 pm and 9 pm to take my pills', 'remind me tomorrow at 1 pm and again at 9 pm to take my pills', 'remind me to take my pills tomorrow at 1 pm and 9 pm']) {
+    const asked = timerRequest(say); for (const one of asked?.items?.map((i) => i.asked) ?? [asked]) assert.equal(one?.do, 'far', say);
   }
   // a reminder that is not there is still named
   assert.deepEqual(notUsed('remind me at 1 pm and set a timer for ten minutes', { reply: '', tool: { kind: 'timer', do: 'start', seconds: 600 } }), ['remind me at 1 pm']);
