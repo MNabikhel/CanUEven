@@ -37,7 +37,9 @@ const changed = (page, url, how) => page.route(url, async (r) => {
 const words = (page) => page.locator('#lens').textContent();
 /** How much light the painted display has: a picture is there, not only its words. */
 const light = (page) => page.evaluate(() => { const c = document.querySelector('#glasses .lens canvas'); if (!c?.getClientRects().length) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 1; i < d.length; i += 4) if (d[i] > 60) n++; return n; });
-const until = async (what, is) => { for (const end = Date.now() + 15000; ;) { if (await is()) return; assert.ok(Date.now() < end, `not so: ${what}`); await new Promise((r) => setTimeout(r, 50)); } };
+/** A new app is tried out first, and that alone may take 30 s (glassapps/trial.mjs). */
+const BUILT = 60000;
+const until = async (what, is, ms = 15000) => { for (const end = Date.now() + ms; ;) { if (await is()) return; assert.ok(Date.now() < end, `not so: ${what}`); await new Promise((r) => setTimeout(r, 50)); } };
 const blue = (page) => page.locator('.btn.next:visible, .chat-next:visible').allTextContents();
 
 // each with a program and a page of its own, and most of the time they wait
@@ -60,7 +62,7 @@ test('an empty folder and no AI: one press paints a running timer, the next make
   assert.deepEqual(await blue(page), ['Make me an app that counts my push-ups']);
 
   await sentence.nth(1).click();
-  await until('the app is there', async () => /Push-Ups[\s\S]*0 today/.test(await words(page)));
+  await until('the app is there', async () => /Push-Ups[\s\S]*0 today/.test(await words(page)), BUILT);
   await page.locator('#t-tap').click();
   await until('it counts', async () => /1 today/.test(await words(page)));
   // the same sentence once more opens that app; it makes no second one
@@ -112,7 +114,7 @@ test('by keyboard, and in Chinese: the first Tab stop after the menu is the firs
   await until('the timer', async () => /计时[\s\S]*轻点：暂停/.test(await words(page)));
   assert.equal(await on(), '十分钟计时', 'the keyboard stays where it was');
   await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
-  await until('the app', async () => /俯卧撑[\s\S]*今天0/.test(await words(page)));
+  await until('the app', async () => /俯卧撑[\s\S]*今天0/.test(await words(page)), BUILT);
   await page.locator('#home-code').click(); await until('why there is no code', () => page.locator('#home-no-code').isVisible());
   assert.equal(await page.locator('#home-code').textContent(), '收起'); assert.equal(await page.locator('#home-code').getAttribute('aria-controls'), 'home-no-code');
 });
@@ -124,7 +126,7 @@ test('on Apps the field is there without an AI: a simple app is made, and anothe
   await field.focus();
   await until('ideas that need no AI', async () => /A countdown to Christmas/.test(await page.locator('#app-ideas-list').textContent()));
   await field.fill('Count my push-ups'); await page.keyboard.press('Enter');
-  await until('it is made', async () => /Push-Ups is ready/.test(await page.locator('#app-now').textContent()));
+  await until('it is made', async () => /Push-Ups is ready/.test(await page.locator('#app-now').textContent()), BUILT);
   await page.reload(); await field.waitFor();
   await field.fill('An app that tracks my time per project'); await page.keyboard.press('Enter');
   await page.locator('#app-now [data-act="ai"]').click();
@@ -179,7 +181,7 @@ test('from Try it, Home opens at the choice, without the note that sent one ther
   await until('the choice is in view', async () => await open_(page) === 'home' && await page.locator('#home-why').isVisible() && seen(page, '#home-why'));
   assert.equal(await page.locator('#try-note').isVisible(), false);
   const wish = 'Make me an app that counts my push-ups';
-  await page.locator('#home-sentences button').nth(1).click(); await until('the app', async () => /0 today/.test(await words(page)));
+  await page.locator('#home-sentences button').nth(1).click(); await until('the app', async () => /0 today/.test(await words(page)), BUILT);
   await page.locator('#menu [data-go="try"]').click(); await page.locator('#more-to-say summary').click();
   await page.locator('#said-first button, #sayings-list button', { hasText: wish }).first().click(); await page.waitForTimeout(800);
   assert.deepEqual((await w.get('pc/own-apps', { from: 'computer' })).json.apps.filter((a) => !a.included).map((a) => a.name), ['Push-Ups']);
@@ -223,7 +225,7 @@ test('pressed quickly, all three sentences are done; whoever goes to Settings me
   // each is shown when it is done; which of them comes last depends on how busy the computer is
   await page.evaluate(() => { const lens = document.querySelector('#lens'), seen = (window.seenOnLens = []); new MutationObserver(() => seen.push(lens.textContent)).observe(lens, { childList: true, characterData: true, subtree: true }); });
   await page.evaluate(() => { for (const b of document.querySelectorAll('#home-sentences button')) b.click(); });
-  for (const [what, want] of [['the timer', /^Timer\s+(?:10:00|9:5\d)/], ['the list', /milk[\s\S]*eggs/], ['the app', /Push-Ups\s+0 today/]]) await until(what, async () => (await page.evaluate(() => window.seenOnLens)).some((s) => want.test(s)));
+  for (const [what, want] of [['the timer', /^Timer\s+(?:10:00|9:5\d)/], ['the list', /milk[\s\S]*eggs/], ['the app', /Push-Ups\s+0 today/]]) await until(what, async () => (await page.evaluate(() => window.seenOnLens)).some((s) => want.test(s)), BUILT);
   assert.deepEqual((await w.get('pc/own-apps', { from: 'computer' })).json.apps.filter((a) => !a.included).map((a) => a.name), ['Push-Ups']);
   const late = await holds(page);
   await page.evaluate(() => { const all = document.querySelectorAll('#home-sentences button'); all[0].click(); all[2].click(); });
@@ -235,7 +237,7 @@ test('three sentences pressed quickly are done in that order, also when the firs
   let looks = 0; await page.route('**/pc/own-apps*', async (r) => { const wait = [900, 450, 0][looks++] ?? 0; await new Promise((ok) => setTimeout(ok, wait)); await r.continue(); });
   const asked = []; page.on('request', (r) => { if (/ask-text/.test(r.url())) asked.push(JSON.parse(r.postData()).text); });
   const pressed = await page.evaluate(() => { const all = [...document.querySelectorAll('#home-sentences button')]; for (const b of all) b.click(); return all.length; });
-  await until('all are asked', () => asked.length === pressed);
+  await until('all are asked', () => asked.length === pressed, BUILT);
   assert.match(asked[0], /timer/i); assert.match(asked[1], /push-ups/i); assert.match(asked[2], /milk/i);
   await until('the list, last', async () => /milk[\s\S]*eggs/.test(await words(page)));
 });
@@ -248,7 +250,7 @@ test('forgetting the conversation: a late answer is thrown away, and a timer or 
   await page.locator('#chat').getByText('Forget it now', { exact: true }).click(); await until('empty', async () => !/156/.test(await words(page)));
   await type(page, 'set a timer for nine minutes'); await until('the timer', async () => /Timer\s+(?:9:00|8:5\d)/.test(await words(page)));
   late.go(); await page.waitForTimeout(1500); assert.match(await words(page), /Timer\s+(?:9:00|8:5\d)/, 'the old answer changes nothing');
-  await page.unroute('**/ask-text*'); await page.locator('#home-sentences button').nth(1).click(); await until('the app', async () => /0 today/.test(await words(page)));
+  await page.unroute('**/ask-text*'); await page.locator('#home-sentences button').nth(1).click(); await until('the app', async () => /0 today/.test(await words(page)), BUILT);
   const id = (await w.get('pc/own-apps', { from: 'computer' })).json.apps.find((a) => a.name === 'Push-Ups').id;
   await page.goto(`${page.url().split('#')[0]}#app-${id}`); await page.reload(); await until('its own screen', async () => /0 today/.test(await words(page)));
   await sums(page, [12, 14], [12, 15]); const at = page.url();
@@ -287,7 +289,7 @@ test('a typed "no" to "Delete this app?" closes the question, so that no tap aft
     const w = await watched(t, NONE), page = await opened(t, w, { width, locale }), field = page.locator('#chat').getByRole('textbox');
     await page.locator('#home-sentences button').first().waitFor();
     const say = async (text) => { await field.fill(text); await field.press('Enter'); };
-    await say(wish); await until('the app', async () => kept.test(await words(page)));
+    await say(wish); await until('the app', async () => kept.test(await words(page)), BUILT);
     await say(order); await until('the question', async () => asks.test(await words(page)));
     await say(no); await until('the answer', async () => /Nothing was done|什么都没有做/.test(await page.locator('.chat-big').textContent()));
     await until('the question is gone', async () => !asks.test(await words(page)));

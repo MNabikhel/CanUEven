@@ -416,17 +416,21 @@ test('a call that took too long is given up, and the program is told so', async 
   program.stop();
 });
 
-test('a start that took too long is not cancelled: the program is stopped instead', async () => {
+test('a start that took too long is not cancelled: the program is stopped instead', async (t) => {
   const log = fresh(path.join(os.tmpdir(), `g2-fake-workiq-${process.pid}-start.log`));
   logs.push(log);
+  const read = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
   // Never answers; writes down every line it is sent.
   const listen = `require('readline').createInterface({ input: process.stdin }).on('line', (l) => require('fs').appendFileSync(${JSON.stringify(log)}, l + '\\n'))`;
-  // The program is stopped half a second after its time ran out. It has to be up by then, or it never
-  // writes down what it was sent: so it gets 1.5 seconds, for a machine that starts programs slowly.
+  // The program has to be up when its time runs out, or it never writes down what it was sent. How long that takes differs
+  // from one computer to the next: so its time is over when it has written down the first line.
+  const wait = setTimeout; t.mock.method(globalThis, 'setTimeout', (f, ms, ...more) => {
+    if (ms !== 1500) return wait(f, ms, ...more);
+    const end = Date.now() + 30000, look = setInterval(() => { if (/"initialize"/.test(read()) || Date.now() > end) { clearInterval(look); f(...more); } }, 20); return look;
+  });
   const program = toolProgram([process.execPath, '-e', listen], { startMs: 1500 });
   programs.push(program);
   await assert.rejects(program.tools(), /did not start in time/);
-  const read = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
   for (let i = 0; i < 20 && !/"initialize"/.test(read()); i++) await sleep(50);
   await sleep(200);                                                       // a line sent when the time ran out would be written by now
   const sent = read();

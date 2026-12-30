@@ -9,14 +9,14 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { standIns, ran } from './fixtures/stand-ins.mjs';
-import { cleanEnv, stillRunning } from './helpers.mjs';
+import { cleanEnv, cleared, stillRunning } from './helpers.mjs';
 import { reason, codeFrom, forOtherComputer, endAll, AT_ONCE } from '../app/fetch-parts.mjs';
 
 const bridgeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const windows = process.platform === 'win32';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-fetch-'));
 const running = new Set();
-after(() => { for (const c of running) c.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+after(() => { for (const c of running) c.kill('SIGKILL'); return cleared(tmp); });      // npm stands in it, and ends a moment after the program that was stopped
 const stubs = path.join(tmp, 'stubs');
 standIns(stubs, ['npm']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -180,13 +180,15 @@ test('in a terminal one line says how much has arrived', async () => {
 });
 
 test('in a terminal, when nothing has arrived for a minute the line says so, and stops saying so when something arrives', async () => {
-  const terminal = path.join(tmp, 'terminal-fast.mjs');                    // a clock on which a minute takes a second
-  fs.writeFileSync(terminal, 'process.stdout.isTTY = true; const now = Date.now, start = now(); Date.now = () => start + (now() - start) * 60;');
-  const c = copy(), go = c.at('go'), one = c.begin({ NPM: 'waits', GO: go }, [...quickly, '--import', pathToFileURL(terminal).href]);
+  const terminal = path.join(tmp, 'terminal-fast.mjs');                    // a clock on which the minute is over as soon as the check says so
+  fs.writeFileSync(terminal, "import fs from 'node:fs'; process.stdout.isTTY = true; const now = Date.now; Date.now = () => now() + (fs.existsSync(process.env.MINUTE_OVER) ? 61000 : 0);");
+  const c = copy(), go = c.at('go'), over = c.at('over'), one = c.begin({ NPM: 'waits', GO: go, MINUTE_OVER: over }, [...quickly, '--import', pathToFileURL(terminal).href]);
   const still = /\r  App parts:   0 MB so far, nothing has arrived for a minute, still trying $/;
   try {
-    await until('the line', () => still.test(one.out));
-    assert.match(one.out, /\r  App parts:   0 MB so far \r/, 'not from the first moment');
+    // two counts, one after the other: for the small part that is asked for first, and for all of them. This is about the second
+    await until('npm at all the parts', () => c.npm() === 1); const from = one.out.length;
+    await until('its count', () => /\r  App parts:   0 MB so far \r/.test(one.out.slice(from))); assert.doesNotMatch(one.out, /for a minute/, 'not from the first moment');
+    fs.writeFileSync(over, ''); await until('the line', () => still.test(one.out));
     fs.writeFileSync(c.at('more'), Buffer.alloc(3e6));                     // whole at once: the count would show a part of it first
     fs.renameSync(c.at('more'), c.at('.local', c.local().find((name) => /^parts-\d+$/.test(name)), 'more'));
     await until('the count going on', () => /still trying \r {79}\r  App parts:   3 MB so far (?!,)/.test(one.out));
@@ -196,8 +198,8 @@ test('in a terminal, when nothing has arrived for a minute the line says so, and
   assert.ok(wiped.length >= last.length && wiped.length < 80, `"${last}" is wiped, on one line of a window`);
 
   // a network that is silent from the start: npm is still at the one small part that is asked for first
-  const d = copy(), go2 = d.at('go'), two = d.begin({ NPM_PACK: 'waits', GO: go2 }, [...quickly, '--import', pathToFileURL(terminal).href]);
-  try { await until('the line at the first small part', () => still.test(two.out)); } finally { fs.writeFileSync(go2, ''); }
+  const d = copy(), go2 = d.at('go'), over2 = d.at('over'), two = d.begin({ NPM_PACK: 'waits', GO: go2, MINUTE_OVER: over2 }, [...quickly, '--import', pathToFileURL(terminal).href]);
+  try { await until('the count', () => /0 MB so far /.test(two.out)); fs.writeFileSync(over2, ''); await until('the line at the first small part', () => still.test(two.out)); } finally { fs.writeFileSync(go2, ''); }
   assert.equal(await two.end, 0, two.out);
   assert.match(two.out, /still trying \r {79}\r/, 'wiped before the next line');
 });

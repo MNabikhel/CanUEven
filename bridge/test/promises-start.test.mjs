@@ -15,7 +15,7 @@ import zlib from 'node:zlib';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cleanEnv, stopped } from './helpers.mjs';
+import { cleanEnv, cleared, stopped } from './helpers.mjs';
 import { fakeModel, sound, watchEnv, readLog } from './fixtures/watch.mjs';
 import { standIns, ran } from './fixtures/stand-ins.mjs';
 import { freePort } from './fixtures/port.mjs';
@@ -28,7 +28,7 @@ const fixtures = path.join(bridge, 'test', 'fixtures');
 const windows = process.platform === 'win32', linux = process.platform === 'linux';
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-promises-start-')));
-after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+after(() => cleared(tmp));
 const folder = (name) => fs.mkdtempSync(path.join(tmp, `${name}-`));
 /** Everything in a folder, folders too. */
 const all = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => [e.name, ...(e.isDirectory() ? all(path.join(dir, e.name)).map((n) => `${e.name}/${n}`) : [])]);

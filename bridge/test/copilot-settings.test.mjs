@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv, stopped } from './helpers.mjs';
+import { cleanEnv, cleared, stopped } from './helpers.mjs';
 import { copilotService, json, KEY, stream } from './fixtures/copilot-service.mjs';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as SCREEN, FORMS as SCREEN_FORMS } from '../panel/screens.js';
@@ -40,7 +40,7 @@ async function app(t, { part = true, ways = {}, env = {} } = {}) {
   begin();
   const at = `http://127.0.0.1:${port}/k/made-up-token-for-the-checks/`;
   const call = async (route, body, headers = {}) => { const r = await fetch(at + route, body === undefined ? { headers } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }); const text = await r.text(); let d; try { d = JSON.parse(text); } catch { d = { text }; } return { status: r.status, ...d }; };
-  t.after(async () => { await stopped(child); await hub.close(); lms.closeAllConnections(); lms.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
+  t.after(async () => { await stopped(child); await hub.close(); lms.closeAllConnections(); lms.close(); await cleared(dir); });   // the program for Copilot ends a moment after CanUEven: until then Windows keeps its folder
   const up = async () => assert.ok(await until(async () => { try { return (await call('health')).status === 200; } catch { return false; } }, 15000), log);
   await up();
   const saved = () => fs.readFileSync(path.join(dir, '.env'), 'utf8');

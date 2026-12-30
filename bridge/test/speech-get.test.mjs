@@ -276,10 +276,11 @@ test('a refusal by the second server is final and named', { skip }, async () => 
 });
 
 test('while the certificates are read, which can take minutes on a company Mac, Home and the questions go on', { skip }, async () => {
-  const b = await bridge({ [HUB]: ports.signed, [CDN]: ports.signed }, { SYSTEM_CA: company.file, SYSTEM_CA_MS: '3000', SOONER: '40' });
+  const b = await bridge({ [HUB]: ports.signed, [CDN]: ports.signed }, { SYSTEM_CA: company.file, SYSTEM_CA_MS: '9000', SOONER: '10' });
+  // (the minute until the window says something is 6 s here: the look among the certificates begins within them, also on a busy computer, and is not over yet)
   await b.until(/CanUEven is running|Downloading the speech model/);
   let worst = 0;
-  for (const end = Date.now() + 30000; Date.now() < end && !/Speech-to-text: ready\./.test(b.log);) { const from = Date.now(); await b.home().catch(() => {}); worst = Math.max(worst, Date.now() - from); await wait(50); }
+  for (const end = Date.now() + 60000; Date.now() < end && !/Speech-to-text: ready\./.test(b.log);) { const from = Date.now(); await b.home().catch(() => {}); worst = Math.max(worst, Date.now() - from); await wait(50); }
   assert.match(b.log, /Speech-to-text: ready\./); assert.ok(worst < 2500, `Home waited ${worst} ms`);
   assert.match(b.log, /CanUEven is looking among the certificates this computer trusts\. On a company computer that can take some minutes\./);
   assert.doesNotMatch(b.log, /NOT READY|Nothing has arrived/);
