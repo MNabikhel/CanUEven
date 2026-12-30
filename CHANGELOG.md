@@ -15,6 +15,10 @@ tell why, and a second try could get stuck. It is still a beta. If you have 0.7.
   that is not known, a refusal, a proxy that says no or cannot get there, and a web page in place of the file. Under it, the start window has one short line for IT or
   for somebody who helps you, with the name of the server and a code. The same reason is not said twice. When nothing
   arrives for a minute, it says that too.
+- **Home says it before an AI is chosen, too,** and while LM Studio is not answering. It stands below what you are doing and goes
+  by itself once the speech model is here.
+- **IT is asked once.** Where a network blocks the first start, the start window names everything it needs in one line. The
+  guide has the same list, and what is optional.
 - **It is tried again by itself,** also when no page of CanUEven is open: after five minutes, then less and less often, at
   least once an hour. A network that said no is not asked again.
 - **The speech model can arrive in networks that check encrypted connections.** Such a company signs them with a
