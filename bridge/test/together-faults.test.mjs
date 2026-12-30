@@ -1,6 +1,6 @@
 // Faults found by reading the joined "Build it with me", each run here on the real server with the real glasses
 // screens and stand-ins: what may leave for a company, when the yes ends, and what the cards offer.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import builder from '../features/builder.mjs';
 import { changeFor } from '../builder/wish.mjs';
@@ -11,82 +11,78 @@ const flat = (s) => String(s).replace(/\s*\n\s*/g, ' ');
 const LONG = 'Change Push-Ups so that it shows how many days in a row I have done it, puts a small flame next to the number after three days, and cheers in a friendly way when the goal for the day is reached';
 const START = 'Make me an app that counts my push-ups, goal twenty.';
 const idle = (g) => until(async () => !(await g.call('pc/own-apps')).jobs?.some((j) => j.state === 'building'));
+/** A wearer whose apps are built by OpenAI. All of them use one bridge, one after the other: each comes with nothing said, made or allowed. */
+let one = null;
+const wearer = async () => (one ? (await idle(one), await one.anew()) : (one = await together({ cloud: true })));
+after(() => one?.close());
 const cloudSent = (g) => g.sent.filter((s) => s.who === 'cloud' && s.building);
 
 test('a spoken yes on a long card turns the page: nothing is sent before all of it was shown', async () => {
-  const g = await together({ cloud: true });
-  try {
-    await g.say(START);
-    let r = await g.say(LONG);
-    assert.match(flat(r.screen), /Send to OpenAI/);
-    assert.doesNotMatch(flat(r.screen), /until you close it/, 'the card is longer than one page');
-    r = await g.say('yes');
-    assert.equal(cloudSent(g).length, 0, 'nothing left with a page unread');
-    const seen = [];
-    for (let i = 0; i < 8 && !cloudSent(g).length; i++) { seen.push(flat(g.screen())); await g.say('yes'); await g.pass(); }
-    assert.match(seen.join(' '), /until you close it/, 'the line about what follows was shown before anything went');
-    assert.equal(cloudSent(g).length, 1);
-    await idle(g);
-  } finally { await g.close(); }
+  const g = await wearer();
+  await g.say(START);
+  let r = await g.say(LONG);
+  assert.match(flat(r.screen), /Send to OpenAI/);
+  assert.doesNotMatch(flat(r.screen), /until you close it/, 'the card is longer than one page');
+  r = await g.say('yes');
+  assert.equal(cloudSent(g).length, 0, 'nothing left with a page unread');
+  const seen = [];
+  for (let i = 0; i < 8 && !cloudSent(g).length; i++) { seen.push(flat(g.screen())); await g.say('yes'); await g.pass(); }
+  assert.match(seen.join(' '), /until you close it/, 'the line about what follows was shown before anything went');
+  assert.equal(cloudSent(g).length, 1);
+  await idle(g);
 });
 
 test('after another key, the first tap sends what its card shows and nothing said under the yes before', async () => {
-  const g = await together({ cloud: true });
-  try {
-    await g.say(START);
-    await g.say('Add a purple zebra picture.'); await g.tap(); await g.pass(4); await idle(g);
-    assert.equal(cloudSent(g).length, 1);
-    await g.call('settings', { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: 'made-up-cloud-key-two', cloudOk: true } });
-    await g.say('open Push-Ups');
-    const r = await g.say('Make the title say Morning.');
-    assert.match(flat(r.screen), /Send to OpenAI/);
-    await g.tap(); await g.pass(4); await idle(g);
-    assert.equal(cloudSent(g).length, 2);
-    assert.doesNotMatch(cloudSent(g)[1].raw, /zebra picture\./);
-  } finally { await g.close(); }
+  const g = await wearer();
+  await g.say(START);
+  await g.say('Add a purple zebra picture.'); await g.tap(); await g.pass(4); await idle(g);
+  assert.equal(cloudSent(g).length, 1);
+  await g.call('settings', { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: 'made-up-cloud-key-two', cloudOk: true } });
+  await g.say('open Push-Ups');
+  const r = await g.say('Make the title say Morning.');
+  assert.match(flat(r.screen), /Send to OpenAI/);
+  await g.tap(); await g.pass(4); await idle(g);
+  assert.equal(cloudSent(g).length, 2);
+  assert.doesNotMatch(cloudSent(g)[1].raw, /zebra picture\./);
 });
 
 test('the yes ends with the app switched off and on, forget everything and a new conversation', async () => {
-  const g = await together({ cloud: true });
-  try {
-    await g.say(START);
-    const app = (await g.call('pc/own-apps')).apps.find((a) => !a.included);
-    for (const [how, end] of [
-      ['switched off and on', async () => { await g.call('pc/assistant-may', { id: `app:${app.id}`, on: false }); await g.call('pc/assistant-may', { id: `app:${app.id}`, on: true }); }],
-      ['forget everything', async () => { await g.say('forget everything'); }],
-      ['a new conversation', async () => { await g.say('new conversation'); }],
-    ]) {
-      await g.say('open Push-Ups');
-      await g.say('Make the numbers bigger.'); await g.tap(); await g.pass(4); await idle(g);      // the yes is given
-      const before = cloudSent(g).length;
-      await end();
-      await g.doubleTap(); await g.say('open Push-Ups');
-      const r = await g.say('Make the numbers smaller.');
-      await idle(g);
-      assert.equal(cloudSent(g).length, before, `${how}: nothing goes without a new yes`);
-      assert.match(flat(r.screen), /Send to OpenAI/, how);
-      await g.doubleTap();
-    }
-  } finally { await g.close(); }
+  const g = await wearer();
+  await g.say(START);
+  const app = (await g.call('pc/own-apps')).apps.find((a) => !a.included);
+  for (const [how, end] of [
+    ['switched off and on', async () => { await g.call('pc/assistant-may', { id: `app:${app.id}`, on: false }); await g.call('pc/assistant-may', { id: `app:${app.id}`, on: true }); }],
+    ['forget everything', async () => { await g.say('forget everything'); }],
+    ['a new conversation', async () => { await g.say('new conversation'); }],
+  ]) {
+    await g.say('open Push-Ups');
+    await g.say('Make the numbers bigger.'); await g.tap(); await g.pass(4); await idle(g);      // the yes is given
+    const before = cloudSent(g).length;
+    await end();
+    await g.doubleTap(); await g.say('open Push-Ups');
+    const r = await g.say('Make the numbers smaller.');
+    await idle(g);
+    assert.equal(cloudSent(g).length, before, `${how}: nothing goes without a new yes`);
+    assert.match(flat(r.screen), /Send to OpenAI/, how);
+    await g.doubleTap();
+  }
 });
 
 test('closed by voice, with or without its name, the yes ends at once', async () => {
-  const g = await together({ cloud: true });
-  try {
-    await g.say(START);
-    for (const how of ['close the app', 'close it', 'close Push-Ups', 'go home', '关掉应用']) {
-      await g.say('open Push-Ups');
-      await g.say('Make the numbers bigger.'); await g.tap(); await g.pass(4); await idle(g);
-      const before = cloudSent(g).length;
-      await g.say(how); await idle(g);
-      assert.equal(cloudSent(g).length, before, `${how} is not a change`);
-      await g.say('open Push-Ups');
-      const r = await g.say('Make the numbers smaller.'); await idle(g);
-      assert.equal(cloudSent(g).length, before, `${how}: nothing goes without a new yes`);
-      assert.match(flat(r.screen), /Send to OpenAI/, how);
-      await g.doubleTap();
-    }
-  } finally { await g.close(); }
+  const g = await wearer();
+  await g.say(START);
+  for (const how of ['close the app', 'close it', 'close Push-Ups', 'go home', '关掉应用']) {
+    await g.say('open Push-Ups');
+    await g.say('Make the numbers bigger.'); await g.tap(); await g.pass(4); await idle(g);
+    const before = cloudSent(g).length;
+    await g.say(how); await idle(g);
+    assert.equal(cloudSent(g).length, before, `${how} is not a change`);
+    await g.say('open Push-Ups');
+    const r = await g.say('Make the numbers smaller.'); await idle(g);
+    assert.equal(cloudSent(g).length, before, `${how}: nothing goes without a new yes`);
+    assert.match(flat(r.screen), /Send to OpenAI/, how);
+    await g.doubleTap();
+  }
 });
 
 // ---- the cards ----
@@ -190,23 +186,28 @@ test('a sentence that names another app is never about the open one', async () =
 });
 
 test('over a slow connection the opener never comes back over the app that was made after it', async () => {
-  for (const [up, down] of [[100, 100], [0, 1500]]) {
+  // Both connections at the same time. The app has come: then every answer that was still on its way has 3.5 s to come too,
+  // more than two of the slower journeys.
+  await Promise.all([[100, 100], [0, 1500]].map(async ([up, down]) => {
     const g = await together({ slow: { up, down } });
     try {
       await g.say("Let's make an app together.");
       await g.say('Count my push-ups, goal twenty.');
-      const seen = [];
-      for (const end = Date.now() + 6000; Date.now() < end;) { await g.pass(1); seen.push(flat(g.screen())); await new Promise((r) => setTimeout(r, 40)); }
-      const after = seen.slice(seen.findIndex((s) => /0 of 20 today/.test(s)));
-      assert.match(seen.at(-1), /0 of 20 today/, `${up}/${down}`);
+      assert.ok(await g.shows(/0 of 20 today/, 60000), `${up}/${down}: ${g.screen()}`);
+      const after = [];
+      for (const end = Date.now() + 3500; Date.now() < end;) { after.push(flat(g.screen())); await g.pass(1); }
+      after.push(flat(g.screen()));
       assert.deepEqual(after.filter((s) => !/0 of 20 today/.test(s)), [], `${up}/${down}`);
     } finally { await g.close(); }
-  }
+  }));
 });
 
 test('a point that was counted while the answer to the touch got lost: the glasses do not make anybody touch again', async (t) => {
   const g = await together(); t.after(g.close);
   await g.say('open score'); for (let i = 0; i < 3; i++) await g.down(); await g.tap(); const before = g.screen();
-  g.loses = 'app-touch'; g.tools.up(); const seen = []; for (let i = 0; i < 80; i++) { await g.pass(1); if (g.screen() !== seen.at(-1)) seen.push(g.screen()); await new Promise((r) => setTimeout(r, 25)); }
+  const seen = [], pass = async () => { await g.pass(1); if (g.screen() !== seen.at(-1)) seen.push(g.screen()); };
+  g.loses = 'app-touch'; g.tools.up();
+  await until(async () => { await pass(); return g.screen() !== before; });      // it comes with what the glasses ask by themselves
+  g.lost(); for (let i = 0; i < 50; i++) await pass();
   assert.notEqual(g.screen(), before, 'the point is there'); assert.ok(seen.every((s) => !/arrive/.test(s)), seen.join('\n--\n'));
 });

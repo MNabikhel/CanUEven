@@ -10,12 +10,16 @@ import { saysNo, saysYes } from '../features/closes-card.mjs';
 let g;
 before(async () => { g = await together(); });
 after(async () => { await g?.close(); });
-/** A CanUEven whose clock says noon, at every hour of the day. */
-async function atNoon(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-closes-')), file = path.join(dir, 'ahead'); fs.writeFileSync(file, String(new Date().setHours(12, 0, 0, 0) - Date.now()));
-  const d = await together({ nodeArgs: ['--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href], env: { TEST_CLOCK_FILE: file } });
-  t.after(async () => { await d.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-  return d;
+/** For sentences that name December 24 or an hour: a CanUEven whose clock says Tuesday, December 22, at noon, whenever this runs. One
+ *  bridge for all of them: each check gets a wearer who knows nothing of the one before. */
+const NOON = new Date(2026, 11, 22, 12).getTime() - Date.now(), then = () => Date.now() + NOON;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-closes-')); let december = null;
+after(async () => { await december?.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+async function inDecember() {
+  const file = path.join(dir, 'ahead'); if (!december) fs.writeFileSync(file, String(NOON));
+  december = december ? await december.anew() : await together({ nodeArgs: ['--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href], env: { TEST_CLOCK_FILE: file } });
+  await december.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  return december;
 }
 const OFFER = 'My wife wants me to set a timer for twenty minutes', NO = ['no thanks', 'No, thank you.', 'cancel', 'cancel that', 'stop', 'not now', 'forget it', 'never mind', '不要', '不用了，谢谢', '取消', '别', '算了'];
 const running = () => g.tools.timers.map((t) => t.label);
@@ -137,6 +141,7 @@ test('typed on the computer: a yes to what the display asks says what to press a
   assert.match((await say('yes')).text, /^Press its button/);
 });
 test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and goes to no AI', async () => {
+  const g = await inDecember();
   for (const [ask, yes, says] of [['remind me on December 24 at nine to call the dentist', 'yes', /^Not done yet: only a tap/], ['remind me on December 24 at nine to call the dentist', 'OK', /^Not done yet/], ['12月24日上午九点提醒我给牙医打电话', '好的', /只有轻触/]]) {
     await g.say(ask); assert.equal(g.tools.open, 'reminders', ask);
     const got = await g.say(yes); assert.match(got.reply, says, `${yes}: ${got.reply}`); assert.equal(got.tool, undefined);
@@ -144,6 +149,7 @@ test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and 
   assert.match((await g.say('what are my reminders')).reply, /no reminders/i);
 });
 test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
+  const g = await inDecember();
   await g.say('remind me in two hours to take my pills');
   await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
   const got = await g.say('what are my reminders');
@@ -153,18 +159,19 @@ test('"stop the focus tree" says that its reminder still comes, and does not cla
   await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
   assert.match((await g.say('stop the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
 });
-test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async (t) => {
-  const g = await atNoon(t);                                                 // in the evening it asks "AM or PM?" first, rightly
+test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
+  const g = await inDecember();                                              // in the evening it asks "AM or PM?" first, rightly
   for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
     const first = await g.say('Remind me to water the plants'); assert.match(first.reply, /When/i, first.reply);
     const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
   }
 });
 test('today\'s reminder is listed with the minute it was set for, a second more or less', async () => {
+  const g = await inDecember();
   await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
-  const due = Math.ceil(Date.now() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
+  const due = Math.ceil(then() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
   for (const off of [-2000, -900, 0, 900]) {
-    const tools = { has: ['timer'], hour12: true, about: { kind: 'timer', timers: [{ label: 'pills', seconds: 5400, left: (due + off - Date.now()) / 1000, at: true }] } };
+    const tools = { has: ['timer'], hour12: true, about: { kind: 'timer', timers: [{ label: 'pills', seconds: 5400, left: (due + off - then()) / 1000, at: true }] } };
     const got = await g.call('ask-text?zone=UTC', { text: 'what are my reminders' }, { 'X-Tools': Buffer.from(JSON.stringify(tools)).toString('base64') });
     assert.ok(got.reply.replace(/\s/g, ' ').includes(`${want} pills`), `${off}: ${want} in ${got.reply}`);
   }

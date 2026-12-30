@@ -1,15 +1,16 @@
 // A change to an app hid what it had saved. That is said again after every further change for as long as it stays
 // hidden, and "undo that" goes back to the version that showed it, however many changes came after. All made up.
+import './fixtures/trials-once.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeMaker } from '../builder/maker.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { changeFor } from '../builder/wish.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
 import { together, reply as said } from './fixtures/together.mjs';
+const { makeMaker } = await import('../builder/maker.mjs');        // with each app really tried once: fixtures/trials-once.mjs
 
 const counter = (key, label = 'Count') => `app({
   start(g) { this.n = g.load('${key}', 0); this.draw(g); },
@@ -25,11 +26,11 @@ function workshop({ cloud = false } = {}) {
   const runner = { open: async () => {}, close() {}, openNow: () => [], drop() {}, fault: () => null };
   let queue = Promise.resolve();
   const maker = makeMaker({ store, runner, builder: () => ({ provider, service: cloud ? 'openai' : 'lmstudio' }), inTurn: (fn) => (queue = queue.then(fn)) });
-  /** replies: what the model answers, in turn. */
+  /** replies: what the model answers, in turn. id: '' for a new app. */
   const change = async (id, wish, ...replies) => {
     left.splice(0, left.length, ...replies);
-    maker.begin(wish, { id, from: 'glasses', tapped: true });
-    for (;;) { const n = maker.news(id); if (n.state !== 'building') return n; await new Promise((r) => setTimeout(r, 25)); }
+    const mine = maker.begin(wish, { id, from: 'glasses', tapped: true }).id;
+    for (;;) { const n = maker.news(mine); if (n.state !== 'building') return { ...n, id: mine }; await new Promise((r) => setTimeout(r, 25)); }
   };
   /** The first number on its first screen, with what it has kept. */
   const shows = async (id) => (await tryApp({ code: store.code(id), about: store.get(id), steps: [], kept: structuredClone(store.kept(id)) })).screens[0].shapes.map((s) => s.text).join(' ');
@@ -85,9 +86,10 @@ test('a change that shows them again is not warned about, and then "undo" is one
 });
 
 test('the version that showed them outlives many further changes', async () => {
-  const w = workshop(), id = await counted(w, 'count my push-ups'), first = w.store.code(id);
-  await hide(w, id);
-  for (let i = 0; i < 12; i++) assert.equal((await w.change(id, `say number ${i}`, reply(counter('total', `Try ${i}`)))).forgets, true);
+  // an app a model wrote: it does not ask for the time, so each version is really tried once and not at every change
+  const w = workshop(), { id } = await w.change('', 'count the birds I see', reply(counter('birds'))), first = w.store.code(id);
+  w.store.keep(id, { birds: 7 }); assert.equal((await hide(w, id)).forgets, true);
+  for (let i = 0; i < 12; i++) assert.equal((await w.change(id, `say number ${i}`, reply(counter('total', i % 2 ? 'Done' : 'Total')))).forgets, true);      // each another version; two apps in turn, so that only two are tried
   w.maker.putBack(id);
   assert.equal(w.store.code(id), first);
   assert.match(await w.shows(id), /7/);

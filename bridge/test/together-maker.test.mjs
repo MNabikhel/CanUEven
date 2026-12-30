@@ -1,13 +1,14 @@
 // Making an app by talking with the maker: it can answer in words (SAY) without changing anything, offers one next idea
 // (NEXT), and hears the earlier sentences about this app. Everything that leaves for the model is looked at.
+import './fixtures/trials-once.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeMaker } from '../builder/maker.mjs';
 import { readReply } from '../builder/prompt.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
+const { makeMaker } = await import('../builder/maker.mjs');        // with each app really tried once: fixtures/trials-once.mjs
 
 const COUNTER = `app({
   start(g) { this.n = g.load('n') || 0; this.draw(g); },
